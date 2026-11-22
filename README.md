@@ -6,14 +6,28 @@ La estructura ya está pensada para pasar a online sin rehacer el juego (ver `DI
 
 ## Cómo jugar
 
-Abrí `index.html` con doble clic (no necesita instalar nada) y creá tu mago.
+Abrí `index.html` con doble clic (no necesita instalar nada), creá tu mago y elegí un modo.
 
-- **Elegís una escuela de magia y queda para siempre:** Fuego, Hielo, Oscuridad, Luz o Druida. Cada una tiene 4 hechizos propios.
-- **Moverse:** WASD o flechas. **Hechizos:** clic izquierdo (1.º), clic derecho (2.º), o teclas 1-4 hacia donde apunta el mouse.
-- **La base** (zona segura, con cerca) es donde reapareces al morir. Dentro no se puede atacar ni te pueden atacar.
-- Fuera de la base, **los otros magos pueden matarte** (y vos a ellos). Al morir perdés el 10 % del oro y volvés a la base.
-- Los monstruos dan experiencia, oro y objetos (sombreros, túnicas, báculos, anillos) de 4 rarezas. **I** abre la mochila.
-- Tu personaje se guarda solo en el navegador.
+**Tu escuela de magia queda para siempre.** Cada una tiene su propio estilo y 4 hechizos:
+
+| Escuela | Estilo | Arma |
+|---|---|---|
+| Fuego | sombrero alto con llama, túnica con borde de fuego | báculo con llama |
+| Hielo | sombrero con piel blanca, cuello de piel | varita pequeña de cristal |
+| Oscuridad | capucha con ojos brillantes, capa raída | grimorio (libro) |
+| Luz | aureola dorada, túnica blanca y oro | cetro con estrella |
+| Druida | corona de hojas con astas, túnica de hojas | báculo nudoso |
+
+**Modos de juego**
+
+- **Cooperativo (mundo común):** cazá monstruos, juntá objetos y mejorá tu mago (se guarda). No hay combate entre magos.
+  Con la tecla **G** armás un grupo de hasta 4 magos; para entrar a la **mazmorra** hacen falta al menos **3 escuelas distintas**.
+  El líder abre el portal de la base con **E**. Los monstruos de la mazmorra sufren más daño de una escuela y resisten otra; al final hay un jefe.
+- **Todos contra todos:** arena. Gana quien llegue a 15 derrotas o tenga más a los 5 minutos. Todos nivel 10.
+- **Clan contra clan:** 4 contra 4, solo jugás con tu clan. Sin fuego amigo. Gana el clan con más derrotas.
+
+**Controles:** WASD o flechas para moverse · clic izquierdo: hechizo 1 · clic derecho: hechizo 2 · teclas 1-4: hechizos hacia el mouse ·
+E: portal · G: grupo · I: mochila · Enter: chat.
 
 ## Estructura
 

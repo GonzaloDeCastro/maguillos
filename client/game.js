@@ -4,44 +4,61 @@
   const D = ArcData, TS = D.TS, VW = 240, VH = 160, KEY = "arcanos_perfil_v1", RAR = D.RARITY;
   const $ = id => document.getElementById(id);
   const cvs = $("game"), g = cvs.getContext("2d"); g.imageSmoothingEnabled = false;
-  const T = ArcRender.build();
-  let net = null, S = null, map = null, mini = null, myId = null, parts = [], keys = {}, mouse = { x: VW / 2, y: VH / 2 }, cam = { x: 0, y: 0 }, lastIn = "", invJson = "", hudAt = 0, chosen = null, delArmed = false;
+  const T = ArcRender.build(), esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const CLAN = [{ n: "Clan Fénix", c: "#ff7a6a" }, { n: "Clan Cuervo", c: "#6ab4ff" }];
+  let net = null, S = null, map = null, mapKey = "", mini = null, myId = null, mode = "coop", curProf = null, curTeam = 0, parts = [], keys = {}, mouse = { x: VW / 2, y: VH / 2 }, cam = { x: 0, y: 0 }, lastIn = "", invJson = "", partyJson = "", hudAt = 0, chosen = null, delArmed = false, endShown = false, L = [], sc = 4;
   const disp = new Map(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), now = () => performance.now();
   const loadProf = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
-  const saveProf = () => { if (net) try { localStorage.setItem(KEY, JSON.stringify(net.exportProfile())); } catch (e) {} };
+  const saveProf = () => { if (net && mode === "coop") { const p = net.exportProfile(); if (p) try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} } };
 
-  // ---------- menu: crear o continuar ----------
+  // ---------- menu: crear o continuar, y elegir modo ----------
   function showMenu() {
-    const p = loadProf(), box = $("menuBody"); $("menu").hidden = false; $("ui").hidden = true;
+    const p = loadProf(), box = $("menuBody"); $("menu").hidden = false; $("ui").hidden = true; if (net) { net.stop(); net = null; S = null; }
     if (p && D.SCHOOLS[p.school]) {
       const s = D.SCHOOLS[p.school];
       box.innerHTML = `<h2>Bienvenido de nuevo</h2><div class="card big" style="border-color:${s.color}"><canvas id="prev" width="64" height="96"></canvas><div><b id="pname"></b><br>${s.title} · Nivel ${p.lvl}<br><span class="dim">${p.kills || 0} derrotas · ${p.gold || 0} de oro</span></div></div>
         <button id="cont" class="go">Continuar</button><button id="newc" class="ghost">${delArmed ? "¿Seguro? Se borra tu mago para siempre" : "Crear otro personaje (borra el actual)"}</button>`;
       $("pname").textContent = p.name; preview($("prev"), p.school);
-      $("cont").onclick = () => start(p);
+      $("cont").onclick = () => showModes(p);
       $("newc").onclick = () => { if (!delArmed) { delArmed = true; showMenu(); } else { try { localStorage.removeItem(KEY); } catch (e) {} delArmed = false; chosen = null; showMenu(); } };
     } else {
       box.innerHTML = `<h2>Crea tu mago</h2><p class="dim">Tu escuela de magia es para siempre: elegila con cuidado.</p><input id="nm" maxlength="14" placeholder="Nombre de tu mago" autocomplete="off">
         <div id="schools">${Object.keys(D.SCHOOLS).map(k => `<div class="card sc" data-s="${k}" style="--c:${D.SCHOOLS[k].color}"><canvas width="64" height="96"></canvas><b>${D.SCHOOLS[k].name}</b><span class="dim">${D.SCHOOLS[k].desc}</span><span class="sp">${D.SPELLS[k].map(x => x.n).join(" · ")}</span></div>`).join("")}</div>
-        <button id="enter" class="go" disabled>Entrar al mundo</button>`;
+        <button id="enter" class="go" disabled>Crear mago</button>`;
       box.querySelectorAll(".sc").forEach(c => { preview(c.querySelector("canvas"), c.dataset.s); c.onclick = () => { chosen = c.dataset.s; box.querySelectorAll(".sc").forEach(x => x.classList.toggle("sel", x === c)); upd(); }; });
       const upd = () => { $("enter").disabled = !(chosen && $("nm").value.trim().length >= 2); };
       $("nm").oninput = upd; $("nm").onkeydown = e => { if (e.key === "Enter" && !$("enter").disabled) $("enter").click(); };
-      $("enter").onclick = () => start({ name: $("nm").value.trim(), school: chosen, lvl: 1 });
+      $("enter").onclick = () => { const p2 = { name: $("nm").value.trim(), school: chosen, lvl: 1 }; try { localStorage.setItem(KEY, JSON.stringify(p2)); } catch (e) {} showModes(p2); };
     }
   }
-  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); x.drawImage(ArcRender.wizard(school, {}, "down", 0), 0, 0, 64, 96); }
+  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); x.drawImage(ArcRender.wizard(school, {}, "down", 0, 0), 0, 0, 64, 96); }
+  function showModes(profile) {
+    const box = $("menuBody"), s = D.SCHOOLS[profile.school]; $("menu").hidden = false; $("ui").hidden = true;
+    box.innerHTML = `<h2>Elegí cómo jugar</h2><p class="dim">${esc(profile.name)} · ${s.title}</p>
+      <div id="modes">
+        <div class="card mode" data-m="coop"><b>Cooperativo</b><span class="dim">El mundo común. Cazá monstruos, juntá objetos y mejorá tu mago. Formá un grupo de <b>3 escuelas distintas</b> para entrar a la mazmorra y vencer al jefe.</span><span class="sp">Tu progreso se guarda · sin combate entre magos</span></div>
+        <div class="card mode" data-m="dm"><b>Todos contra todos</b><span class="dim">Arena de combate. Cada mago pelea por su cuenta. Gana quien llegue primero a 15 derrotas o tenga más a los 5 minutos.</span><span class="sp">Todos nivel 10 · reaparecés al instante</span></div>
+        <div class="card mode" data-m="team"><b>Clan contra clan</b><span class="dim">4 contra 4. Jugás solo con magos de tu clan contra el otro. Gana el clan con más derrotas.</span><span class="sp">Elegí tu clan:</span>
+          <div class="clans"><button data-t="0" style="border-color:${CLAN[0].c};color:${CLAN[0].c}">${CLAN[0].n}</button><button data-t="1" style="border-color:${CLAN[1].c};color:${CLAN[1].c}">${CLAN[1].n}</button></div></div>
+      </div><button id="back" class="ghost">Volver</button>`;
+    box.querySelectorAll(".mode").forEach(c => c.onclick = e => { const m = c.dataset.m; if (m === "team") { const tb = e.target.closest("button[data-t]"); if (tb) start(profile, "team", +tb.dataset.t); } else start(profile, m, null); });
+    $("back").onclick = showMenu;
+  }
 
   // ---------- partida ----------
-  function start(profile) {
+  function start(profile, md, team) {
     if (net) net.stop();
-    net = ArcNet.local(profile, { bots: 7 }); myId = net.id; S = null; map = null; parts = []; disp.clear(); invJson = "";
-    net.onSnapshot(s => { if (!map) { map = D.genMap(s.seed); buildMini(); } S = s; onEvents(s.ev); });
-    $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("feed").innerHTML = "";
-    const sp = D.SPELLS[profile.school], sc = D.SCHOOLS[profile.school];
-    $("hotbar").innerHTML = sp.map((s, i) => `<div class="slot" data-i="${i}" style="--c:${sc.color}"><span class="k">${i + 1}</span><b>${s.n}</b><small>${s.mana} maná</small><div class="cd"></div></div>`).join("");
+    mode = md; curProf = profile; curTeam = team || 0; endShown = false; partyJson = "";
+    net = ArcNet.local(profile, { mode: md, team: curTeam, seed: md === "coop" ? 1337 : 100 + Math.floor(Math.random() * 9000) }); myId = net.id; S = null; map = null; mapKey = ""; parts = []; disp.clear(); invJson = "";
+    net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; onEvents(s.ev); });
+    $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true;
+    const sp = D.SPELLS[profile.school], sch = D.SCHOOLS[profile.school];
+    $("hotbar").innerHTML = sp.map((s, i) => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><span class="k">${i + 1}</span><b>${s.n}</b><small>${s.mana} maná</small><div class="cd"></div></div>`).join("");
     $("hotbar").querySelectorAll(".slot").forEach(el => el.onclick = () => cast(+el.dataset.i));
-    say("Bienvenido, " + profile.name + ". Salí de la base y cazá monstruos. ¡Cuidado con los otros magos!", "#ffe27a");
+    $("invBtn").hidden = md !== "coop"; $("partyBtn").hidden = md !== "coop";
+    $("help").textContent = md === "coop" ? "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos · E: portal · G: grupo · I: mochila · Enter: chat" : "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos hacia el mouse · Enter: chat";
+    cvs.style.cursor = "url(" + ArcRender.cursorUrl(profile.school) + ") 16 16, crosshair";
+    say(md === "coop" ? "Mundo cooperativo: invitá magos con la tecla G y usá el portal (E) con un grupo de 3 escuelas distintas." : md === "dm" ? "¡Todos contra todos! Gana quien llegue a 15 derrotas." : "¡Clan contra clan! Tu clan: " + CLAN[curTeam].n + ".", "#ffe27a");
     saveProf(); resize();
   }
   function cast(slot) { if (net && S && !S.you.dead) net.send({ t: "cast", slot, tx: cam.x + mouse.x, ty: cam.y + mouse.y }); }
@@ -57,9 +74,11 @@
     if (!net || $("menu").hidden === false) return;
     const k = e.key.toLowerCase();
     if (k >= "1" && k <= "4") { cast(+k - 1); e.preventDefault(); return; }
-    if (k === "i" || k === "e") { $("inv").hidden = !$("inv").hidden; invJson = ""; return; }
+    if (k === "e") { net.send({ t: "use" }); return; }
+    if (k === "i" && mode === "coop") { $("inv").hidden = !$("inv").hidden; invJson = ""; return; }
+    if (k === "g" && mode === "coop") { $("party").hidden = !$("party").hidden; partyJson = ""; return; }
     if (k === "enter") { $("chatIn").focus(); e.preventDefault(); return; }
-    if (k === "escape") { $("inv").hidden = true; return; }
+    if (k === "escape") { $("inv").hidden = true; $("party").hidden = true; return; }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) { keys[k] = true; e.preventDefault(); }
   });
   window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
@@ -72,30 +91,31 @@
     const mx = ((keys.d || keys.arrowright) ? 1 : 0) - ((keys.a || keys.arrowleft) ? 1 : 0), my = ((keys.s || keys.arrowdown) ? 1 : 0) - ((keys.w || keys.arrowup) ? 1 : 0), s = mx + "," + my;
     if (s !== lastIn) { lastIn = s; net.send({ t: "input", mx, my }); }
   }
+  const lbl = $("lbl"), lc = lbl.getContext("2d");
   window.addEventListener("resize", resize);
   function resize() { sc = Math.max(2, Math.floor(Math.min(innerWidth / VW, (innerHeight - 8) / VH))); $("stage").style.width = VW * sc + "px"; $("stage").style.height = VH * sc + "px"; lbl.width = VW * sc; lbl.height = VH * sc; }
 
   // ---------- efectos ----------
-  const P = (o) => parts.push(Object.assign({ t0: now(), life: 500, vx: 0, vy: 0 }, o));
+  const P = o => parts.push(Object.assign({ t0: now(), life: 500, vx: 0, vy: 0 }, o));
   const burst = (x, y, c, n, sp) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = (0.4 + Math.random()) * sp; P({ k: "dot", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c, life: 350 + Math.random() * 250 }); } };
   const ring = (x, y, r, c) => P({ k: "ring", x, y, r, c, life: 420 });
   const num = (x, y, text, c) => P({ k: "num", x: x + (Math.random() - 0.5) * 6, y, text, c, vy: -22, life: 900 });
   function onEvents(evs) {
     for (const e of evs || []) {
-      const sc = e.s ? D.SCHOOLS[e.s] : null;
+      const s = e.s ? D.SCHOOLS[e.s] : null;
       switch (e.t) {
-        case "cast": burst(e.x, e.y, sc.glow, 4, 24); break;
+        case "cast": burst(e.x, e.y, s.glow, 4, 24); break;
         case "hit": num(e.x, e.y, e.a === 0 ? "bloq" : "-" + e.a, e.id === myId ? "#ff6a5a" : e.dot ? "#ffa44a" : "#ffffff"); break;
         case "heal": num(e.x, e.y, "+" + e.a, "#7aff8a"); break;
-        case "zone": ring(e.x, e.y, e.r, sc.color); burst(e.x, e.y, sc.glow, 12, 45); break;
-        case "imp": burst(e.x, e.y, sc.color, e.h ? 7 : 4, 30); break;
+        case "zone": ring(e.x, e.y, e.r, s.color); burst(e.x, e.y, s.glow, 12, 45); break;
+        case "imp": burst(e.x, e.y, s.color, e.h ? 7 : 4, 30); break;
         case "die": burst(e.x, e.y - 6, e.m ? "#cfcfcf" : "#ff9a8a", 12, 40); break;
         case "lvl": if (e.id === myId) { num(e.x, e.y - 8, "¡NIVEL " + e.l + "!", "#ffe27a"); say("Subiste al nivel " + e.l + ". ¡Más vida y poder!", "#ffe27a"); } else say(e.n + " subió al nivel " + e.l, "#b8a878"); break;
         case "msg": say(e.text, e.k ? "#ff9a8a" : "#d8d0b0"); break;
         case "loot": say(e.text, e.rar >= 1 ? RAR[e.rar].c : "#9ae89a"); break;
         case "sys": say(e.text, "#ffcc66"); break;
         case "chat": say(e.n + ": " + e.text, "#ffffff"); break;
-        case "shield": ring(e.x, e.y, 14, sc.glow); break;
+        case "shield": ring(e.x, e.y, 14, s.glow); break;
         case "resp": burst(e.x, e.y, "#ffffff", 10, 30); break;
       }
     }
@@ -104,23 +124,24 @@
   // ---------- dibujo ----------
   function smooth(id, x, y, dt) {
     let d = disp.get(id); if (!d) { d = { x, y }; disp.set(id, d); }
-    const k = Math.min(1, dt * 16); d.x += (x - d.x) * k; d.y += (y - d.y) * k; if (Math.abs(x - d.x) > 40) { d.x = x; d.y = y; } return d;
+    const k = Math.min(1, dt * 16); d.x += (x - d.x) * k; d.y += (y - d.y) * k; if (Math.abs(x - d.x) > 40 || Math.abs(y - d.y) > 40) { d.x = x; d.y = y; } return d;
   }
-  let L = [], sc = 4; const lbl = $("lbl"), lc = lbl.getContext("2d");
-  function label(text, x, y, c) { L.push({ t: text, x: x * sc, y: y * sc, c, s: 12, a: 1 }); }
+  const label = (text, x, y, c, s) => L.push({ t: text, x: x * sc, y: y * sc, c, s: s || 12, a: 1 });
   function bar(x, y, w, v, c) { g.fillStyle = "#000"; g.fillRect(x - 1, y - 1, w + 2, 4); g.fillStyle = "#3a0e0e"; g.fillRect(x, y, w, 2); g.fillStyle = c; g.fillRect(x, y, Math.max(0, Math.min(1, v)) * w, 2); }
   const FXC = { burn: "#ff8a2a", poison: "#74d44e", slow: "#7fd8ff", root: "#8a6a3a", stun: "#ffe27a", curse: "#b36bff", haste: "#ffffff", hot: "#7aff8a" };
   function fxIcons(list, x, y) { list.forEach((k, i) => { g.fillStyle = "#000"; g.fillRect(x - list.length * 2 + i * 4 - 0.5, y - 0.5, 4, 4); g.fillStyle = FXC[k] || "#fff"; g.fillRect(x - list.length * 2 + i * 4, y, 3, 3); }); }
+  function nameColor(e, me) { if (me) return "#ffe27a"; if (mode === "team") return CLAN[e.team].c; if (mode === "dm") return "#ffd0d0"; return e.rel === 1 ? "#9affb0" : e.wait ? "#cfe8ff" : "#e8e8ff"; }
   function draw(t, dt) {
     g.fillStyle = "#101810"; g.fillRect(0, 0, VW, VH); L = [];
     if (!S || !map) { lc.clearRect(0, 0, lbl.width, lbl.height); return; }
-    const y = S.you, me = smooth("me", y.x, y.y, dt);
+    const y = S.you, me = smooth("me", y.x, y.y, dt), dun = map.kind === "dun";
     cam.x = Math.round(clamp(me.x - VW / 2, 0, map.w * TS - VW)); cam.y = Math.round(clamp(me.y - VH / 2, 0, map.h * TS - VH));
     const x0 = Math.floor(cam.x / TS), x1 = Math.ceil((cam.x + VW) / TS), y0 = Math.floor(cam.y / TS), y1 = Math.ceil((cam.y + VH) / TS), wf = Math.floor(t / 500) % 2;
     for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
       if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) continue;
       const v = map.t[ty * map.w + tx], px = tx * TS - cam.x, py = ty * TS - cam.y;
-      let im; if (v === 0) im = T.grass[Math.floor(D.hash2(tx, ty, 3) * 3)]; else if (v === 1) im = T.tree; else if (v === 2) im = T.water[wf]; else if (v === 3) im = T.path; else if (v === 4) im = T.floor; else if (v === 5) im = T.fence; else if (v === 6) im = T.flower[(tx + ty) & 1]; else im = T.statue;
+      let im; if (v === 0) im = T.grass[Math.floor(D.hash2(tx, ty, 3) * 3)]; else if (v === 1) im = T.tree; else if (v === 2) im = T.water[wf]; else if (v === 3) im = T.path; else if (v === 4) im = T.floor; else if (v === 5) im = T.fence; else if (v === 6) im = T.flower[(tx + ty) & 1]; else if (v === 7) im = T.statue;
+      else if (v === 8) im = T.dfloor[(tx * 7 + ty * 3) & 1]; else if (v === 9) im = T.dwall; else if (v === 10) im = T.portal[Math.floor(t / 180) % 3]; else im = T.crystal;
       g.drawImage(im, px, py);
     }
     for (const z of S.zones) { const c = D.SCHOOLS[z.s].color, k = 1 - z.left / Math.max(0.1, z.total); g.save(); g.globalAlpha = 0.12 + 0.25 * k; g.fillStyle = c; g.beginPath(); g.arc(z.x - cam.x, z.y - cam.y, z.r, 0, 7); g.fill(); g.globalAlpha = 0.8; g.strokeStyle = c; g.setLineDash([3, 3]); g.stroke(); g.restore(); }
@@ -132,17 +153,18 @@
     ents.sort((a, b) => a.y - b.y);
     for (const o of ents) {
       const e = o.e, id = o.k === "me" ? "me" : e.id, d = o.k === "me" ? me : smooth(id, e.x, e.y, dt), px = Math.round(d.x - cam.x), py = Math.round(d.y - cam.y), fr = e.moving && Math.floor(t / 150) % 2 ? 1 : 0;
-      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, 6, 2.5, 0, 0, 7); g.fill();
+      if (o.k !== "mob" && mode === "team") { g.save(); g.strokeStyle = CLAN[e.team].c; g.globalAlpha = 0.9; g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, py, 8, 3.4, 0, 0, 7); g.stroke(); g.restore(); }
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, o.k === "mob" && e.type === "boss" ? 11 : 6, 2.5, 0, 0, 7); g.fill();
       if (o.k === "mob") {
-        const im = ArcRender.mob(e.type, fr); g.save(); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -10, py - 21); } else g.drawImage(im, px - 10, py - 21); g.restore();
-        bar(px - 8, py - 27, 16, e.hp / e.maxhp, "#d04040"); label(D.MOBS[e.type].n, px, py - 30, "#e8c0a0"); fxIcons(e.fx, px, py - 36);
+        const im = ArcRender.mob(e.type, fr), W2 = im.width, H2 = im.height, boss = e.type === "boss"; g.save(); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -W2 / 2, py - H2 + 1); } else g.drawImage(im, px - W2 / 2, py - H2 + 1); g.restore();
+        bar(px - (boss ? 14 : 8), py - H2 - 4, boss ? 28 : 16, e.hp / e.maxhp, boss ? "#c040ff" : "#d04040"); label(D.MOBS[e.type].n, px, py - H2 - 8, boss ? "#f0c0ff" : "#e8c0a0"); fxIcons(e.fx, px, py - H2 - 14);
       } else {
-        const sc = D.SCHOOLS[e.school], dim = e.inv || (o.k === "me" && y.invl > 0);
+        const s = D.SCHOOLS[e.school], dim = e.inv || (o.k === "me" && y.invl > 0);
         g.save(); if (dim) g.globalAlpha = 0.55 + 0.25 * Math.sin(t / 80);
-        g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr), px - 8, py - 22 - (fr ? 0 : 0)); g.restore();
-        if (e.sh) { g.save(); g.strokeStyle = sc.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
-        const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp;
-        bar(px - 8, py - 30, 16, hp, o.k === "me" ? "#5ad05a" : "#d04040"); label((o.k === "me" ? "" : "Nv" + e.lvl + " ") + e.name, px, py - 33, o.k === "me" ? "#ffe27a" : e.bot ? "#e8e8ff" : "#ffd0d0"); fxIcons(e.fx, px, py - 39);
+        g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast), px - 8, py - 22); g.restore();
+        if (e.sh) { g.save(); g.strokeStyle = s.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
+        const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp, ally = o.k === "me" || mode === "coop" || (mode === "team" && e.team === y.team);
+        bar(px - 8, py - 30, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - 33, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - 39);
       }
     }
     for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }
@@ -156,30 +178,59 @@
       else L.push({ t: p.text, x: px * sc, y: py * sc, c: p.c, s: p.text.length > 5 ? 16 : 14, a: 1 - k });
       g.restore();
     }
-    if (y.inBase) { g.fillStyle = "rgba(255,255,255,.0)"; }
-    const vg = g.createRadialGradient(VW / 2, VH / 2, 60, VW / 2, VH / 2, 150); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,20,.35)"); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
+    const vg = g.createRadialGradient(VW / 2, VH / 2, dun ? 40 : 60, VW / 2, VH / 2, 150); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, dun ? "rgba(10,0,24,.6)" : "rgba(0,0,20,.35)"); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
     lc.clearRect(0, 0, lbl.width, lbl.height); lc.textAlign = "center"; lc.lineJoin = "round";
     for (const l of L) { lc.globalAlpha = l.a; lc.font = "bold " + l.s + "px Georgia"; lc.lineWidth = 3; lc.strokeStyle = "rgba(0,0,0,.9)"; lc.strokeText(l.t, l.x, l.y); lc.fillStyle = l.c; lc.fillText(l.t, l.x, l.y); }
     lc.globalAlpha = 1;
   }
-  function buildMini() { mini = document.createElement("canvas"); mini.width = map.w; mini.height = map.h; const m = mini.getContext("2d"), col = ["#5a9a40", "#2f6a30", "#3a70c0", "#b89a5a", "#c8c0b0", "#7a5a3a", "#5a9a40", "#8a8478"]; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { m.fillStyle = col[map.t[y * map.w + x]]; m.fillRect(x, y, 1, 1); } }
+  function buildMini() {
+    mini = document.createElement("canvas"); mini.width = map.w; mini.height = map.h; const m = mini.getContext("2d"), col = ["#5a9a40", "#2f6a30", "#3a70c0", "#b89a5a", "#c8c0b0", "#7a5a3a", "#5a9a40", "#8a8478", "#4a4458", "#1a1424", "#b36bff", "#6a3aa8"];
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { m.fillStyle = col[map.t[y * map.w + x]]; m.fillRect(x, y, 1, 1); }
+    const mc = $("mini"); mc.width = map.w; mc.height = map.h; mc.style.height = Math.round(192 * map.h / map.w) + "px";
+  }
 
   // ---------- interfaz (HTML) ----------
   const tip = it => it.name + "\n" + RAR[it.rar].n + " · nivel " + it.lvl + "\n" + Object.keys(it.stats).map(k => "+" + it.stats[k] + D.STAT_U[k] + " " + D.STAT_N[k]).join("\n");
   const itemHtml = (it, extra) => `<div class="it" ${extra || ""} title="${tip(it)}"><i style="background:${it.color};border-color:${RAR[it.rar].c}"></i><b style="color:${RAR[it.rar].c}">${it.name}</b><small>${Object.keys(it.stats).map(k => "+" + it.stats[k] + D.STAT_U[k] + " " + D.STAT_N[k]).join(" · ")}</small></div>`;
+  const fmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   function hud(t) {
-    if (!S || t < hudAt) return; hudAt = t + 90; const y = S.you, sc = D.SCHOOLS[y.school];
-    $("hName").textContent = y.name; $("hInfo").textContent = sc.title + " · Nivel " + y.lvl; $("hInfo").style.color = sc.color;
-    $("hpF").style.width = 100 * y.hp / y.maxhp + "%"; $("mpF").style.width = 100 * y.mp / y.maxmp + "%"; $("xpF").style.width = (y.lvl >= D.MAXLVL ? 100 : 100 * y.xp / y.need) + "%";
+    if (!S || t < hudAt) return; hudAt = t + 90; const y = S.you, sch = D.SCHOOLS[y.school];
+    $("hName").textContent = y.name; $("hInfo").textContent = sch.title + " · Nivel " + y.lvl; $("hInfo").style.color = sch.color;
+    $("hpF").style.width = 100 * y.hp / y.maxhp + "%"; $("mpF").style.width = 100 * y.mp / y.maxmp + "%"; $("xpF").style.width = (y.lvl >= D.MAXLVL || mode !== "coop" ? 100 : 100 * y.xp / y.need) + "%";
     $("hpT").textContent = y.hp + "/" + y.maxhp; $("mpT").textContent = y.mp + "/" + y.maxmp;
-    $("hGold").textContent = "Oro " + y.gold + " · Derrotas " + y.kills; $("safe").hidden = !y.inBase;
+    $("hGold").textContent = mode === "coop" ? "Oro " + y.gold + " · Derrotas " + y.kills : "Derrotas " + (S.match.rows.find(r => r.you) || { k: 0 }).k;
+    $("safe").hidden = !(y.inBase && mode === "coop");
+    const hint = $("hint"); if (y.nearPortal && !y.dead) { hint.hidden = false; hint.textContent = S.z === 1 ? "E: salir de la mazmorra" : "E: entrar a la mazmorra (grupo de 3 escuelas distintas)"; } else hint.hidden = true;
     $("hotbar").querySelectorAll(".slot").forEach((el, i) => { const sp = D.SPELLS[y.school][i]; el.querySelector(".cd").style.height = (y.cd[i] > 0 ? 100 * y.cd[i] / sp.cd : 0) + "%"; el.classList.toggle("nomana", y.mp < sp.mana); });
-    $("deadBox").hidden = !y.dead; if (y.dead) $("deadT").textContent = Math.ceil(y.respIn) + " s";
-    const j = JSON.stringify([y.inv, y.equip, y.gear, y.pow, y.def, y.maxhp, y.maxmp]);
-    if (!$("inv").hidden && j !== invJson) { invJson = j; renderInv(); }
+    $("deadBox").hidden = !y.dead || !!(S.match && S.match.over); if (y.dead) $("deadT").textContent = Math.ceil(y.respIn) + " s";
+    const sb = $("score");
+    if (S.match) {
+      const m = S.match; sb.hidden = false;
+      sb.innerHTML = mode === "team" ? `<b style="color:${CLAN[0].c}">${esc(m.clans[0])} ${m.scores[0]}</b> <span class="dim">·</span> <b style="color:${CLAN[1].c}">${m.scores[1]} ${esc(m.clans[1])}</b><br><small>${fmt(m.left)} · meta ${m.limit}</small>` : `<b>Todos contra todos</b> · ${fmt(m.left)} · meta ${m.limit}<br><small>${m.rows.slice(0, 3).map((r, i) => (i + 1) + ". " + esc(r.n) + " " + r.k).join("  ·  ")}</small>`;
+      if (m.over && !endShown) { endShown = true; showEnd(m); }
+    } else if (S.dun) {
+      sb.hidden = false; const d = S.dun;
+      sb.innerHTML = d.done ? "<b>¡Mazmorra completada!</b><br><small>Recogé el botín y volvé por el portal de salida</small>" : `<b>Mazmorra</b> · Enemigos: ${d.alive}` + (d.boss ? `<br><small>Archimago corrupto ${d.boss.hp}/${d.boss.max}</small><div class="bar boss"><i style="width:${100 * d.boss.hp / d.boss.max}%"></i></div>` : "");
+    } else sb.hidden = true;
+    if (mode === "coop") { renderParty(); const j = JSON.stringify([y.inv, y.equip, y.gear, y.pow, y.def, y.maxhp, y.maxmp]); if (!$("inv").hidden && j !== invJson) { invJson = j; renderInv(); } }
     const mc = $("mini").getContext("2d"); mc.drawImage(mini, 0, 0); mc.fillStyle = "#c0392b"; for (const m of S.mobs) mc.fillRect(m.x / TS, m.y / TS, 1, 1);
-    mc.fillStyle = "#ff9a3a"; for (const p of S.players) mc.fillRect(p.x / TS - 1, p.y / TS - 1, 2, 2); mc.fillStyle = "#fff"; mc.fillRect(y.x / TS - 1, y.y / TS - 1, 3, 3);
-    mc.strokeStyle = "rgba(255,255,255,.5)"; mc.strokeRect(cam.x / TS, cam.y / TS, VW / TS, VH / TS);
+    for (const p of S.players) { mc.fillStyle = mode === "team" ? CLAN[p.team].c : mode === "coop" ? (p.rel === 1 ? "#9affb0" : "#ff9a3a") : "#ff9a3a"; mc.fillRect(p.x / TS - 1, p.y / TS - 1, 2, 2); }
+    mc.fillStyle = "#fff"; mc.fillRect(y.x / TS - 1, y.y / TS - 1, 3, 3); mc.strokeStyle = "rgba(255,255,255,.5)"; mc.strokeRect(cam.x / TS, cam.y / TS, VW / TS, VH / TS);
+  }
+  function showEnd(m) {
+    const ranks = m.rows, win = mode === "team" ? m.winner === S.you.team : m.winner === myId;
+    const title = mode === "team" ? (m.winner === -1 ? "¡Empate!" : (win ? "¡Tu clan ganó!" : "Ganó el " + CLAN[m.winner].n)) : (win ? "¡Ganaste la partida!" : "Fin de la partida");
+    $("endBox").innerHTML = `<div class="endin"><h2>${esc(title)}</h2>${mode === "team" ? `<p><b style="color:${CLAN[0].c}">${esc(m.clans[0])} ${m.scores[0]}</b> — <b style="color:${CLAN[1].c}">${m.scores[1]} ${esc(m.clans[1])}</b></p>` : ""}
+      <table>${ranks.map((r, i) => `<tr class="${r.you ? "me" : ""}"><td>${i + 1}</td><td style="color:${mode === "team" ? CLAN[r.team].c : D.SCHOOLS[r.s].color}">${esc(r.n)}</td><td>${r.k} derrotas</td><td>${r.d} caídas</td></tr>`).join("")}</table>
+      <button id="again" class="go">Jugar otra vez</button><button id="chg" class="ghost">Cambiar de modo</button></div>`;
+    $("endBox").hidden = false; $("again").onclick = () => start(curProf, mode, mode === "team" ? curTeam : null); $("chg").onclick = () => { $("endBox").hidden = true; if (net) { net.stop(); net = null; } showModes(curProf); };
+  }
+  function renderParty() {
+    const y = S.you, pt = S.party, nb = S.nearby || [], j = JSON.stringify([pt, nb, y.id]); if ($("party").hidden || j === partyJson) return; partyJson = j;
+    const sch = new Set((pt ? pt.members : []).map(m => m.school)), lead = !pt || pt.leader === y.id;
+    $("partyBody").innerHTML = (pt ? `<div class="pcount ${sch.size >= 3 && pt.members.length >= 3 ? "okp" : ""}">Escuelas distintas: <b>${sch.size}/3</b> · Magos: <b>${pt.members.length}/4</b></div>` + pt.members.map(m => `<div class="pm"><i style="background:${D.SCHOOLS[m.school].color}"></i><b>${esc(m.name)}${m.id === pt.leader ? " ★" : ""}</b><small>${D.SCHOOLS[m.school].name} · ${m.hp}/${m.maxhp}</small></div>`).join("") + `<button data-leave="1" class="ghost">Salir del grupo</button>` : `<div class="dim">Todavía no tenés grupo. Acercate a otros magos e invitalos.</div>`)
+      + `<h3>Magos cercanos</h3>` + (nb.length ? nb.map(m => `<div class="pm"><i style="background:${D.SCHOOLS[m.school].color}"></i><b>${esc(m.name)}</b><small>${D.SCHOOLS[m.school].name}</small>${m.party ? "<small>ya tiene grupo</small>" : lead ? `<button data-inv="${m.id}">Invitar</button>` : ""}</div>`).join("") : `<div class="dim">No hay magos cerca.</div>`)
+      + `<p class="dim" style="margin-top:8px">La mazmorra necesita un grupo de al menos 3 magos de <b>escuelas distintas</b>. El líder abre el portal con E.</p>`;
   }
   function renderInv() {
     const y = S.you;
@@ -192,14 +243,13 @@
     if (del) net.send({ t: "discard", id: del.dataset.del }); else if (eq) net.send({ t: "equip", id: eq.dataset.eq }); else if (un) net.send({ t: "unequip", slot: un.dataset.un });
     invJson = "";
   });
+  $("party").addEventListener("click", e => { const iv = e.target.closest("[data-inv]"), lv = e.target.closest("[data-leave]"); if (!net) return; if (iv) net.send({ t: "invite", id: iv.dataset.inv }); else if (lv) net.send({ t: "leave" }); partyJson = ""; });
   $("invBtn").onclick = () => { $("inv").hidden = !$("inv").hidden; invJson = ""; };
+  $("partyBtn").onclick = () => { $("party").hidden = !$("party").hidden; partyJson = ""; };
 
   let last = now();
-  function frame() {
-    const t = now(), dt = Math.min(0.1, (t - last) / 1000); last = t;
-    sendInput(); draw(t, dt); hud(t); requestAnimationFrame(frame);
-  }
+  function frame() { const t = now(), dt = Math.min(0.1, (t - last) / 1000); last = t; sendInput(); draw(t, dt); hud(t); requestAnimationFrame(frame); }
   setInterval(saveProf, 5000); window.addEventListener("beforeunload", saveProf);
-  window.ARC = { get net() { return net; }, get S() { return S; }, cast, start, showMenu };
+  window.ARC = { get net() { return net; }, get S() { return S; }, get mode() { return mode; }, cast, start, showMenu, showModes };
   resize(); showMenu(); requestAnimationFrame(frame);
 })();

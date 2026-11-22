@@ -53,6 +53,20 @@
   .it u { position: absolute; right: 6px; top: 2px; text-decoration: none; color: #ff8a8a; font-size: 14px; } .empty { color: #7a6a9a; font-size: 12px; padding: 4px; }
   #deadBox { position: absolute; inset: 0; background: rgba(60,0,0,.45); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none !important; }
   #deadBox h2 { font-size: 34px; color: #ff9a8a; margin: 0; text-shadow: 2px 2px 4px #000; } #deadBox div { font-size: 18px; }
+  #modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
+  .card.mode { cursor: pointer; padding: 14px 10px; gap: 8px; font-size: 13px; text-align: center; } .card.mode:hover { border-color: #ffe27a; background: #261a44; } .card.mode > b { color: #ffe27a; font-size: 17px; }
+  .clans { display: flex; gap: 6px; width: 100%; } .clans button { flex: 1; padding: 7px 2px; background: #1a1230; border: 2px solid; border-radius: 4px; font-size: 13px; font-weight: bold; } .clans button:hover { filter: brightness(1.4); background: #2a2050; }
+  #score { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); background: rgba(16,10,30,.85); border: 2px solid #5a4a7a; border-radius: 8px; padding: 4px 14px; text-align: center; font-size: 14px; min-width: 240px; pointer-events: none !important; }
+  #score small { color: #cbbfe8; font-size: 11px; } .bar.boss { height: 8px; margin-top: 3px; } .bar.boss i { background: linear-gradient(180deg, #d060ff, #7020a8); }
+  #hint { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(60,30,110,.92); border: 2px solid #ffe27a; border-radius: 8px; padding: 6px 14px; font-size: 14px; pointer-events: none !important; }
+  #party { position: absolute; left: 8px; top: 150px; width: 270px; max-height: 55%; overflow: auto; background: rgba(16,10,30,.95); border: 2px solid #8a6ad0; border-radius: 8px; padding: 10px; }
+  #party h3 { margin: 10px 0 4px; color: #ffe27a; font-size: 13px; } #party h3:first-child { margin-top: 0; }
+  .pm { display: flex; align-items: center; gap: 6px; background: #1f1638; border: 1px solid #4a3a6a; border-radius: 4px; padding: 3px 6px; margin-bottom: 3px; font-size: 12px; } .pm i { width: 10px; height: 10px; border-radius: 50%; flex: none; } .pm b { flex: 1; } .pm small { color: #b8c8e8; }
+  .pm button, #party .ghost { width: auto; padding: 2px 8px; font-size: 11px; background: #3a2a6a; color: #fff; border: 1px solid #8a6ad0; border-radius: 4px; margin: 0; } #party .ghost { margin-top: 6px; }
+  .pcount { font-size: 12px; margin-bottom: 6px; padding: 4px 6px; border-radius: 4px; background: #3a1a1a; border: 1px solid #a04040; } .pcount.okp { background: #1a3a22; border-color: #40a060; }
+  #partyBtn { position: absolute; right: 8px; bottom: 54px; padding: 8px 12px; background: rgba(16,10,30,.9); color: #9affb0; border: 2px solid #5a4a7a; border-radius: 6px; }
+  #endBox { position: absolute; inset: 0; background: rgba(8,4,16,.88); display: flex; align-items: center; justify-content: center; z-index: 8; }
+  .endin { width: min(520px, 92%); text-align: center; } .endin h2 { color: #ffe27a; font-size: 28px; margin: 0 0 8px; } .endin table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; } .endin td { padding: 3px 8px; border-bottom: 1px solid #3a2a5a; text-align: left; } .endin tr.me { background: rgba(255,226,122,.15); font-weight: bold; }
   #help { position: absolute; left: 8px; top: 108px; font-size: 11px; color: #cbbfe8; background: rgba(16,10,30,.6); padding: 4px 8px; border-radius: 4px; pointer-events: none !important; line-height: 1.5; }
 </style>
 </head>
@@ -66,12 +80,17 @@
       <div id="hGold"></div></div>
     <canvas id="mini" width="64" height="48"></canvas>
     <div id="safe" hidden>ZONA SEGURA</div>
+    <div id="score" hidden></div>
+    <div id="hint" hidden></div>
     <div id="help">WASD / flechas: moverse · Clic: hechizo 1 · Clic derecho: hechizo 2 · 1-4: hechizos hacia el mouse · I: mochila · Enter: chat</div>
     <div id="feed"></div>
     <input id="chatIn" maxlength="120" placeholder="Enter para chatear" autocomplete="off">
     <div id="hotbar"></div>
     <button id="invBtn">Mochila (I)</button>
+    <button id="partyBtn">Grupo (G)</button>
+    <div id="party" hidden><div id="partyBody"></div></div>
     <div id="inv" hidden><h3>Equipo</h3><div id="stats"></div><div id="eq"></div><h3 style="margin-top:10px">Mochila <span class="dim">(clic: equipar · × tirar)</span></h3><div id="bag"></div></div>
+    <div id="endBox" hidden></div>
     <div id="deadBox" hidden><h2>Has caído</h2><div>Reapareces en la base en <b id="deadT"></b></div></div>
   </div>
   <div id="menu"><div id="menuBody"></div></div>

@@ -26,8 +26,15 @@ El "cable" entre ambos es `client/net.js`. Hoy es **local** (el mundo corre en l
 6. **Muchos jugadores**: el snapshot ya filtra por cercanía (solo ves lo que está a ~280 px). Más adelante, zonas/instancias.
 7. **Hosting**: GitHub Pages sigue sirviendo el cliente; el servidor necesita un servicio que corra Node todo el tiempo.
 
+## Modos (ya implementados en `shared/sim.js`)
+El mundo recibe `new World(seed, {mode})` con `mode` = `coop` | `dm` | `team`. Las reglas de quién puede dañar a quién están en `hostile()`/`friendly()`.
+La mazmorra es otra zona (`z = 1`) con su propio mapa: cada entidad lleva `z` y el snapshot solo muestra lo de tu zona.
+En arenas todos juegan a nivel 10 sin equipo para que sea parejo (se cambia en `recalc`).
+
 ## Hoja de ruta de juego
-- [x] Escuelas (5) con 4 hechizos cada una, combate en tiempo real, PvP con reaparición en la base
+- [x] Escuelas (5) con 4 hechizos cada una, combate en tiempo real, PvP con reaparición
+- [x] Tres modos: cooperativo con mazmorra y jefe, todos contra todos, clan contra clan
+- [x] Grupos (hasta 4) y regla de 3 escuelas distintas para la mazmorra; aspecto propio por escuela
 - [x] Monstruos, experiencia, niveles (hasta 20), objetos con rarezas y equipo
 - [ ] Más zonas y monstruos, jefes, misiones
 - [ ] Más objetos (con aspecto visible), comerciante en la base, mejora de equipo

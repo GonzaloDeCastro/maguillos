@@ -1,97 +1,190 @@
 // Simulacion del mundo: NO dibuja nada ni toca el navegador. Recibe ordenes (command) y avanza el tiempo (step).
 // Hoy corre dentro de la pagina; manana correra igual en un servidor Node y los clientes recibiran snapshots.
+// Modos: "coop" (mundo comun cooperativo con mazmorras), "dm" (todos contra todos), "team" (clan contra clan).
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./data.js")); else root.ArcSim = factory(root.ArcData);
 })(typeof self !== "undefined" ? self : this, function (D) {
   "use strict";
-  const { TS, MW, MH } = D, TICK = 1 / 30, MAXINV = 16;
+  const { TS } = D, TICK = 1 / 30, MAXINV = 16, MAXPARTY = 4;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const facing = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
   const BOT_NAMES = ["Aldric", "Morgana", "Thalion", "Ysolde", "Kaelen", "Nimue", "Orwen", "Vexa", "Lyra", "Brom", "Sorcha", "Ewan"];
   const SCHOOL_KEYS = Object.keys(D.SCHOOLS);
+  const CLANS = ["Clan Fénix", "Clan Cuervo"];
 
   class World {
-    constructor(seed) {
-      this.seed = seed | 0; this.map = D.genMap(this.seed); this.t = 0; this.idc = 1; this.evSeq = 0;
+    constructor(seed, opts) {
+      opts = opts || {}; this.mode = opts.mode || "coop"; this.seed = seed | 0; this.t = 0; this.idc = 1; this.evSeq = 0;
       this.players = new Map(); this.mobs = new Map(); this.proj = []; this.zones = []; this.drops = []; this.events = [];
+      this.parties = new Map(); this.dun = null; this.dunN = 0;
       this.rnd = D.mulberry32(this.seed ^ 0x9e3779b9);
-      for (const s of D.mobSpawns(this.map, this.rnd, 44)) this.addMob(s.type, s.x, s.y);
+      this.maps = [this.mode === "coop" ? D.genMap(this.seed) : D.genArena(this.seed, this.mode), null]; this.map = this.maps[0];
+      this.match = this.mode === "coop" ? null : { limit: this.mode === "dm" ? 15 : 20, dur: 300, over: false, winner: null, scores: [0, 0] };
+      if (this.mode === "coop") for (const s of D.mobSpawns(this.map, this.rnd, 44)) this.addMob(s.type, s.x, s.y, 0);
     }
     ev(e) { e.seq = ++this.evSeq; this.events.push(e); }
-    inBase(x, y) { return D.inBaseTile(this.map, Math.floor(x / TS), Math.floor(y / TS)); }
-    solidPx(x, y) { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true; return D.SOLID[this.map.t[ty * MW + tx]]; }
-    blocked(x, y) { return this.solidPx(x - 5, y - 4) || this.solidPx(x + 5, y - 4) || this.solidPx(x - 5, y + 2) || this.solidPx(x + 5, y + 2); }
+    mapOf(z) { return this.maps[z || 0]; }
+    inBase(x, y, z) { if (z === 1) return false; const m = this.maps[0]; return m.base ? D.inBaseTile(m, Math.floor(x / TS), Math.floor(y / TS)) : false; }
+    solidPx(x, y, z) { const m = this.mapOf(z), tx = Math.floor(x / TS), ty = Math.floor(y / TS); if (!m || tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return true; return D.SOLID[m.t[ty * m.w + tx]]; }
+    blocked(x, y, z) { return this.solidPx(x - 5, y - 4, z) || this.solidPx(x + 5, y - 4, z) || this.solidPx(x - 5, y + 2, z) || this.solidPx(x + 5, y + 2, z); }
     move(e, dx, dy, mob) {
-      if (dx && !this.blocked(e.x + dx, e.y) && !(mob && this.inBase(e.x + dx, e.y))) e.x += dx;
-      if (dy && !this.blocked(e.x, e.y + dy) && !(mob && this.inBase(e.x, e.y + dy))) e.y += dy;
+      const z = e.z || 0;
+      if (dx && !this.blocked(e.x + dx, e.y, z) && !(mob && this.inBase(e.x + dx, e.y, z))) e.x += dx;
+      if (dy && !this.blocked(e.x, e.y + dy, z) && !(mob && this.inBase(e.x, e.y + dy, z))) e.y += dy;
     }
     randSpot(inside) {
       for (let i = 0; i < 300; i++) {
-        const b = this.map.base, x = inside ? (b.x + 2 + this.rnd() * (b.w - 4)) * TS : (3 + this.rnd() * (MW - 6)) * TS, y = inside ? (b.y + 2 + this.rnd() * (b.h - 4)) * TS : (3 + this.rnd() * (MH - 6)) * TS;
-        if (!this.blocked(x, y) && this.inBase(x, y) === !!inside) return { x, y };
+        const b = this.map.base, x = inside ? (b.x + 2 + this.rnd() * (b.w - 4)) * TS : (3 + this.rnd() * (this.map.w - 6)) * TS, y = inside ? (b.y + 2 + this.rnd() * (b.h - 4)) * TS : (3 + this.rnd() * (this.map.h - 6)) * TS;
+        if (!this.blocked(x, y, 0) && this.inBase(x, y, 0) === !!inside) return { x, y };
       }
       return { x: this.map.base.x * TS + 40, y: this.map.base.y * TS + 40 };
     }
+    spawnSpot(p) {
+      if (p.z === 1 && this.maps[1]) { const e = this.maps[1].entrance; return { x: e.x + (this.rnd() - 0.5) * 30, y: e.y + (this.rnd() - 0.5) * 30 }; }
+      if (this.mode === "coop") return this.randSpot(true);
+      const list = this.mode === "team" ? this.map.spawns[p.team || 0] : this.map.dmSpawns;
+      for (let i = 0; i < 20; i++) { const s = list[Math.floor(this.rnd() * list.length)], x = s.x + (this.rnd() - 0.5) * 14, y = s.y + (this.rnd() - 0.5) * 14; if (!this.blocked(x, y, 0)) return { x, y }; }
+      return { x: list[0].x, y: list[0].y };
+    }
 
     // ---------- altas ----------
-    addMob(type, x, y) {
-      const d = D.MOBS[type], m = { id: "m" + this.idc++, type, x, y, sx: x, sy: y, hp: d.hp, maxhp: d.hp, dir: "down", dead: false, respawnAt: 0, atk: 0, tgt: null, wt: 0, wx: x, wy: y, fx: [], moving: false };
+    addMob(type, x, y, z) {
+      const d = D.MOBS[type], m = { id: "m" + this.idc++, type, z: z || 0, x, y, sx: x, sy: y, hp: d.hp, maxhp: d.hp, dir: "down", dead: false, respawnAt: 0, atk: 0, aoe: 0, tgt: null, wt: 0, wx: x, wy: y, fx: [], moving: false };
       this.mobs.set(m.id, m); return m;
     }
     addPlayer(profile, opts) {
-      opts = opts || {}; profile = profile || {};
+      opts = opts || {}; profile = profile || {}; const arena = this.mode !== "coop";
       const p = { id: "p" + this.idc++, name: String(profile.name || "Mago").slice(0, 14), school: SCHOOL_KEYS.includes(profile.school) ? profile.school : "fuego",
-        lvl: clamp(profile.lvl | 0 || 1, 1, D.MAXLVL), xp: profile.xp | 0, gold: profile.gold | 0, kills: profile.kills | 0, deaths: profile.deaths | 0,
-        inv: (profile.inv || []).slice(0, MAXINV), equip: Object.assign({}, profile.equip || {}), isBot: !!opts.bot,
+        lvl: arena ? 10 : clamp(profile.lvl | 0 || 1, 1, D.MAXLVL), xp: profile.xp | 0, gold: profile.gold | 0, kills: profile.kills | 0, deaths: profile.deaths | 0, mk: 0, md: 0,
+        inv: (profile.inv || []).slice(0, MAXINV), equip: Object.assign({}, profile.equip || {}), isBot: !!opts.bot, team: opts.team === undefined ? null : opts.team, z: 0, party: null, waiting: !!opts.waiting,
         x: 0, y: 0, dir: "down", cd: [0, 0, 0, 0], fx: [], shield: 0, shieldUntil: 0, dead: false, respawnAt: 0, invUntil: this.t + 3, input: { mx: 0, my: 0 }, lastHurt: -99, castT: -9, moving: false, evCur: this.evSeq, msgT: -9 };
       this.recalc(p); p.hp = p.maxhp; p.mp = p.maxmp;
-      const s = this.randSpot(true); p.x = s.x; p.y = s.y;
-      this.players.set(p.id, p); return p;
+      const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; this.players.set(p.id, p); return p;
     }
-    removePlayer(id) { this.players.delete(id); }
-    addBots(n) { for (let i = 0; i < n; i++) { const sc = SCHOOL_KEYS[i % SCHOOL_KEYS.length], b = this.addPlayer({ name: BOT_NAMES[i % BOT_NAMES.length], school: sc, lvl: 1 }, { bot: true }); b.ai = null; } }
+    removePlayer(id) { const p = this.players.get(id); if (p) this.leave(p); this.players.delete(id); }
+    populate(me) {                                         // otros magos controlados por bots, segun el modo
+      let n = 0; const add = (school, team, waiting) => this.addPlayer({ name: BOT_NAMES[n++ % BOT_NAMES.length], school, lvl: 1 }, { bot: true, team, waiting });
+      if (this.mode === "coop") { for (let i = 0; i < 5; i++) add(SCHOOL_KEYS[(i + 1) % 5], null, true); for (let i = 0; i < 2; i++) add(SCHOOL_KEYS[(i * 2) % 5], null, false); }
+      else if (this.mode === "dm") for (let i = 0; i < 7; i++) add(SCHOOL_KEYS[i % 5], null, false);
+      else { const mine = me ? me.team : 0; for (let i = 0; i < 3; i++) add(SCHOOL_KEYS[(i + 1) % 5], mine, false); for (let i = 0; i < 4; i++) add(SCHOOL_KEYS[(i + 3) % 5], 1 - mine, false); }
+    }
     recalc(p) {
-      const g = { pow: 0, hp: 0, mp: 0, def: 0, spd: 0 };
-      for (const k of D.SLOTS) { const it = p.equip[k]; if (it) for (const s in it.stats) g[s] += it.stats[s]; }
-      p.gear = g; p.maxhp = 80 + (p.lvl - 1) * 12 + g.hp; p.maxmp = 50 + (p.lvl - 1) * 6 + g.mp;
-      p.pow = 1 + (p.lvl - 1) * 0.03 + g.pow / 100; p.def = Math.min(0.6, g.def / 100); p.spdm = 1 + g.spd / 100;
+      const arena = this.mode !== "coop", lvl = arena ? 10 : p.lvl, g = { pow: 0, hp: 0, mp: 0, def: 0, spd: 0 };
+      if (!arena) for (const k of D.SLOTS) { const it = p.equip[k]; if (it) for (const s in it.stats) g[s] += it.stats[s]; }
+      p.gear = g; p.maxhp = 80 + (lvl - 1) * 12 + g.hp; p.maxmp = 50 + (lvl - 1) * 6 + g.mp;
+      p.pow = 1 + (lvl - 1) * 0.03 + g.pow / 100; p.def = Math.min(0.6, g.def / 100); p.spdm = 1 + g.spd / 100;
       p.hp = Math.min(p.hp === undefined ? p.maxhp : p.hp, p.maxhp); p.mp = Math.min(p.mp === undefined ? p.maxmp : p.mp, p.maxmp);
     }
-    respawn(p) { const s = this.randSpot(true); p.x = s.x; p.y = s.y; p.dead = false; p.hp = p.maxhp; p.mp = p.maxmp; p.invUntil = this.t + 3; p.fx = []; p.shield = 0; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y }); }
+    respawn(p) {
+      if (p.z === 1 && !(this.dun && !this.dun.fail)) p.z = 0;
+      const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.dead = false; p.hp = p.maxhp; p.mp = p.maxmp; p.invUntil = this.t + 3; p.fx = []; p.shield = 0; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: p.z });
+    }
+
+    // ---------- relaciones ----------
+    hostile(a, b) {
+      if (!a.school) return !!b.school; if (!b.school) return true; if (a === b) return false;
+      if (this.mode === "dm") return true; if (this.mode === "team") return a.team !== b.team; return false;
+    }
+    friendly(a, b) { if (a === b) return true; if (!a.school || !b.school) return false; if (this.mode === "dm") return false; if (this.mode === "team") return a.team === b.team; return true; }
+    canHit(e, src) {
+      if (e.dead || this.t < (e.invUntil || 0)) return false; if (e.school && this.inBase(e.x, e.y, e.z)) return false;
+      if (src) { if ((src.z || 0) !== (e.z || 0)) return false; if (!this.hostile(src, e)) return false; }
+      return true;
+    }
+    allies(p, r) { const out = []; for (const o of this.players.values()) if (o !== p && !o.dead && (o.z || 0) === (p.z || 0) && this.friendly(p, o) && Math.hypot(o.x - p.x, o.y - p.y) <= r) out.push(o); return out; }
 
     // ---------- ordenes de los jugadores ----------
     command(id, c) {
       const p = this.players.get(id); if (!p || !c) return;
-      if (c.t === "input") { p.input = { mx: clamp(+c.mx || 0, -1, 1), my: clamp(+c.my || 0, -1, 1) }; }
+      if (c.t === "input") p.input = { mx: clamp(+c.mx || 0, -1, 1), my: clamp(+c.my || 0, -1, 1) };
       else if (c.t === "cast") this.cast(p, c.slot | 0, +c.tx || p.x, +c.ty || p.y);
       else if (c.t === "equip") this.equipItem(p, c.id);
       else if (c.t === "unequip") this.unequip(p, c.slot);
-      else if (c.t === "discard") { p.inv = p.inv.filter(i => i.id !== c.id); }
-      else if (c.t === "chat" && typeof c.text === "string" && c.text.trim()) this.ev({ t: "chat", n: p.name, text: c.text.trim().slice(0, 120), x: p.x, y: p.y });
+      else if (c.t === "discard") p.inv = p.inv.filter(i => i.id !== c.id);
+      else if (c.t === "use") this.use(p);
+      else if (c.t === "invite") this.invite(p, c.id);
+      else if (c.t === "leave") this.leave(p);
+      else if (c.t === "chat" && typeof c.text === "string" && c.text.trim()) this.ev({ t: "chat", n: p.name, text: c.text.trim().slice(0, 120), x: p.x, y: p.y, z: p.z });
     }
     equipItem(p, itemId) {
-      const i = p.inv.findIndex(x => x.id === itemId); if (i < 0) return;
+      if (this.mode !== "coop") return; const i = p.inv.findIndex(x => x.id === itemId); if (i < 0) return;
       const it = p.inv[i], old = p.equip[it.slot]; p.inv.splice(i, 1); if (old) p.inv.push(old); p.equip[it.slot] = it; this.recalc(p);
     }
-    unequip(p, slot) { const it = p.equip[slot]; if (!it || p.inv.length >= MAXINV) return; delete p.equip[slot]; p.inv.push(it); this.recalc(p); }
+    unequip(p, slot) { if (this.mode !== "coop") return; const it = p.equip[slot]; if (!it || p.inv.length >= MAXINV) return; delete p.equip[slot]; p.inv.push(it); this.recalc(p); }
     sys(p, text) { if (p.isBot || this.t - p.msgT < 1) return; p.msgT = this.t; this.ev({ t: "sys", to: p.id, text }); }
+
+    // ---------- grupos y mazmorra ----------
+    partyOf(p) { return p.party ? this.parties.get(p.party) : null; }
+    invite(p, id) {
+      if (this.mode !== "coop") return; const o = this.players.get(id);
+      if (!o || o === p || o.dead || (o.z || 0) !== (p.z || 0) || Math.hypot(o.x - p.x, o.y - p.y) > 160) { this.sys(p, "Ese mago está muy lejos"); return; }
+      if (o.party) { this.sys(p, o.name + " ya tiene grupo"); return; }
+      let pt = this.partyOf(p);
+      if (!pt) { pt = { id: "g" + this.idc++, leader: p.id, members: [p.id] }; this.parties.set(pt.id, pt); p.party = pt.id; }
+      if (pt.leader !== p.id) { this.sys(p, "Solo el líder puede invitar"); return; }
+      if (pt.members.length >= MAXPARTY) { this.sys(p, "El grupo está completo"); return; }
+      pt.members.push(o.id); o.party = pt.id; o.waiting = false;      // los bots aceptan solos; con jugadores reales habra un aviso de invitacion
+      this.ev({ t: "msg", text: o.name + " se unió al grupo de " + p.name });
+    }
+    leave(p) {
+      const pt = this.partyOf(p); if (!pt) return;
+      pt.members = pt.members.filter(i => i !== p.id); p.party = null; if (p.isBot) p.waiting = true;
+      if (pt.leader === p.id && pt.members.length) pt.leader = pt.members[0];
+      if (pt.members.length < 2) { for (const i of pt.members) { const o = this.players.get(i); if (o) { o.party = null; if (o.isBot) o.waiting = true; } } this.parties.delete(pt.id); }
+      if ((p.z || 0) === 1) this.leaveDungeon(p);
+    }
+    nearPortal(p) {
+      const m = this.mapOf(p.z); if (!m || !m.portal) return false;
+      return Math.hypot(p.x - m.portal.x, p.y - m.portal.y) < 26;
+    }
+    use(p) {
+      if (p.dead || this.mode !== "coop" || !this.nearPortal(p)) return;
+      if (p.z === 1) { this.leaveDungeon(p); return; }
+      const pt = this.partyOf(p);
+      if (!pt) { this.sys(p, "Necesitás un grupo de 3 magos de escuelas distintas (tecla G)"); return; }
+      if (pt.leader !== p.id) { this.sys(p, "Solo el líder del grupo abre la mazmorra"); return; }
+      const mem = pt.members.map(i => this.players.get(i)).filter(Boolean), schools = new Set(mem.map(m => m.school));
+      if (mem.length < 3 || schools.size < 3) { this.sys(p, "Hacen falta 3 magos de escuelas distintas (tienen " + schools.size + ")"); return; }
+      if (mem.some(m => m.dead || Math.hypot(m.x - p.x, m.y - p.y) > 130)) { this.sys(p, "Todo el grupo debe estar junto al portal"); return; }
+      if (this.dun && !this.dun.fail && [...this.players.values()].some(o => o.z === 1)) { this.sys(p, "La mazmorra está ocupada"); return; }
+      this.startDungeon(pt, mem);
+    }
+    startDungeon(pt, mem) {
+      this.dunN++; this.maps[1] = D.genDungeon(this.seed + this.dunN * 7);
+      for (const [id, m] of [...this.mobs]) if (m.z === 1) this.mobs.delete(id);
+      this.drops = this.drops.filter(d => d.z !== 1); this.zones = this.zones.filter(z => z.z !== 1); this.proj = this.proj.filter(q => q.z !== 1);
+      let boss = null; for (const s of D.dungeonSpawns(this.maps[1], this.rnd)) { const m = this.addMob(s.type, s.x, s.y, 1); if (s.type === "boss") boss = m; }
+      this.dun = { party: pt.id, done: false, fail: 0, bossId: boss.id };
+      for (const p of mem) { p.z = 1; const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.invUntil = this.t + 2; p.fx = []; p.input = { mx: 0, my: 0 }; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: 1 }); }
+      this.ev({ t: "msg", text: "¡El grupo de " + this.players.get(pt.leader).name + " entra a la mazmorra!" });
+    }
+    leaveDungeon(p) {
+      p.z = 0; const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.invUntil = this.t + 2; p.input = { mx: 0, my: 0 };
+      if (p.dead) { p.dead = false; p.hp = p.maxhp; p.mp = p.maxmp; }
+      this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: 0 });
+      if (![...this.players.values()].some(o => o.z === 1)) { for (const [id, m] of [...this.mobs]) if (m.z === 1) this.mobs.delete(id); this.dun = null; this.maps[1] = null; this.drops = this.drops.filter(d => d.z !== 1); }
+    }
 
     // ---------- hechizos ----------
     cast(p, slot, tx, ty) {
-      const sp = (D.SPELLS[p.school] || [])[slot]; if (!sp || p.dead || this.fxv(p, "stun")) return;
+      const sp = (D.SPELLS[p.school] || [])[slot]; if (!sp || p.dead || this.fxv(p, "stun") || (this.match && this.match.over)) return;
       if (p.cd[slot] > this.t) return;
       if (p.mp < sp.mana) { this.sys(p, "No tenés maná suficiente"); return; }
-      if (sp.kind !== "self" && this.inBase(p.x, p.y)) { this.sys(p, "No se puede atacar dentro de la base"); return; }
+      if (sp.kind !== "self" && this.inBase(p.x, p.y, p.z)) { this.sys(p, "No se puede atacar dentro de la base"); return; }
       let dx = tx - p.x, dy = ty - (p.y - 8), d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
       p.mp -= sp.mana; p.cd[slot] = this.t + sp.cd; p.dir = facing(dx, dy); p.castT = this.t; p.invUntil = Math.min(p.invUntil, this.t);
-      this.ev({ t: "cast", id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx, ty });
-      if (sp.kind === "proj") this.proj.push({ id: this.idc++, o: p.id, x: p.x, y: p.y - 8, vx: dx * sp.speed, vy: dy * sp.speed, r: sp.r, dmg: sp.dmg, fx: sp.fx, steal: sp.steal, s: p.school, sl: slot, life: sp.range / sp.speed });
-      else if (sp.kind === "aoe_t") { const dist = Math.min(d, sp.range); this.zones.push({ o: p.id, x: p.x + dx * dist, y: p.y - 8 + dy * dist, r: sp.r, dmg: sp.dmg, fx: sp.fx, at: this.t + sp.delay, t0: this.t, s: p.school, sl: slot }); }
-      else if (sp.kind === "aoe_s") this.zones.push({ o: p.id, x: p.x, y: p.y - 8, r: sp.r, dmg: sp.dmg, fx: sp.fx, heal: sp.heal, at: this.t + (sp.delay || 0.1), t0: this.t, s: p.school, sl: slot });
+      this.ev({ t: "cast", id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx, ty, z: p.z });
+      if (sp.kind === "proj") this.proj.push({ id: this.idc++, o: p.id, z: p.z, x: p.x, y: p.y - 8, vx: dx * sp.speed, vy: dy * sp.speed, r: sp.r, dmg: sp.dmg, fx: sp.fx, steal: sp.steal, s: p.school, sl: slot, life: sp.range / sp.speed });
+      else if (sp.kind === "aoe_t") { const dist = Math.min(d, sp.range); this.zones.push({ o: p.id, z: p.z, x: p.x + dx * dist, y: p.y - 8 + dy * dist, r: sp.r, dmg: sp.dmg, fx: sp.fx, at: this.t + sp.delay, t0: this.t, s: p.school, sl: slot }); }
+      else if (sp.kind === "aoe_s") this.zones.push({ o: p.id, z: p.z, x: p.x, y: p.y - 8, r: sp.r, dmg: sp.dmg, fx: sp.fx, heal: sp.heal, at: this.t + (sp.delay || 0.1), t0: this.t, s: p.school, sl: slot });
       else if (sp.kind === "self") {
-        if (sp.heal) this.heal(p, sp.heal * p.pow);
-        if (sp.shield) { p.shield = sp.shield.amt * p.pow; p.shieldUntil = this.t + sp.shield.dur; this.ev({ t: "shield", id: p.id, x: p.x, y: p.y - 8, s: p.school }); }
-        if (sp.hot) this.addFx(p, { hot: { hps: sp.hot.hps, dur: sp.hot.dur } }, p.id);
+        const targets = [p].concat(this.allies(p, 56));                         // curas y escudos tambien alcanzan a los aliados cercanos
+        for (const o of targets) {
+          const k = o === p ? 1 : 0.6;
+          if (sp.heal) this.heal(o, sp.heal * p.pow * k);
+          if (sp.shield) { o.shield = Math.max(o.shield, sp.shield.amt * p.pow * k); o.shieldUntil = this.t + sp.shield.dur; this.ev({ t: "shield", id: o.id, x: o.x, y: o.y - 8, s: p.school, z: o.z }); }
+          if (sp.hot) this.addFx(o, { hot: { hps: sp.hot.hps * k, dur: sp.hot.dur } }, p.id);
+        }
         if (sp.haste) this.addFx(p, { haste: { m: sp.haste.m, dur: sp.haste.dur } }, p.id);
       }
     }
@@ -118,46 +211,57 @@
       }
       if (e.shield > 0 && t > e.shieldUntil) e.shield = 0;
     }
-    canHit(e) { return !e.dead && this.t >= (e.invUntil || 0) && !(e.school && this.inBase(e.x, e.y)); }
-    heal(e, a) { if (e.dead) return; const before = e.hp; e.hp = Math.min(e.maxhp, e.hp + a); const got = Math.round(e.hp - before); if (got > 0) this.ev({ t: "heal", x: e.x, y: e.y - 10, a: got, id: e.id }); }
+    heal(e, a) { if (e.dead) return; const before = e.hp; e.hp = Math.min(e.maxhp, e.hp + a); const got = Math.round(e.hp - before); if (got > 0) this.ev({ t: "heal", x: e.x, y: e.y - 10, a: got, id: e.id, z: e.z }); }
     damage(tg, raw, srcId, opt) {
-      opt = opt || {}; if (tg.dead || this.t < (tg.invUntil || 0)) return 0;
-      const src = this.players.get(srcId);
-      let a = raw * (src ? src.pow : 1); if (tg.def) a *= 1 - tg.def; a *= 1 + this.fxv(tg, "curse", "amp", 0); a = Math.max(1, a);
+      opt = opts0(opt); if (tg.dead || this.t < (tg.invUntil || 0)) return 0;
+      const src = this.players.get(srcId) || this.mobs.get(srcId), isP = src && src.school;
+      let a = raw * (isP ? src.pow : 1); if (tg.def) a *= 1 - tg.def; a *= 1 + this.fxv(tg, "curse", "amp", 0);
+      if (isP && tg.type) { const md = D.MOBS[tg.type]; a *= (md.weak && md.weak[src.school]) || (md.resist && md.resist[src.school]) || 1; }
+      a = Math.max(1, a);
       if (tg.shield > 0) { const ab = Math.min(tg.shield, a); tg.shield -= ab; a -= ab; if (tg.shield <= 0.01) tg.shield = 0; }
       a = Math.round(a); tg.hp -= a; tg.lastHurt = this.t;
-      this.ev({ t: "hit", x: tg.x, y: tg.y - 10, a, id: tg.id, dot: opt.dot ? 1 : 0 });
-      if (src && opt.steal && a > 0) this.heal(src, a * opt.steal);
+      this.ev({ t: "hit", x: tg.x, y: tg.y - 10, a, id: tg.id, dot: opt.dot ? 1 : 0, z: tg.z });
+      if (isP && opt.steal && a > 0) this.heal(src, a * opt.steal);
       if (tg.hp <= 0) this.kill(tg, srcId);
       return a;
     }
     addXp(p, amt) {
-      p.xp += amt;
-      while (p.lvl < D.MAXLVL && p.xp >= D.xpNeed(p.lvl)) { p.xp -= D.xpNeed(p.lvl); p.lvl++; this.recalc(p); p.hp = p.maxhp; p.mp = p.maxmp; this.ev({ t: "lvl", id: p.id, x: p.x, y: p.y - 10, l: p.lvl, n: p.name }); }
+      if (this.mode !== "coop") return; p.xp += amt;
+      while (p.lvl < D.MAXLVL && p.xp >= D.xpNeed(p.lvl)) { p.xp -= D.xpNeed(p.lvl); p.lvl++; this.recalc(p); p.hp = p.maxhp; p.mp = p.maxmp; this.ev({ t: "lvl", id: p.id, x: p.x, y: p.y - 10, l: p.lvl, n: p.name, z: p.z }); }
       if (p.lvl >= D.MAXLVL) p.xp = 0;
     }
-    dropItem(x, y, item) { item.id = "i" + this.idc++; this.drops.push({ id: item.id, x, y, item, until: this.t + 90 }); }
+    dropItem(x, y, z, item) { item.id = "i" + this.idc++; this.drops.push({ id: item.id, x, y, z, item, until: this.t + 90 }); }
     kill(tg, srcId) {
       tg.dead = true; tg.hp = 0; tg.fx = []; tg.shield = 0;
       const killer = this.players.get(srcId);
       if (tg.type) {
-        const d = D.MOBS[tg.type]; tg.respawnAt = this.t + 18 + this.rnd() * 8; this.ev({ t: "die", x: tg.x, y: tg.y, m: 1 });
+        const d = D.MOBS[tg.type]; tg.respawnAt = this.t + 18 + this.rnd() * 8; this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z });
         if (killer) {
+          const pt = this.partyOf(killer), share = pt ? pt.members.map(i => this.players.get(i)).filter(o => o && o !== killer && !o.dead && o.z === killer.z && Math.hypot(o.x - killer.x, o.y - killer.y) < 160) : [];
           const g = d.gold[0] + Math.floor(this.rnd() * (d.gold[1] - d.gold[0] + 1)); killer.gold += g; this.addXp(killer, d.xp);
           this.ev({ t: "loot", to: killer.id, text: "+" + d.xp + " XP, +" + g + " de oro" });
-          if (this.rnd() < d.drop) this.dropItem(tg.x, tg.y, D.rollItem(d.lvl, this.rnd));
+          for (const o of share) { this.addXp(o, Math.round(d.xp * 0.6)); o.gold += Math.round(g * 0.6); this.ev({ t: "loot", to: o.id, text: "Grupo: +" + Math.round(d.xp * 0.6) + " XP" }); }
         }
+        if (d.boss) {
+          this.dun.done = true; this.ev({ t: "msg", text: "¡El Archimago corrupto cayó! La mazmorra fue completada.", k: 0 });
+          for (let i = 0; i < 4; i++) this.dropItem(tg.x + (i - 1.5) * 12, tg.y + 8, 1, D.rollItem(12, this.rnd, i === 0 ? 2 : 1));
+        } else if (this.rnd() < d.drop && this.mode === "coop") this.dropItem(tg.x, tg.y, tg.z, D.rollItem(d.lvl, this.rnd, d.weak ? 1 : 0));
       } else {
-        tg.deaths++; tg.respawnAt = this.t + 5; const loss = Math.floor(tg.gold * 0.1); tg.gold -= loss; tg.input = { mx: 0, my: 0 };
-        this.ev({ t: "die", x: tg.x, y: tg.y, id: tg.id });
-        if (killer && killer !== tg) { killer.kills++; killer.gold += loss; this.addXp(killer, 15 + tg.lvl * 10); this.ev({ t: "msg", text: killer.name + " derrotó a " + tg.name, k: 1 }); }
-        else { const m = this.mobs.get(srcId); this.ev({ t: "msg", text: tg.name + " cayó ante " + (m ? D.MOBS[m.type].n : "las sombras") }); }
+        tg.deaths++; tg.md++; tg.respawnAt = this.t + (tg.z === 1 ? 8 : 5); tg.input = { mx: 0, my: 0 }; this.ev({ t: "die", x: tg.x, y: tg.y, id: tg.id, z: tg.z });
+        if (this.mode === "coop") { const loss = Math.floor(tg.gold * 0.1); tg.gold -= loss; if (killer && killer !== tg) killer.gold += loss; }
+        if (killer && killer !== tg) {
+          killer.kills++; killer.mk++; if (this.mode === "team" && this.match) this.match.scores[killer.team]++; this.addXp(killer, 15 + tg.lvl * 10);
+          this.ev({ t: "msg", text: killer.name + " derrotó a " + tg.name, k: 1 });
+        } else { const m = this.mobs.get(srcId); this.ev({ t: "msg", text: tg.name + " cayó ante " + (m ? D.MOBS[m.type].n : "las sombras") }); }
+        if (tg.z === 1 && this.dun && !this.dun.done && ![...this.players.values()].some(o => o.z === 1 && !o.dead)) { this.dun.fail = this.t + 3; this.ev({ t: "msg", text: "El grupo cayó en la mazmorra…" }); }
       }
     }
 
     // ---------- avance del tiempo ----------
     step(dt) {
       this.t += dt; const t = this.t;
+      if (this.match) { this.checkMatch(); if (this.match.over) { for (const p of this.players.values()) p.input = { mx: 0, my: 0 }; this.trimEvents(); return; } }
+      if (this.dun && this.dun.fail && t >= this.dun.fail) { for (const p of [...this.players.values()]) if (p.z === 1) this.leaveDungeon(p); this.dun = null; this.maps[1] = null; }
       for (const p of this.players.values()) {
         if (p.isBot) this.thinkBot(p);
         if (p.dead) { if (t >= p.respawnAt) this.respawn(p); continue; }
@@ -167,38 +271,48 @@
         if (len > 0 && spd > 0) { const mx = p.input.mx / len, my = p.input.my / len; this.move(p, mx * spd * dt, my * spd * dt, false); p.dir = facing(mx, my); p.moving = true; }
         p.mp = Math.min(p.maxmp, p.mp + (2.5 + p.lvl * 0.25) * dt);
         if (t - p.lastHurt > 4 && p.hp < p.maxhp) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.012 * dt);
-        if (!p.isBot && p.inv.length < MAXINV) for (let i = this.drops.length - 1; i >= 0; i--) { const dr = this.drops[i]; if (Math.abs(dr.x - p.x) < 10 && Math.abs(dr.y - p.y) < 10) { this.drops.splice(i, 1); p.inv.push(dr.item); this.ev({ t: "loot", to: p.id, text: "Recogiste: " + dr.item.name, rar: dr.item.rar }); if (p.inv.length >= MAXINV) break; } }
+        if (!p.isBot && p.inv.length < MAXINV) for (let i = this.drops.length - 1; i >= 0; i--) { const dr = this.drops[i]; if (dr.z === p.z && Math.abs(dr.x - p.x) < 10 && Math.abs(dr.y - p.y) < 10) { this.drops.splice(i, 1); p.inv.push(dr.item); this.ev({ t: "loot", to: p.id, text: "Recogiste: " + dr.item.name, rar: dr.item.rar }); if (p.inv.length >= MAXINV) break; } }
       }
       for (const m of this.mobs.values()) this.stepMob(m, dt);
       for (let i = this.proj.length - 1; i >= 0; i--) {
         const q = this.proj[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt;
-        let end = q.life <= 0 || this.solidPx(q.x, q.y), hit = null;
-        if (!end) {
-          for (const p of this.players.values()) if (p.id !== q.o && this.canHit(p) && Math.hypot(p.x - q.x, p.y - 8 - q.y) < q.r + 6) { hit = p; break; }
-          if (!hit) for (const m of this.mobs.values()) if (this.canHit(m) && Math.hypot(m.x - q.x, m.y - 8 - q.y) < q.r + 6) { hit = m; break; }
+        const src = this.players.get(q.o) || this.mobs.get(q.o); let end = q.life <= 0 || this.solidPx(q.x, q.y, q.z), hit = null;
+        if (!end && src) {
+          for (const p of this.players.values()) if (p.id !== q.o && this.canHit(p, src) && Math.hypot(p.x - q.x, p.y - 8 - q.y) < q.r + 6) { hit = p; break; }
+          if (!hit && src.school) for (const m of this.mobs.values()) if (this.canHit(m, src) && Math.hypot(m.x - q.x, m.y - 8 - q.y) < q.r + 6) { hit = m; break; }
         }
         if (hit) { this.damage(hit, q.dmg, q.o, { steal: q.steal }); if (q.fx && !hit.dead) this.addFx(hit, q.fx, q.o); end = true; }
-        if (end) { this.proj.splice(i, 1); this.ev({ t: "imp", x: q.x, y: q.y, s: q.s, h: hit ? 1 : 0 }); }
+        if (end) { this.proj.splice(i, 1); this.ev({ t: "imp", x: q.x, y: q.y, s: q.s, h: hit ? 1 : 0, z: q.z }); }
       }
       for (let i = this.zones.length - 1; i >= 0; i--) {
         const z = this.zones[i]; if (t < z.at) continue; this.zones.splice(i, 1);
-        this.ev({ t: "zone", x: z.x, y: z.y, r: z.r, s: z.s, sl: z.sl });
-        let total = 0; const owner = this.players.get(z.o);
-        for (const p of this.players.values()) if (p.id !== z.o && this.canHit(p) && Math.hypot(p.x - z.x, p.y - 8 - z.y) <= z.r + 4) { total += this.damage(p, z.dmg, z.o); if (z.fx && !p.dead) this.addFx(p, z.fx, z.o); }
-        for (const m of this.mobs.values()) if (this.canHit(m) && Math.hypot(m.x - z.x, m.y - 8 - z.y) <= z.r + 4) { total += this.damage(m, z.dmg, z.o); if (z.fx && !m.dead) this.addFx(m, z.fx, z.o); }
-        if (z.heal && owner && !owner.dead) this.heal(owner, total * z.heal);
+        this.ev({ t: "zone", x: z.x, y: z.y, r: z.r, s: z.s, sl: z.sl, z: z.z });
+        let total = 0; const src = this.players.get(z.o) || this.mobs.get(z.o); if (!src) continue;
+        for (const p of [...this.players.values()]) if (p.id !== z.o && this.canHit(p, src) && Math.hypot(p.x - z.x, p.y - 8 - z.y) <= z.r + 4) { total += this.damage(p, z.dmg, z.o); if (z.fx && !p.dead) this.addFx(p, z.fx, z.o); }
+        if (src.school) for (const m of [...this.mobs.values()]) if (this.canHit(m, src) && Math.hypot(m.x - z.x, m.y - 8 - z.y) <= z.r + 4) { total += this.damage(m, z.dmg, z.o); if (z.fx && !m.dead) this.addFx(m, z.fx, z.o); }
+        if (z.heal && src.school && !src.dead) this.heal(src, total * z.heal);
       }
       for (let i = this.drops.length - 1; i >= 0; i--) if (t > this.drops[i].until) this.drops.splice(i, 1);
-      if (this.events.length > 400) this.events.splice(0, this.events.length - 300);
+      this.trimEvents();
+    }
+    trimEvents() { if (this.events.length > 500) this.events.splice(0, this.events.length - 350); }
+    checkMatch() {
+      const m = this.match; if (m.over) return; let over = this.t >= m.dur;
+      if (this.mode === "dm") { for (const p of this.players.values()) if (p.mk >= m.limit) over = true; } else if (m.scores[0] >= m.limit || m.scores[1] >= m.limit) over = true;
+      if (!over) return; m.over = true;
+      if (this.mode === "dm") { const top = [...this.players.values()].sort((a, b) => b.mk - a.mk || a.md - b.md)[0]; m.winner = top ? top.id : null; }
+      else m.winner = m.scores[0] === m.scores[1] ? -1 : (m.scores[0] > m.scores[1] ? 0 : 1);
+      this.ev({ t: "msg", text: "¡La partida terminó!", k: 0 });
     }
     stepMob(m, dt) {
       const d = D.MOBS[m.type], t = this.t; m.moving = false;
-      if (m.dead) { if (t >= m.respawnAt) { m.dead = false; m.hp = m.maxhp; m.x = m.sx; m.y = m.sy; m.tgt = null; m.fx = []; } return; }
+      if (m.dead) { if (m.z !== 1 && t >= m.respawnAt) { m.dead = false; m.hp = m.maxhp; m.x = m.sx; m.y = m.sy; m.tgt = null; m.fx = []; } return; }
       this.tickFx(m); if (m.dead) return;
+      if (d.boss) { this.bossAct(m, d, dt); return; }
       const spd = this.speedOf(m, d.spd); if (spd <= 0) return;
       let tg = m.tgt ? this.players.get(m.tgt) : null;
-      if (tg && (!this.canHit(tg) || Math.hypot(tg.x - m.sx, tg.y - m.sy) > 190)) tg = null;
-      if (!tg) { let bd = d.aggro; for (const p of this.players.values()) if (this.canHit(p)) { const dd = Math.hypot(p.x - m.x, p.y - m.y); if (dd < bd) { bd = dd; tg = p; } } }
+      if (tg && (!this.canHit(tg, m) || Math.hypot(tg.x - m.sx, tg.y - m.sy) > 190)) tg = null;
+      if (!tg) { let bd = d.aggro; for (const p of this.players.values()) if (this.canHit(p, m)) { const dd = Math.hypot(p.x - m.x, p.y - m.y); if (dd < bd) { bd = dd; tg = p; } } }
       m.tgt = tg ? tg.id : null;
       let gx = null, gy = null, sp = spd;
       if (tg) {
@@ -208,30 +322,59 @@
       else { if (t > m.wt) { m.wt = t + 2 + this.rnd() * 4; m.wx = m.sx + (this.rnd() - 0.5) * 50; m.wy = m.sy + (this.rnd() - 0.5) * 50; } if (Math.hypot(m.wx - m.x, m.wy - m.y) > 3) { gx = m.wx; gy = m.wy; sp = spd * 0.5; } }
       if (gx !== null) { const dx = gx - m.x, dy = gy - m.y, dist = Math.hypot(dx, dy) || 1; this.move(m, dx / dist * sp * dt, dy / dist * sp * dt, true); m.dir = facing(dx, dy); m.moving = true; }
     }
+    bossAct(m, d, dt) {
+      const t = this.t; let tg = null, bd = d.aggro;
+      for (const p of this.players.values()) if (this.canHit(p, m)) { const dd = Math.hypot(p.x - m.x, p.y - m.y); if (dd < bd) { bd = dd; tg = p; } }
+      if (!tg) return;
+      const dx = tg.x - m.x, dy = tg.y - m.y, dist = bd || 1, enraged = m.hp < m.maxhp * 0.5; m.dir = facing(dx, dy);
+      if (dist > 120 || dist < 55) { const s = (dist > 120 ? 1 : -1) * d.spd * dt; this.move(m, dx / dist * s, dy / dist * s, true); m.moving = true; }
+      if (t >= m.atk) {
+        m.atk = t + (enraged ? 1.2 : 1.9);
+        for (const a of [-0.28, 0, 0.28]) { const ang = Math.atan2(dy, dx) + a; this.proj.push({ id: this.idc++, o: m.id, z: m.z, x: m.x, y: m.y - 10, vx: Math.cos(ang) * 120, vy: Math.sin(ang) * 120, r: 4, dmg: enraged ? 16 : 12, s: "oscuridad", sl: 0, life: 2.4 }); }
+      }
+      if (t >= m.aoe) {
+        m.aoe = t + (enraged ? 5 : 8);
+        const targets = [...this.players.values()].filter(p => this.canHit(p, m) && Math.hypot(p.x - m.x, p.y - m.y) < d.aggro).slice(0, 3);
+        for (const p of targets) this.zones.push({ o: m.id, z: m.z, x: p.x, y: p.y - 8, r: 32, dmg: 28, at: t + 1.2, t0: t, s: "oscuridad", sl: 2 });
+      }
+    }
 
-    // ---------- bots (otros magos para probar el combate entre jugadores) ----------
+    // ---------- bots (otros magos) ----------
     thinkBot(b) {
       const ai = b.ai || (b.ai = { wx: b.x, wy: b.y, wt: 0, strafe: 1, st: 0, lx: b.x, ly: b.y, lt: 0 });
-      b.input = { mx: 0, my: 0 }; if (b.dead) return;
-      const sp = D.SPELLS[b.school], t = this.t, inBase = this.inBase(b.x, b.y);
+      b.input = { mx: 0, my: 0 }; if (b.dead || (this.match && this.match.over)) return;
+      const sp = D.SPELLS[b.school], t = this.t, inBase = this.inBase(b.x, b.y, b.z), pt = this.partyOf(b), arena = this.mode !== "coop";
       let tgt = null, bd = 150;
-      for (const p of this.players.values()) if (p !== b && this.canHit(p)) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < bd) { bd = d; tgt = p; } }
-      for (const m of this.mobs.values()) if (this.canHit(m)) { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; tgt = m; } }
-      if (b.hp < b.maxhp * 0.45) { const h = sp.findIndex(s => s.kind === "self" && (s.heal || s.hot || s.shield)); if (h >= 0 && t >= b.cd[h]) this.cast(b, h, b.x, b.y); }
+      for (const p of this.players.values()) if (p !== b && this.canHit(p, b)) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < bd) { bd = d; tgt = p; } }
+      if (!arena) for (const m of this.mobs.values()) if (m.z === b.z && this.canHit(m, b)) { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; tgt = m; } }
+      const hurtAlly = this.allies(b, 56).find(o => o.hp < o.maxhp * 0.5);
+      if (b.hp < b.maxhp * 0.45 || hurtAlly) { const h = sp.findIndex(s => s.kind === "self" && (s.heal || s.hot || (s.shield && b.hp < b.maxhp * 0.45))); if (h >= 0 && t >= b.cd[h]) this.cast(b, h, b.x, b.y); }
+      if (b.waiting && !pt) {                                    // espera en la base a que lo inviten a un grupo
+        if (t > ai.wt) { const s = this.randSpot(true); ai.wx = s.x; ai.wy = s.y; ai.wt = t + 4 + this.rnd() * 6; }
+        const dx = ai.wx - b.x, dy = ai.wy - b.y, d = Math.hypot(dx, dy); if (d > 8) b.input = { mx: dx / d * 0.5, my: dy / d * 0.5 }; return;
+      }
       if (tgt && !inBase) {
         const dx = tgt.x - b.x, dy = tgt.y - b.y, d = bd || 1;
         if (t > ai.st) { ai.strafe = this.rnd() < 0.5 ? -1 : 1; ai.st = t + 1 + this.rnd() * 2; }
         b.input = d > 90 ? { mx: dx / d, my: dy / d } : d < 45 ? { mx: -dx / d, my: -dy / d } : { mx: -dy / d * ai.strafe, my: dx / d * ai.strafe };
         if (t >= b.cd[0]) this.cast(b, 0, tgt.x, tgt.y - 8);
         else if (this.rnd() < 0.05) { const k = 1 + Math.floor(this.rnd() * 3); if (sp[k].kind !== "self") this.cast(b, k, tgt.x, tgt.y - 8); }
-      } else {
-        if (t > ai.wt || Math.hypot(ai.wx - b.x, ai.wy - b.y) < 6 || (t - ai.lt > 1 && Math.hypot(b.x - ai.lx, b.y - ai.ly) < 2)) {
-          const s = this.randSpot(false); ai.wx = s.x; ai.wy = s.y; ai.wt = t + 5 + this.rnd() * 6;
-        }
-        if (t - ai.lt > 1) { ai.lx = b.x; ai.ly = b.y; ai.lt = t; }
-        const dx = ai.wx - b.x, dy = ai.wy - b.y, d = Math.hypot(dx, dy) || 1; b.input = { mx: dx / d, my: dy / d };
+        return;
       }
+      const leader = pt ? this.players.get(pt.leader) : null;
+      if (leader && leader !== b && leader.z === b.z && !leader.dead) {   // sigue al lider del grupo
+        const dx = leader.x - b.x, dy = leader.y - b.y, d = Math.hypot(dx, dy); if (d > 48) b.input = { mx: dx / d, my: dy / d }; return;
+      }
+      let goal = null;
+      if (arena) {                                                        // en las arenas busca al enemigo mas cercano
+        let nd = 1e9; for (const p of this.players.values()) if (p !== b && !p.dead && this.hostile(b, p)) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < nd) { nd = d; goal = p; } }
+      }
+      if (goal) { const dx = goal.x - b.x, dy = goal.y - b.y, d = Math.hypot(dx, dy) || 1; b.input = { mx: dx / d, my: dy / d }; if (t - ai.lt > 1) { if (Math.hypot(b.x - ai.lx, b.y - ai.ly) < 2) { ai.wt = 0; const s = this.arenaWander(); b.input = { mx: s.x - b.x, my: s.y - b.y }; } ai.lx = b.x; ai.ly = b.y; ai.lt = t; } return; }
+      if (t > ai.wt || Math.hypot(ai.wx - b.x, ai.wy - b.y) < 6 || (t - ai.lt > 1 && Math.hypot(b.x - ai.lx, b.y - ai.ly) < 2)) { const s = this.randSpot(false); ai.wx = s.x; ai.wy = s.y; ai.wt = t + 5 + this.rnd() * 6; }
+      if (t - ai.lt > 1) { ai.lx = b.x; ai.ly = b.y; ai.lt = t; }
+      const dx = ai.wx - b.x, dy = ai.wy - b.y, d = Math.hypot(dx, dy) || 1; b.input = { mx: dx / d, my: dy / d };
     }
+    arenaWander() { return { x: (3 + this.rnd() * (this.map.w - 6)) * TS, y: (3 + this.rnd() * (this.map.h - 6)) * TS }; }
 
     // ---------- lo que ve cada jugador ----------
     exportProfile(id) {
@@ -240,22 +383,34 @@
     }
     snapshot(id) {
       const me = this.players.get(id); if (!me) return null;
-      const R = 280, near = e => Math.abs(e.x - me.x) < R && Math.abs(e.y - me.y) < R, t = this.t, r1 = v => Math.round(v * 10) / 10;
+      const z = me.z || 0, R = 280, near = e => (e.z || 0) === z && Math.abs(e.x - me.x) < R && Math.abs(e.y - me.y) < R, t = this.t, r1 = v => Math.round(v * 10) / 10;
       const vis = p => ({ h: p.equip.head ? p.equip.head.color : null, b: p.equip.body ? p.equip.body.color : null, w: p.equip.weapon ? p.equip.weapon.color : null });
       const fxs = e => e.fx.filter(f => f.until > t).map(f => f.k);
-      const ev = this.events.filter(e => e.seq > me.evCur && (e.to ? e.to === id : (e.t === "msg" || e.t === "lvl" || e.t === "chat" ? true : near(e)))); me.evCur = this.evSeq;
-      return {
-        t: r1(t), seed: this.seed,
-        you: { id: me.id, name: me.name, school: me.school, x: r1(me.x), y: r1(me.y), dir: me.dir, hp: Math.round(me.hp), maxhp: me.maxhp, mp: Math.round(me.mp), maxmp: me.maxmp, lvl: me.lvl, xp: me.xp, need: D.xpNeed(me.lvl), gold: me.gold, kills: me.kills, deaths: me.deaths,
-          inv: me.inv, equip: me.equip, gear: me.gear, cd: me.cd.map(c => Math.max(0, r1(c - t))), dead: me.dead, respIn: me.dead ? Math.max(0, r1(me.respawnAt - t)) : 0, invl: Math.max(0, r1(me.invUntil - t)), pow: r1(me.pow), def: r1(me.def), fx: fxs(me), sh: Math.round(me.shield), moving: me.moving, vis: vis(me), inBase: this.inBase(me.x, me.y) },
-        players: [...this.players.values()].filter(p => p !== me && near(p)).map(p => ({ id: p.id, name: p.name, school: p.school, x: r1(p.x), y: r1(p.y), dir: p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, cast: t - p.castT < 0.3 ? 1 : 0, inv: p.invUntil > t ? 1 : 0 })),
+      const ev = this.events.filter(e => e.seq > me.evCur && (e.to ? e.to === id : (e.t === "msg" || e.t === "lvl" || e.t === "chat" ? true : (e.z || 0) === z && near(e)))); me.evCur = this.evSeq;
+      const pt = this.partyOf(me), map = this.mapOf(z);
+      const rel = o => this.mode === "coop" ? (pt && pt.members.includes(o.id) ? 1 : 0) : (this.friendly(me, o) ? 1 : -1);
+      const out = {
+        t: r1(t), seed: this.seed, mode: this.mode, mapk: { k: z === 1 ? "dun" : (this.mode === "coop" ? "over" : this.mode), s: z === 1 ? map.seed : this.seed }, z,
+        you: { id: me.id, name: me.name, school: me.school, team: me.team, x: r1(me.x), y: r1(me.y), dir: me.dir, hp: Math.round(me.hp), maxhp: me.maxhp, mp: Math.round(me.mp), maxmp: me.maxmp, lvl: me.lvl, xp: me.xp, need: D.xpNeed(me.lvl), gold: me.gold, kills: me.kills, deaths: me.deaths,
+          inv: me.inv, equip: me.equip, gear: me.gear, cd: me.cd.map(c => Math.max(0, r1(c - t))), dead: me.dead, respIn: me.dead ? Math.max(0, r1(me.respawnAt - t)) : 0, invl: Math.max(0, r1(me.invUntil - t)), pow: r1(me.pow), def: r1(me.def), fx: fxs(me), sh: Math.round(me.shield), moving: me.moving, vis: vis(me), inBase: this.inBase(me.x, me.y, z), cast: t - me.castT < 0.3 ? 1 : 0, nearPortal: this.nearPortal(me) },
+        players: [...this.players.values()].filter(p => p !== me && near(p)).map(p => ({ id: p.id, name: p.name, school: p.school, team: p.team, rel: rel(p), x: r1(p.x), y: r1(p.y), dir: p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, cast: t - p.castT < 0.3 ? 1 : 0, inv: p.invUntil > t ? 1 : 0, wait: p.waiting && !p.party ? 1 : 0 })),
         mobs: [...this.mobs.values()].filter(m => !m.dead && near(m)).map(m => ({ id: m.id, type: m.type, x: r1(m.x), y: r1(m.y), dir: m.dir, hp: Math.round(m.hp), maxhp: m.maxhp, moving: m.moving, fx: fxs(m) })),
         proj: this.proj.filter(near).map(q => ({ id: q.id, x: r1(q.x), y: r1(q.y), r: q.r, s: q.s, sl: q.sl })),
-        zones: this.zones.filter(near).map(z => ({ x: r1(z.x), y: r1(z.y), r: z.r, s: z.s, left: r1(z.at - t), total: r1(z.at - z.t0) })),
+        zones: this.zones.filter(near).map(zz => ({ x: r1(zz.x), y: r1(zz.y), r: zz.r, s: zz.s, left: r1(zz.at - t), total: r1(zz.at - zz.t0) })),
         drops: this.drops.filter(near).map(d => ({ id: d.id, x: r1(d.x), y: r1(d.y), rar: d.item.rar, color: d.item.color, slot: d.item.slot })),
         ev
       };
+      if (this.mode === "coop") {
+        out.party = pt ? { leader: pt.leader, members: pt.members.map(i => this.players.get(i)).filter(Boolean).map(o => ({ id: o.id, name: o.name, school: o.school, hp: Math.round(o.hp), maxhp: o.maxhp, dead: o.dead })) } : null;
+        out.nearby = [...this.players.values()].filter(o => o !== me && !o.dead && (o.z || 0) === z && Math.hypot(o.x - me.x, o.y - me.y) < 160).map(o => ({ id: o.id, name: o.name, school: o.school, party: o.party ? 1 : 0 }));
+        if (z === 1 && this.dun) { const boss = this.mobs.get(this.dun.bossId), alive = [...this.mobs.values()].filter(m => m.z === 1 && !m.dead && m.type !== "boss").length; out.dun = { alive, done: this.dun.done, boss: boss && !boss.dead ? { hp: Math.round(boss.hp), max: boss.maxhp } : null }; }
+      } else {
+        const m = this.match; out.match = { over: m.over, left: Math.max(0, Math.round(m.dur - t)), limit: m.limit, scores: m.scores, winner: m.winner, clans: CLANS,
+          rows: [...this.players.values()].sort((a, b) => b.mk - a.mk || a.md - b.md).slice(0, 10).map(p => ({ id: p.id, n: p.name, s: p.school, k: p.mk, d: p.md, team: p.team, you: p === me ? 1 : 0 })) };
+      }
+      return out;
     }
   }
-  return { World, TICK };
+  function opts0(o) { return o || {}; }
+  return { World, TICK, CLANS };
 });

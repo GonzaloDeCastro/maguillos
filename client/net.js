@@ -4,11 +4,12 @@
 (function () {
   "use strict";
   const ArcNet = {
+    // opts: { mode: "coop" | "dm" | "team", team: 0|1 (solo clanes), seed }
     local(profile, opts) {
       opts = opts || {};
-      const world = new ArcSim.World(opts.seed || 1337);
-      world.addBots(opts.bots === undefined ? 7 : opts.bots);
-      const me = world.addPlayer(profile);
+      const world = new ArcSim.World(opts.seed || 1337, { mode: opts.mode || "coop" });
+      const me = world.addPlayer(profile, { team: opts.mode === "team" ? (opts.team || 0) : null });
+      world.populate(me);
       let listener = null, last = performance.now(), acc = 0;
       const timer = setInterval(() => {
         const now = performance.now(); acc += Math.min(0.25, (now - last) / 1000); last = now;
@@ -17,7 +18,7 @@
         if (snap && listener) listener(JSON.parse(JSON.stringify(snap)));   // pasa por JSON, como pasaria por internet
       }, 33);
       return {
-        mode: "local", id: me.id, seed: world.seed,
+        mode: opts.mode || "coop", id: me.id, seed: world.seed,
         send: cmd => world.command(me.id, cmd),
         onSnapshot: fn => { listener = fn; },
         exportProfile: () => world.exportProfile(me.id),
@@ -25,7 +26,7 @@
         _world: world
       };
     }
-    // online(url, profile) { ... }   // pendiente: WebSocket + el mismo contrato (send / onSnapshot / exportProfile)
+    // online(url, profile, opts) { ... }   // pendiente: WebSocket + el mismo contrato (send / onSnapshot / exportProfile)
   };
   window.ArcNet = ArcNet;
 })();
