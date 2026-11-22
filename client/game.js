@@ -6,54 +6,66 @@
   const cvs = $("game"), g = cvs.getContext("2d"); g.imageSmoothingEnabled = false;
   const T = ArcRender.build(), esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const CLAN = [{ n: "Clan Fénix", c: "#ff7a6a" }, { n: "Clan Cuervo", c: "#6ab4ff" }];
-  let net = null, S = null, map = null, mapKey = "", mini = null, myId = null, mode = "coop", curProf = null, curTeam = 0, parts = [], keys = {}, mouse = { x: VW / 2, y: VH / 2 }, cam = { x: 0, y: 0 }, lastIn = "", invJson = "", partyJson = "", hudAt = 0, chosen = null, delArmed = false, endShown = false, L = [], sc = 4;
+  let net = null, S = null, map = null, mapKey = "", mini = null, myId = null, mode = "coop", curProf = null, curTeam = 0, parts = [], keys = {}, mouse = { x: VW / 2, y: VH / 2 }, cam = { x: 0, y: 0 }, lastIn = "", invJson = "", partyJson = "", hudAt = 0, chosen = null, delArmed = null, endShown = false, hotJson = "", deadKey = "", L = [], sc = 4;
   const disp = new Map(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), now = () => performance.now();
-  const loadProf = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
-  const saveProf = () => { if (net && mode === "coop") { const p = net.exportProfile(); if (p) try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} } };
+  const KEY2 = "arcanos_personajes_v2", MAXCHARS = 6, uid = () => "c" + Math.random().toString(36).slice(2, 9);
+  const loadOld = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+  function loadAll() {
+    try { const d = JSON.parse(localStorage.getItem(KEY2)); if (d && Array.isArray(d.list)) return d; } catch (e) {}
+    const d = { list: [] }, old = loadOld(); if (old && D.SCHOOLS[old.school]) { old.id = uid(); d.list.push(old); } return d;     // pasa tu mago anterior a la nueva lista
+  }
+  const writeAll = d => { try { localStorage.setItem(KEY2, JSON.stringify(d)); } catch (e) {} };
+  const saveProf = () => { if (net && mode === "coop" && curProf) { const p = net.exportProfile(); if (p) { const d = loadAll(), i = d.list.findIndex(x => x.id === curProf.id); if (i >= 0) { Object.assign(d.list[i], p); Object.assign(curProf, p); writeAll(d); } } } };
 
-  // ---------- menu: crear o continuar, y elegir modo ----------
-  function showMenu() {
-    const p = loadProf(), box = $("menuBody"); $("menu").hidden = false; $("ui").hidden = true; if (net) { net.stop(); net = null; S = null; }
-    if (p && D.SCHOOLS[p.school]) {
-      const s = D.SCHOOLS[p.school];
-      box.innerHTML = `<h2>Bienvenido de nuevo</h2><div class="card big" style="border-color:${s.color}"><canvas id="prev" width="64" height="96"></canvas><div><b id="pname"></b><br>${s.title} · Nivel ${p.lvl}<br><span class="dim">${p.kills || 0} derrotas · ${p.gold || 0} de oro</span></div></div>
-        <button id="cont" class="go">Continuar</button><button id="newc" class="ghost">${delArmed ? "¿Seguro? Se borra tu mago para siempre" : "Crear otro personaje (borra el actual)"}</button>`;
-      $("pname").textContent = p.name; preview($("prev"), p.school);
-      $("cont").onclick = () => showModes(p);
-      $("newc").onclick = () => { if (!delArmed) { delArmed = true; showMenu(); } else { try { localStorage.removeItem(KEY); } catch (e) {} delArmed = false; chosen = null; showMenu(); } };
+  // ---------- menu: tus magos, crear uno nuevo, y elegir modo ----------
+  function showMenu(creating) {
+    const d = loadAll(), box = $("menuBody"); $("menu").hidden = false; $("ui").hidden = true; if (net) { net.stop(); net = null; S = null; }
+    if (d.list.length && !creating) {
+      box.innerHTML = `<h2>Tus magos</h2><p class="dim">Elegí con cuál jugar. Cada uno tiene su escuela, su nivel y su equipo.</p><div class="chars">${d.list.map(p => { const s = D.SCHOOLS[p.school]; return `<div class="card big" data-id="${p.id}" style="--c:${s.color};border-color:${s.color}"><canvas width="64" height="96"></canvas><div><b class="pn" style="color:#fff"></b><br>${s.title} · Nivel ${p.lvl}${p.lvl >= D.MAXLVL ? " ★" : ""}<br><span class="dim">${p.kills || 0} derrotas · ${p.gold || 0} de oro</span></div><button class="ghost del" data-del="${p.id}">${delArmed === p.id ? "¿Seguro? Se borra" : "Borrar"}</button></div>`; }).join("")}</div>
+        ${d.list.length < MAXCHARS ? `<button id="newc" class="go">Crear otro mago</button>` : `<p class="dim">Llegaste al máximo de ${MAXCHARS} magos. Borrá uno para crear otro.</p>`}`;
+      box.querySelectorAll(".chars .card").forEach((c, i) => { c.querySelector(".pn").textContent = d.list[i].name; preview(c.querySelector("canvas"), d.list[i].school); });
+      box.querySelectorAll(".chars .card").forEach(c => c.onclick = e => {
+        const del = e.target.closest("[data-del]"); if (del) { e.stopPropagation(); if (delArmed !== del.dataset.del) { delArmed = del.dataset.del; showMenu(); } else { d.list = d.list.filter(x => x.id !== delArmed); writeAll(d); delArmed = null; showMenu(); } return; }
+        delArmed = null; showModes(d.list.find(x => x.id === c.dataset.id));
+      });
+      if ($("newc")) $("newc").onclick = () => { delArmed = null; showMenu(true); };
     } else {
       box.innerHTML = `<h2>Crea tu mago</h2><p class="dim">Tu escuela de magia es para siempre: elegila con cuidado.</p><input id="nm" maxlength="14" placeholder="Nombre de tu mago" autocomplete="off">
         <div id="schools">${Object.keys(D.SCHOOLS).map(k => `<div class="card sc" data-s="${k}" style="--c:${D.SCHOOLS[k].color}"><canvas width="64" height="96"></canvas><b>${D.SCHOOLS[k].name}</b><span class="dim">${D.SCHOOLS[k].desc}</span><span class="sp">${D.SPELLS[k].map(x => x.n).join(" · ")}</span></div>`).join("")}</div>
-        <button id="enter" class="go" disabled>Crear mago</button>`;
+        <button id="enter" class="go" disabled>Crear mago</button>${d.list.length ? `<button id="cancel" class="ghost">Volver a mis magos</button>` : ""}`;
+      chosen = null;
       box.querySelectorAll(".sc").forEach(c => { preview(c.querySelector("canvas"), c.dataset.s); c.onclick = () => { chosen = c.dataset.s; box.querySelectorAll(".sc").forEach(x => x.classList.toggle("sel", x === c)); upd(); }; });
       const upd = () => { $("enter").disabled = !(chosen && $("nm").value.trim().length >= 2); };
       $("nm").oninput = upd; $("nm").onkeydown = e => { if (e.key === "Enter" && !$("enter").disabled) $("enter").click(); };
-      $("enter").onclick = () => { const p2 = { name: $("nm").value.trim(), school: chosen, lvl: 1 }; try { localStorage.setItem(KEY, JSON.stringify(p2)); } catch (e) {} showModes(p2); };
+      $("enter").onclick = () => { const p2 = { id: uid(), name: $("nm").value.trim(), school: chosen, lvl: 1 }; d.list.push(p2); writeAll(d); showModes(p2); };
+      if ($("cancel")) $("cancel").onclick = () => showMenu();
     }
   }
   function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); x.drawImage(ArcRender.wizard(school, {}, "down", 0, 0), 0, 0, 64, 96); }
   function showModes(profile) {
-    const box = $("menuBody"), s = D.SCHOOLS[profile.school]; $("menu").hidden = false; $("ui").hidden = true;
-    box.innerHTML = `<h2>Elegí cómo jugar</h2><p class="dim">${esc(profile.name)} · ${s.title}</p>
+    const box = $("menuBody"), s = D.SCHOOLS[profile.school], maxed = profile.lvl >= D.MAXLVL; $("menu").hidden = false; $("ui").hidden = true;
+    const lock = `<span class="need">Requiere nivel máximo (${D.MAXLVL}). Tu nivel: ${profile.lvl}. Subí de nivel en la campaña.</span>`;
+    box.innerHTML = `<h2>Elegí cómo jugar</h2><p class="dim">${esc(profile.name)} · ${s.title} · Nivel ${profile.lvl}</p>
       <div id="modes">
-        <div class="card mode" data-m="coop"><b>Cooperativo</b><span class="dim">El mundo común. Cazá monstruos, juntá objetos y mejorá tu mago. Formá un grupo de <b>3 escuelas distintas</b> para entrar a la mazmorra y vencer al jefe.</span><span class="sp">Tu progreso se guarda · sin combate entre magos</span></div>
-        <div class="card mode" data-m="dm"><b>Todos contra todos</b><span class="dim">Arena de combate. Cada mago pelea por su cuenta. Gana quien llegue primero a 15 derrotas o tenga más a los 5 minutos.</span><span class="sp">Todos nivel 10 · reaparecés al instante</span></div>
-        <div class="card mode" data-m="team"><b>Clan contra clan</b><span class="dim">4 contra 4. Jugás solo con magos de tu clan contra el otro. Gana el clan con más derrotas.</span><span class="sp">Elegí tu clan:</span>
-          <div class="clans"><button data-t="0" style="border-color:${CLAN[0].c};color:${CLAN[0].c}">${CLAN[0].n}</button><button data-t="1" style="border-color:${CLAN[1].c};color:${CLAN[1].c}">${CLAN[1].n}</button></div></div>
-      </div><button id="back" class="ghost">Volver</button>`;
-    box.querySelectorAll(".mode").forEach(c => c.onclick = e => { const m = c.dataset.m; if (m === "team") { const tb = e.target.closest("button[data-t]"); if (tb) start(profile, "team", +tb.dataset.t); } else start(profile, m, null); });
-    $("back").onclick = showMenu;
+        <div class="card mode" data-m="coop"><b>Campaña cooperativa</b><span class="dim">El mundo común. Subí de nivel tranquilo, cazá monstruos, juntá objetos y mejorá tu mago. Formá un grupo de <b>3 escuelas distintas</b> para entrar a la mazmorra y vencer al jefe.</span><span class="sp">Tu progreso se guarda · sin combate entre magos</span></div>
+        <div class="card mode ${maxed ? "" : "locked"}" data-m="dm"><b>Todos contra todos</b><span class="dim">Arena de combate. Cada mago pelea por su cuenta. Gana quien llegue primero a 15 derrotas o tenga más a los 5 minutos.</span>${maxed ? `<span class="sp">Con todos tus poderes · reaparecés al instante</span>` : lock}</div>
+        <div class="card mode ${maxed ? "" : "locked"}" data-m="team"><b>Clan contra clan</b><span class="dim">4 contra 4. Jugás solo con magos de tu clan contra el otro. Gana el clan con más derrotas.</span>${maxed ? `<span class="sp">Elegí tu clan:</span>
+          <div class="clans"><button data-t="0" style="border-color:${CLAN[0].c};color:${CLAN[0].c}">${CLAN[0].n}</button><button data-t="1" style="border-color:${CLAN[1].c};color:${CLAN[1].c}">${CLAN[1].n}</button></div>` : lock}</div>
+      </div><button id="back" class="ghost">Volver a mis magos</button>`;
+    box.querySelectorAll(".mode").forEach(c => c.onclick = e => { const m = c.dataset.m; if (c.classList.contains("locked")) return; if (m === "team") { const tb = e.target.closest("button[data-t]"); if (tb) start(profile, "team", +tb.dataset.t); } else start(profile, m, null); });
+    $("back").onclick = () => showMenu();
   }
 
   // ---------- partida ----------
   function start(profile, md, team) {
+    if (md !== "coop" && profile.lvl < D.MAXLVL) { showModes(profile); return; }
     if (net) net.stop();
     mode = md; curProf = profile; curTeam = team || 0; endShown = false; partyJson = "";
     net = ArcNet.local(profile, { mode: md, team: curTeam, seed: md === "coop" ? 1337 : 100 + Math.floor(Math.random() * 9000) }); myId = net.id; S = null; map = null; mapKey = ""; parts = []; disp.clear(); invJson = "";
     net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; onEvents(s.ev); });
     $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true;
-    const sp = D.SPELLS[profile.school], sch = D.SCHOOLS[profile.school];
-    $("hotbar").innerHTML = sp.map((s, i) => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><span class="k">${i + 1}</span><b>${s.n}</b><small>${s.mana} maná</small><div class="cd"></div></div>`).join("");
+    const sch = D.SCHOOLS[profile.school]; $("lvlB").hidden = true; $("lvlB").classList.remove("on"); hotJson = ""; $("deadBox").className = ""; deadKey = "";
+    $("hotbar").innerHTML = [0, 1, 2, 3].map(i => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><span class="k">${i + 1}</span><b></b><small></small><em></em><div class="cd"></div></div>`).join("");
     $("hotbar").querySelectorAll(".slot").forEach(el => el.onclick = () => cast(+el.dataset.i));
     $("invBtn").hidden = md !== "coop"; $("partyBtn").hidden = md !== "coop";
     $("help").textContent = md === "coop" ? "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos · E: portal · G: grupo · I: mochila · Enter: chat" : "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos hacia el mouse · Enter: chat";
@@ -110,7 +122,13 @@
         case "zone": ring(e.x, e.y, e.r, s.color); burst(e.x, e.y, s.glow, 12, 45); break;
         case "imp": burst(e.x, e.y, s.color, e.h ? 7 : 4, 30); break;
         case "die": burst(e.x, e.y - 6, e.m ? "#cfcfcf" : "#ff9a8a", 12, 40); break;
-        case "lvl": if (e.id === myId) { num(e.x, e.y - 8, "¡NIVEL " + e.l + "!", "#ffe27a"); say("Subiste al nivel " + e.l + ". ¡Más vida y poder!", "#ffe27a"); } else say(e.n + " subió al nivel " + e.l, "#b8a878"); break;
+        case "lvl": levelUp(e); break;
+        case "claw": { const a = Math.atan2(e.dy, e.dx); for (let i = 0; i < 3; i++) { const o = (i - 1) * 4; P({ k: "slash", x: e.x - e.dy * o, y: e.y + e.dx * o, a, life: 260 }); } burst(e.x, e.y, "#ffffff", 5, 30); break; }
+        case "shape": burst(e.x, e.y, "#7aff8a", 14, 40); ring(e.x, e.y, 14, "#7aff8a"); break;
+        case "glow": burst(e.x, e.y - 6, "#ffffff", 8, 24); ring(e.x, e.y, 10, "#fff6a0"); break;
+        case "revive": for (let i = 0; i < 18; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 14, y: e.y + 8, vx: 0, vy: -30 - Math.random() * 40, c: i % 2 ? "#fff6a0" : "#ffffff", life: 700 + Math.random() * 300 }); ring(e.x, e.y + 6, 16, "#fff6a0"); ring(e.x, e.y + 6, 26, "#ffe27a"); break;
+        case "raise": for (let i = 0; i < 12; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 10, y: e.y, vx: 0, vy: -20 - Math.random() * 25, c: i % 2 ? "#b36bff" : "#6aff8a", life: 700 }); ring(e.x, e.y, 12, "#b36bff"); break;
+        case "aura": ring(e.x, e.y + 8, e.r, "#ff8a2a"); break;
         case "msg": say(e.text, e.k ? "#ff9a8a" : "#d8d0b0"); break;
         case "loot": say(e.text, e.rar >= 1 ? RAR[e.rar].c : "#9ae89a"); break;
         case "sys": say(e.text, "#ffcc66"); break;
@@ -121,6 +139,19 @@
     }
   }
 
+  function levelUp(e) {
+    if (e.z !== undefined && S && e.z !== S.z && e.id !== myId) { say(e.n + " subió al nivel " + e.l, "#b8a878"); return; }
+    const gold = ["#ffe27a", "#ffd02a", "#fff6c0", "#ffb800"];
+    P({ k: "beam", x: e.x, y: e.y + 8, life: 1500 });
+    for (let i = 0; i < 3; i++) P({ k: "ring", x: e.x, y: e.y + 8, r: 16 + i * 14, c: gold[i], life: 700 + i * 250 });
+    for (let i = 0; i < 38; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 16, y: e.y + 8 - Math.random() * 6, vx: (Math.random() - 0.5) * 18, vy: -25 - Math.random() * 60, c: gold[i & 3], life: 900 + Math.random() * 900 });
+    if (e.id !== myId) { say(e.n + " subió al nivel " + e.l, "#b8a878"); return; }
+    num(e.x, e.y - 8, "¡NIVEL " + e.l + "!", "#ffe27a");
+    $("flash").classList.remove("on"); void $("flash").offsetWidth; $("flash").classList.add("on");
+    const b = $("lvlB"); b.innerHTML = `<h2>¡NIVEL ${e.l}!</h2>` + (e.ups || []).map(u => `<div>✦ <b>${esc(u.n)}</b> mejoró: ${esc(u.d)}</div>`).join(""); b.hidden = false; b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
+    say("¡Subiste al nivel " + e.l + "! Más vida y maná.", "#ffe27a"); for (const u of e.ups || []) say("✦ " + u.n + " mejoró: " + u.d, "#fff0a0");
+  }
+
   // ---------- dibujo ----------
   function smooth(id, x, y, dt) {
     let d = disp.get(id); if (!d) { d = { x, y }; disp.set(id, d); }
@@ -128,7 +159,7 @@
   }
   const label = (text, x, y, c, s) => L.push({ t: text, x: x * sc, y: y * sc, c, s: s || 12, a: 1 });
   function bar(x, y, w, v, c) { g.fillStyle = "#000"; g.fillRect(x - 1, y - 1, w + 2, 4); g.fillStyle = "#3a0e0e"; g.fillRect(x, y, w, 2); g.fillStyle = c; g.fillRect(x, y, Math.max(0, Math.min(1, v)) * w, 2); }
-  const FXC = { burn: "#ff8a2a", poison: "#74d44e", slow: "#7fd8ff", root: "#8a6a3a", stun: "#ffe27a", curse: "#b36bff", haste: "#ffffff", hot: "#7aff8a" };
+  const FXC = { aura: "#ff8a2a", burn: "#ff8a2a", poison: "#74d44e", slow: "#7fd8ff", root: "#8a6a3a", stun: "#ffe27a", curse: "#b36bff", haste: "#ffffff", hot: "#7aff8a" };
   function fxIcons(list, x, y) { list.forEach((k, i) => { g.fillStyle = "#000"; g.fillRect(x - list.length * 2 + i * 4 - 0.5, y - 0.5, 4, 4); g.fillStyle = FXC[k] || "#fff"; g.fillRect(x - list.length * 2 + i * 4, y, 3, 3); }); }
   function nameColor(e, me) { if (me) return "#ffe27a"; if (mode === "team") return CLAN[e.team].c; if (mode === "dm") return "#ffd0d0"; return e.rel === 1 ? "#9affb0" : e.wait ? "#cfe8ff" : "#e8e8ff"; }
   function draw(t, dt) {
@@ -145,26 +176,34 @@
       g.drawImage(im, px, py);
     }
     for (const z of S.zones) { const c = D.SCHOOLS[z.s].color, k = 1 - z.left / Math.max(0.1, z.total); g.save(); g.globalAlpha = 0.12 + 0.25 * k; g.fillStyle = c; g.beginPath(); g.arc(z.x - cam.x, z.y - cam.y, z.r, 0, 7); g.fill(); g.globalAlpha = 0.8; g.strokeStyle = c; g.setLineDash([3, 3]); g.stroke(); g.restore(); }
+    for (const r of S.rains || []) { g.save(); g.globalAlpha = 0.16; g.fillStyle = "#fff6a0"; g.beginPath(); g.arc(r.x - cam.x, r.y - cam.y, r.r, 0, 7); g.fill(); g.globalAlpha = 0.7; g.strokeStyle = "#fff6a0"; g.setLineDash([2, 3]); g.stroke(); g.setLineDash([]); g.fillStyle = "#fffbd0"; for (let i = 0; i < 14; i++) { const a = i * 2.4, rr = Math.sqrt((i + 1) / 14) * r.r * 0.9, dy = (t / 7 + i * 29) % 26; g.fillRect(r.x - cam.x + Math.cos(a) * rr, r.y - cam.y + Math.sin(a) * rr * 0.8 - 14 + dy, 1, 3); } g.restore(); }
+    for (const c of S.corpses || []) { const px = c.x - cam.x, py = c.y - cam.y; g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(px - 5, py, 10, 2); g.fillStyle = "#d8d4c0"; g.fillRect(px - 4, py - 2, 3, 2); g.fillRect(px + 1, py - 3, 3, 2); g.fillRect(px - 1, py - 1, 4, 1); g.fillStyle = "#1a1a1a"; g.fillRect(px - 3, py - 2, 1, 1); }
     for (const d of S.drops) { const bob = Math.sin(t / 250 + d.x) * 1.5, c = RAR[d.rar].c, px = d.x - cam.x, py = d.y - cam.y - 4 + bob; g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(px - 3, d.y - cam.y, 6, 2); g.fillStyle = c; g.fillRect(px - 4, py - 4, 8, 8); g.fillStyle = d.color; g.fillRect(px - 3, py - 3, 6, 6); g.fillStyle = "rgba(255,255,255,.6)"; g.fillRect(px - 3, py - 3, 2, 2); if (d.rar >= 2) { g.fillStyle = c; g.fillRect(px + Math.sin(t / 150) * 6, py - 7 + Math.cos(t / 190) * 2, 1, 1); } }
     const ents = [];
     for (const m of S.mobs) ents.push({ k: "mob", e: m, y: m.y });
-    for (const p of S.players) if (!p.dead) ents.push({ k: "pl", e: p, y: p.y });
-    if (!y.dead) ents.push({ k: "me", e: y, y: me.y });
+    for (const p of S.players) ents.push({ k: "pl", e: p, y: p.dead ? p.y - 100 : p.y });
+    ents.push({ k: "me", e: y, y: y.dead ? me.y - 100 : me.y });
     ents.sort((a, b) => a.y - b.y);
     for (const o of ents) {
       const e = o.e, id = o.k === "me" ? "me" : e.id, d = o.k === "me" ? me : smooth(id, e.x, e.y, dt), px = Math.round(d.x - cam.x), py = Math.round(d.y - cam.y), fr = e.moving && Math.floor(t / 150) % 2 ? 1 : 0;
       if (o.k !== "mob" && mode === "team") { g.save(); g.strokeStyle = CLAN[e.team].c; g.globalAlpha = 0.9; g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, py, 8, 3.4, 0, 0, 7); g.stroke(); g.restore(); }
       g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, o.k === "mob" && e.type === "boss" ? 11 : 6, 2.5, 0, 0, 7); g.fill();
       if (o.k === "mob") {
-        const im = ArcRender.mob(e.type, fr), W2 = im.width, H2 = im.height, boss = e.type === "boss"; g.save(); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -W2 / 2, py - H2 + 1); } else g.drawImage(im, px - W2 / 2, py - H2 + 1); g.restore();
-        bar(px - (boss ? 14 : 8), py - H2 - 4, boss ? 28 : 16, e.hp / e.maxhp, boss ? "#c040ff" : "#d04040"); label(D.MOBS[e.type].n, px, py - H2 - 8, boss ? "#f0c0ff" : "#e8c0a0"); fxIcons(e.fx, px, py - H2 - 14);
+        const im = ArcRender.mob(e.type, fr), W2 = im.width, H2 = im.height, boss = e.type === "boss", mineM = e.own === myId, minion = !!e.own; g.save(); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -W2 / 2, py - H2 + 1); } else g.drawImage(im, px - W2 / 2, py - H2 + 1); g.restore();
+        bar(px - (boss ? 14 : 8), py - H2 - 4, boss ? 28 : 16, e.hp / e.maxhp, boss ? "#c040ff" : minion ? "#5ad05a" : "#d04040"); label(minion ? (mineM ? "Tu esbirro" : "Esbirro") : D.MOBS[e.type].n, px, py - H2 - 8, boss ? "#f0c0ff" : minion ? "#b8f0b8" : "#e8c0a0"); fxIcons(e.fx, px, py - H2 - 14);
       } else {
         const s = D.SCHOOLS[e.school], dim = e.inv || (o.k === "me" && y.invl > 0);
+        if (e.dead) {                                                           // el mago caido queda tendido en el suelo
+          g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; g.drawImage(ArcRender.wizard(e.school, e.vis, "down", 0, 0), -8, -14); g.restore();
+          g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 14 + Math.round(Math.sin(t / 300) * 2), 2, 2);
+          label(e.name + " (caído)", px, py - 14, "#d8b0ff"); continue;
+        }
         g.save(); if (dim) g.globalAlpha = 0.55 + 0.25 * Math.sin(t / 80);
-        g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast), px - 8, py - 22); g.restore();
+        if (e.form) { const im = ArcRender.beast(e.form, fr); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -im.width / 2, py - im.height + 1); } else g.drawImage(im, px - im.width / 2, py - im.height + 1); }
+        else g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast), px - 8, py - 22); g.restore();
         if (e.sh) { g.save(); g.strokeStyle = s.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
         const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp, ally = o.k === "me" || mode === "coop" || (mode === "team" && e.team === y.team);
-        bar(px - 8, py - 30, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - 33, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - 39);
+        const top = e.form ? 20 + e.form * 2 : 30; bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
       }
     }
     for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }
@@ -174,6 +213,8 @@
       const k = (tn - p.t0) / p.life, px = p.x + p.vx * (tn - p.t0) / 1000 - cam.x, py = p.y + p.vy * (tn - p.t0) / 1000 - cam.y;
       g.save(); g.globalAlpha = 1 - k;
       if (p.k === "dot") { g.fillStyle = p.c; g.fillRect(px, py, 2, 2); }
+      else if (p.k === "slash") { g.strokeStyle = "#fff"; g.lineWidth = 1.6; g.beginPath(); g.arc(px, py, 9, p.a - 0.9 + k * 0.6, p.a + 0.5 + k * 0.6); g.stroke(); }
+      else if (p.k === "beam") { const w = 12 * (1 - k * 0.6), gr = g.createLinearGradient(0, py - 110, 0, py); gr.addColorStop(0, "rgba(255,226,122,0)"); gr.addColorStop(1, "rgba(255,226,122,.85)"); g.fillStyle = gr; g.fillRect(px - w / 2, py - 110, w, 110); g.fillStyle = "rgba(255,250,200,.9)"; g.fillRect(px - w / 6, py - 110, w / 3, 110); }
       else if (p.k === "ring") { g.strokeStyle = p.c; g.lineWidth = 2 * (1 - k) + 0.5; g.beginPath(); g.arc(px, py, p.r * (0.3 + 0.7 * k), 0, 7); g.stroke(); }
       else L.push({ t: p.text, x: px * sc, y: py * sc, c: p.c, s: p.text.length > 5 ? 16 : 14, a: 1 - k });
       g.restore();
@@ -198,11 +239,19 @@
     $("hName").textContent = y.name; $("hInfo").textContent = sch.title + " · Nivel " + y.lvl; $("hInfo").style.color = sch.color;
     $("hpF").style.width = 100 * y.hp / y.maxhp + "%"; $("mpF").style.width = 100 * y.mp / y.maxmp + "%"; $("xpF").style.width = (y.lvl >= D.MAXLVL || mode !== "coop" ? 100 : 100 * y.xp / y.need) + "%";
     $("hpT").textContent = y.hp + "/" + y.maxhp; $("mpT").textContent = y.mp + "/" + y.maxmp;
-    $("hGold").textContent = mode === "coop" ? "Oro " + y.gold + " · Derrotas " + y.kills : "Derrotas " + (S.match.rows.find(r => r.you) || { k: 0 }).k;
+    $("hGold").textContent = mode === "coop" ? "Oro " + y.gold + " · Derrotas " + y.kills + (y.school === "oscuridad" ? " · Esbirros " + y.minions : "") + (y.form ? " · Forma " + y.formLeft + " s" : "") : "Derrotas " + (S.match.rows.find(r => r.you) || { k: 0 }).k;
     $("safe").hidden = !(y.inBase && mode === "coop");
     const hint = $("hint"); if (y.nearPortal && !y.dead) { hint.hidden = false; hint.textContent = S.z === 1 ? "E: salir de la mazmorra" : "E: entrar a la mazmorra (grupo de 3 escuelas distintas)"; } else hint.hidden = true;
-    $("hotbar").querySelectorAll(".slot").forEach((el, i) => { const sp = D.SPELLS[y.school][i]; el.querySelector(".cd").style.height = (y.cd[i] > 0 ? 100 * y.cd[i] / sp.cd : 0) + "%"; el.classList.toggle("nomana", y.mp < sp.mana); });
-    $("deadBox").hidden = !y.dead || !!(S.match && S.match.over); if (y.dead) $("deadT").textContent = Math.ceil(y.respIn) + " s";
+    const hj = JSON.stringify([y.sp, !!y.form]); if (hj !== hotJson) { hotJson = hj; renderHot(); }
+    $("hotbar").querySelectorAll(".slot").forEach((el, i) => { const sp = y.sp[i]; el.querySelector(".cd").style.height = (y.cd[i] > 0 ? 100 * y.cd[i] / Math.max(0.3, i === 0 && y.form ? 0.5 : sp.cd) : 0) + "%"; el.classList.toggle("nomana", y.mp < sp.mana && !(i === 0 && y.form)); });
+    const dk = y.dead ? (!y.choose ? "a" : y.stay ? "s" : "c") : ""; $("deadBox").hidden = !y.dead || !!(S.match && S.match.over);
+    if (dk !== deadKey) {
+      deadKey = dk; const db = $("deadBox"); db.className = dk === "s" ? "stay" : "";
+      if (dk === "c") db.innerHTML = `<h2>Has caído</h2><div class="dsub">Tu cuerpo queda en el suelo. ¿Qué querés hacer?</div><div class="dchoice"><button class="go" data-dead="home">Revivir en casa</button><button class="ghost" data-dead="stay">Dejar aquí (esperar a un mago de luz)</button></div>`;
+      else if (dk === "s") db.innerHTML = `<div class="dsub">Esperás tendido en el suelo a que un <b>mago de luz</b> te reviva…</div><div class="dchoice"><button class="go" data-dead="home">Mejor revivir en casa</button></div>`;
+      else if (dk === "a") db.innerHTML = `<h2>Has caído</h2><div>Reaparecés en <b id="deadT"></b></div>`;
+    }
+    if (dk === "a" && $("deadT")) $("deadT").textContent = Math.ceil(y.respIn) + " s";
     const sb = $("score");
     if (S.match) {
       const m = S.match; sb.hidden = false;
@@ -217,6 +266,15 @@
     for (const p of S.players) { mc.fillStyle = mode === "team" ? CLAN[p.team].c : mode === "coop" ? (p.rel === 1 ? "#9affb0" : "#ff9a3a") : "#ff9a3a"; mc.fillRect(p.x / TS - 1, p.y / TS - 1, 2, 2); }
     mc.fillStyle = "#fff"; mc.fillRect(y.x / TS - 1, y.y / TS - 1, 3, 3); mc.strokeStyle = "rgba(255,255,255,.5)"; mc.strokeRect(cam.x / TS, cam.y / TS, VW / TS, VH / TS);
   }
+  function renderHot() {
+    const y = S.you, st = n => "★".repeat(n) + "☆".repeat(4 - n);
+    $("hotbar").querySelectorAll(".slot").forEach((el, i) => {
+      const sp = y.sp[i], claw = y.form && i === 0, lock = y.form && (i === 1 || i === 2), back = y.form && i === 3;
+      el.querySelector("b").textContent = claw ? "Zarpazo" : back ? "Volver a mago" : sp.n; el.querySelector("small").textContent = claw || back ? "sin maná" : sp.mana + " maná"; el.querySelector("em").textContent = st(sp.rank);
+      el.classList.toggle("locked", !!lock); el.title = (claw ? "Ataque cuerpo a cuerpo de tu forma animal" : sp.desc) + (sp.nl ? "\nPróxima mejora: nivel " + sp.nl : "\n(Mejora máxima)");
+    });
+  }
+  $("deadBox").addEventListener("click", e => { const b = e.target.closest("[data-dead]"); if (b && net) net.send({ t: b.dataset.dead }); });
   function showEnd(m) {
     const ranks = m.rows, win = mode === "team" ? m.winner === S.you.team : m.winner === myId;
     const title = mode === "team" ? (m.winner === -1 ? "¡Empate!" : (win ? "¡Tu clan ganó!" : "Ganó el " + CLAN[m.winner].n)) : (win ? "¡Ganaste la partida!" : "Fin de la partida");

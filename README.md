@@ -18,13 +18,25 @@ Abrí `index.html` con doble clic (no necesita instalar nada), creá tu mago y e
 | Luz | aureola dorada, túnica blanca y oro | cetro con estrella |
 | Druida | corona de hojas con astas, túnica de hojas | báculo nudoso |
 
+**Poderes que crecen con el nivel.** Cada escuela tiene siempre 4 poderes y cada uno mejora de forma relacionada al subir de nivel (se ve con estrellas en la barra de hechizos; al pasar el mouse dice la próxima mejora). Ejemplos:
+- Fuego: la bola de fuego quema 1 s, luego 2, 3 y 4 s (y al final explota en área).
+- Druida: la forma animal pasa de gatito a gato montés, a tigre y a tigre alfa (en forma animal se ataca con zarpazos).
+- Luz: la curación sana a 1, luego a 2 aliados, luego hace una lluvia que cura por zona. Su 4.º poder **revive** aliados caídos.
+- Oscuridad: **levanta muertos** como esbirros que te siguen y pelean; se acumulan hasta un máximo que sube con el nivel.
+
+**Si morís (campaña):** tu cuerpo queda en el suelo y elegís *revivir en casa* (volvés a la zona segura) o *dejar aquí* para que te revive un mago de luz.
+
+**Varios magos:** podés crear hasta 6 magos; cada uno guarda su nivel, equipo y oro.
+
 **Modos de juego**
 
-- **Cooperativo (mundo común):** cazá monstruos, juntá objetos y mejorá tu mago (se guarda). No hay combate entre magos.
+- **Campaña cooperativa (mundo común):** subí de nivel con calma, cazá monstruos, juntá objetos y mejorá tu mago (se guarda). No hay combate entre magos.
   Con la tecla **G** armás un grupo de hasta 4 magos; para entrar a la **mazmorra** hacen falta al menos **3 escuelas distintas**.
   El líder abre el portal de la base con **E**. Los monstruos de la mazmorra sufren más daño de una escuela y resisten otra; al final hay un jefe.
-- **Todos contra todos:** arena. Gana quien llegue a 15 derrotas o tenga más a los 5 minutos. Todos nivel 10.
-- **Clan contra clan:** 4 contra 4, solo jugás con tu clan. Sin fuego amigo. Gana el clan con más derrotas.
+- **Todos contra todos:** arena. **Solo con un mago de nivel máximo (20).** Gana quien llegue a 15 derrotas o tenga más a los 5 minutos.
+- **Clan contra clan:** 4 contra 4, también solo con nivel máximo. Sin fuego amigo. Gana el clan con más derrotas.
+
+Al subir de nivel aparece un efecto dorado (rayo de luz, anillos, destello) y un cartel con lo que mejoró.
 
 **Controles:** WASD o flechas para moverse · clic izquierdo: hechizo 1 · clic derecho: hechizo 2 · teclas 1-4: hechizos hacia el mouse ·
 E: portal · G: grupo · I: mochila · Enter: chat.

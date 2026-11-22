@@ -77,7 +77,7 @@ ok(JSON.parse(JSON.stringify(w.snapshot(me.id))).you.name === "Prueba", "snapsho
 // ================= TODOS CONTRA TODOS =================
 console.log("\n== Todos contra todos ==");
 w = new World(77, { mode: "dm" }); const m1 = w.addPlayer({ name: "Yo", school: "luz", lvl: 1 }); w.populate(m1);
-ok(w.players.size === 8 && m1.lvl === 10 && w.mobs.size === 0, "8 magos, todos nivel 10, sin monstruos");
+ok(w.players.size === 8 && m1.lvl === D.MAXLVL && w.mobs.size === 0, "8 magos, todos nivel maximo, sin monstruos");
 ok(![...w.players.values()].some(p => w.inBase(p.x, p.y, 0)), "no hay zona segura");
 let t0 = 0; for (let i = 0; i < 30 * 320 && !w.match.over; i++) { m1.input = { mx: Math.cos(i / 80), my: Math.sin(i / 60) }; if (i % 25 === 0) w.command(m1.id, { t: "cast", slot: i % 4, tx: m1.x + 40, ty: m1.y }); w.step(TICK); t0 = i / 30; }
 const ranks = [...w.players.values()].sort((a, b) => b.mk - a.mk); console.log("   ranking:", ranks.map(p => p.name + " " + p.mk + "/" + p.md).join(", "));
@@ -101,4 +101,39 @@ for (let i = 0; i < 30 * 320 && !w.match.over; i++) w.step(TICK);
 console.log("   puntaje:", w.match.scores.join(" - "), " ganador:", w.match.winner);
 ok(w.match.over && (w.match.scores[0] + w.match.scores[1]) > 3, "la partida de clanes termina con " + (w.match.scores[0] + w.match.scores[1]) + " derrotas");
 ok(JSON.stringify(w.snapshot(t1.id)).length > 100, "snapshot de clanes serializable");
+
+console.log("\n== Rangos, esbirros, muerte y resurreccion, formas ==");
+{
+  const w = new World(77, { mode: "coop" }); const me = w.addPlayer({ name: "Neko", school: "druida", lvl: 1 }); const nec = w.addPlayer({ name: "Nigro", school: "oscuridad", lvl: 14 }); const luz = w.addPlayer({ name: "Lux", school: "luz", lvl: 1 });
+  for (const p of [me, nec, luz]) { outside(w, p); p.invUntil = 0; }
+  ok(D.spellFor("fuego", 0, 1).fx.burn.dur === 1 && D.spellFor("fuego", 0, 4).fx.burn.dur === 2 && D.spellFor("fuego", 0, 8).fx.burn.dur === 3 && D.spellFor("fuego", 0, 14).fx.burn.dur === 4, "Bola de fuego quema 1, 2, 3 y 4 segundos segun el nivel");
+  ok(D.spellFor("druida", 3, 1).form === 1 && D.spellFor("druida", 3, 10).form === 2 && D.spellFor("druida", 3, 15).form === 3 && D.spellFor("druida", 3, 20).form === 4, "el druida pasa de gatito a gato a tigre");
+  ok(D.spellFor("luz", 1, 1).targets === 1 && D.spellFor("luz", 1, 6).targets === 2 && D.spellFor("luz", 1, 10).rain && D.spellFor("luz", 1, 16).rain.r > D.spellFor("luz", 1, 10).rain.r, "la curacion pasa de 1 a 2 aliados y luego a lluvia");
+  ok(D.SCHOOLS && Object.keys(D.SCHOOLS).every(k => D.spellsFor(k, 5).length === 4), "siempre 4 poderes por escuela");
+  // forma animal
+  const s0 = w.speedOf(me, 62); me.mp = me.maxmp; w.cast(me, 3, me.x + 20, me.y); ok(me.form === 1 && w.speedOf(me, 62) > s0, "el druida se vuelve gatito y corre mas");
+  me.cd[0] = 0; const mob = w.addMob("slime", me.x + 14, me.y, 0); mob.invUntil = 0; const mh = mob.hp; w.cast(me, 0, mob.x, mob.y - 8); ok(mob.hp < mh, "zarpazo en forma animal daña al enemigo");
+  w.cast(me, 1, me.x + 30, me.y); ok(me.form === 1, "en forma animal no lanza hechizos (sigue en forma)");
+  me.cd[3] = 0; w.cast(me, 3, me.x, me.y); ok(me.form === 0, "volver a usar la forma te devuelve a mago");
+  // esbirros
+  nec.mp = nec.maxmp; w.corpses.push({ x: nec.x + 30, y: nec.y, z: 0, until: w.t + 40 }, { x: nec.x + 34, y: nec.y, z: 0, until: w.t + 40 }, { x: nec.x + 28, y: nec.y + 4, z: 0, until: w.t + 40 });
+  w.cast(nec, 2, nec.x + 30, nec.y); ok(w.minionsOf(nec).length === 2, "nivel 14: levanta 2 esbirros a la vez (" + w.minionsOf(nec).length + ")");
+  nec.cd[2] = 0; nec.mp = nec.maxmp; w.cast(nec, 2, nec.x + 30, nec.y); ok(w.minionsOf(nec).length === 3, "los esbirros se acumulan");
+  const foe = w.addMob("lobo", nec.x + 60, nec.y, 0); foe.hp = foe.maxhp; run(w, 8); ok(foe.dead || foe.hp < foe.maxhp, "los esbirros atacan a los monstruos");
+  ok(!w.players.get(nec.id).dead && w.snapshot(nec.id).you.minions >= 1, "snapshot informa los esbirros");
+  // muerte: se queda en el suelo, elige
+  me.hp = 1; me.invUntil = 0; me.shield = 0; w.damage(me, 50, "x", {}); ok(me.dead && me.respawnAt > 1e8, "al morir queda en el suelo esperando que elijas");
+  run(w, 20); ok(me.dead, "no revive solo");
+  const sn = w.snapshot(me.id); ok(sn.you.choose === true, "el snapshot pide elegir revivir o dejar");
+  w.command(me.id, { t: "stay" }); ok(me.stay && me.dead, "dejar aqui: sigue en el suelo");
+  luz.dead = false; luz.hp = luz.maxhp; luz.fx = []; luz.x = me.x + 20; luz.y = me.y; luz.mp = luz.maxmp; luz.cd[3] = 0; w.cast(luz, 3, me.x, me.y); ok(!me.dead && me.hp > 0, "el mago de luz lo revive");
+  me.hp = 1; me.invUntil = 0; w.damage(me, 50, "x", {}); w.command(me.id, { t: "home" }); ok(!me.dead && w.inBase(me.x, me.y, 0), "revivir en casa: vuelve a la zona segura");
+  // subir de nivel avisa de mejoras
+  me.lvl = 3; me.xp = 0; w.addXp(me, D.xpNeed(3)); const lv = w.events.filter(e => e.t === "lvl" && e.id === me.id).pop(); ok(lv && lv.l === 4 && lv.ups.length >= 1, "al subir de nivel 4 mejora un poder: " + (lv && lv.ups.map(u => u.n + " rango " + u.r).join(", ")));
+  // curar en lluvia
+  const lu2 = w.addPlayer({ name: "Lux2", school: "luz", lvl: 10 }); outside(w, lu2); lu2.mp = lu2.maxmp; lu2.hp = 10; w.cast(lu2, 1, lu2.x, lu2.y); run(w, 3); ok(lu2.hp > 40, "la lluvia sanadora cura por zona (" + Math.round(lu2.hp) + ")");
+}
+console.log("\n== Nivel maximo para arenas ==");
+{ ok(D.MAXLVL === 20, "nivel maximo 20"); }
+
 console.log(fails ? "\nHAY " + fails + " FALLOS" : "\nTODO BIEN");

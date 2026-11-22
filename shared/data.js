@@ -14,39 +14,93 @@
     druida:    { name: "Druida",    title: "Druida",        color: "#74d44e", glow: "#d0ffb0", robe: "#3f7a32", hat: "#2a5a22", desc: "Raíces, veneno y regeneración. Gana por desgaste." }
   };
 
+  // Cada escuela tiene SIEMPRE 4 poderes. Cada poder tiene 4 rangos que mejoran de forma relacionada y se desbloquean por nivel.
   // kind: proj (proyectil) | aoe_t (area en el punto apuntado) | aoe_s (area alrededor del mago) | self (sobre uno mismo)
+  //       heal (cura aliados / lluvia) | revive (resucita aliados caidos) | raise (levanta cadaveres como esbirros) | form (forma animal)
+  const RANK_LVLS = [[1, 4, 8, 14], [1, 6, 10, 16], [1, 8, 12, 18], [1, 10, 15, 20]];   // nivel al que cada poder (0-3) pasa a rango 1..4
+  const rankOf = (lvl, slot) => { const L = RANK_LVLS[slot || 0]; let r = 1; for (let i = 1; i < L.length; i++) if (lvl >= L[i]) r = i + 1; return r; };
   const SPELLS = {
     fuego: [
-      { n: "Bola de fuego",      kind: "proj",  mana: 8,  cd: 0.6, speed: 170, r: 4, dmg: 18, range: 170, fx: { burn: { dps: 3, dur: 3 } } },
-      { n: "Nova ígnea",         kind: "aoe_s", mana: 18, cd: 4,   r: 42, dmg: 16, delay: 0.15, fx: { burn: { dps: 3, dur: 2 } } },
-      { n: "Meteoro",            kind: "aoe_t", mana: 30, cd: 9,   r: 34, dmg: 42, range: 150, delay: 0.9, fx: { burn: { dps: 4, dur: 3 } } },
-      { n: "Armadura de brasas", kind: "self",  mana: 20, cd: 14,  shield: { amt: 32, dur: 6 } }
+      { n: "Bola de fuego", kind: "proj", mana: 8, cd: 0.6, speed: 170, r: 4, range: 170, ranks: [
+        { dmg: 18, fx: { burn: { dps: 3, dur: 1 } } }, { dmg: 21, fx: { burn: { dps: 3, dur: 2 } } }, { dmg: 25, fx: { burn: { dps: 4, dur: 3 } } }, { dmg: 30, fx: { burn: { dps: 5, dur: 4 } }, splash: 24 }],
+        d: ["Quema al enemigo durante 1 segundo", "Quema durante 2 segundos", "Quema durante 3 segundos", "Explota en área y quema 4 segundos"] },
+      { n: "Nova ígnea", kind: "aoe_s", mana: 18, cd: 4, delay: 0.15, ranks: [
+        { r: 36, dmg: 16, fx: { burn: { dps: 3, dur: 1 } } }, { r: 44, dmg: 20, fx: { burn: { dps: 3, dur: 2 } } }, { r: 52, dmg: 25, fx: { burn: { dps: 4, dur: 3 } } }, { r: 62, dmg: 32, fx: { burn: { dps: 5, dur: 4 } } }],
+        d: ["Explosión de fuego alrededor tuyo", "Explosión más grande que quema 2 s", "Gran explosión que quema 3 s", "Explosión enorme que quema 4 s"] },
+      { n: "Meteoro", kind: "aoe_t", mana: 30, cd: 9, range: 150, delay: 0.9, ranks: [
+        { r: 34, dmg: 42, meteors: 1, fx: { burn: { dps: 4, dur: 3 } } }, { r: 34, dmg: 46, meteors: 2, spread: 28, fx: { burn: { dps: 4, dur: 3 } } }, { r: 36, dmg: 50, meteors: 3, spread: 38, fx: { burn: { dps: 4, dur: 3 } } }, { r: 36, dmg: 56, meteors: 5, spread: 52, fx: { burn: { dps: 5, dur: 4 } } }],
+        d: ["Un meteoro cae donde apuntás", "Dos meteoros", "Tres meteoros", "Lluvia de cinco meteoros"] },
+      { n: "Armadura de brasas", kind: "self", mana: 20, cd: 14, ranks: [
+        { shield: { amt: 32, dur: 6 } }, { shield: { amt: 46, dur: 7 } }, { shield: { amt: 62, dur: 8 }, aura: { dps: 4, r: 30 } }, { shield: { amt: 80, dur: 10 }, aura: { dps: 7, r: 36 } }],
+        d: ["Escudo de brasas", "Escudo más fuerte y duradero", "Además quema a quien se acerque", "Escudo enorme y aura de fuego potente"] }
     ],
     hielo: [
-      { n: "Lanza de hielo",     kind: "proj",  mana: 7,  cd: 0.5, speed: 190, r: 4, dmg: 14, range: 175, fx: { slow: { m: 0.6, dur: 2 } } },
-      { n: "Escarcha",           kind: "aoe_t", mana: 16, cd: 5,   r: 38, dmg: 10, range: 130, delay: 0.5, fx: { slow: { m: 0.5, dur: 3 } } },
-      { n: "Prisión de hielo",   kind: "proj",  mana: 20, cd: 9,   speed: 150, r: 5, dmg: 8, range: 150, fx: { root: { dur: 1.6 } } },
-      { n: "Barrera helada",     kind: "self",  mana: 22, cd: 14,  shield: { amt: 36, dur: 6 } }
+      { n: "Lanza de hielo", kind: "proj", mana: 7, cd: 0.5, speed: 190, r: 4, range: 175, ranks: [
+        { dmg: 14, shots: 1, fx: { slow: { m: 0.6, dur: 2 } } }, { dmg: 16, shots: 2, fx: { slow: { m: 0.5, dur: 2.5 } } }, { dmg: 18, shots: 3, fx: { slow: { m: 0.45, dur: 3 } } }, { dmg: 20, shots: 3, fx: { slow: { m: 0.4, dur: 3 }, root: { dur: 0.6 } } }],
+        d: ["Una lanza que ralentiza", "Dos lanzas", "Tres lanzas en abanico", "Tres lanzas que además congelan"] },
+      { n: "Escarcha", kind: "aoe_t", mana: 16, cd: 5, range: 130, delay: 0.5, ranks: [
+        { r: 38, dmg: 10, fx: { slow: { m: 0.5, dur: 3 } } }, { r: 46, dmg: 14, fx: { slow: { m: 0.4, dur: 4 } } }, { r: 54, dmg: 18, fx: { slow: { m: 0.3, dur: 5 } } }, { r: 62, dmg: 24, fx: { slow: { m: 0.3, dur: 5 }, root: { dur: 1 } } }],
+        d: ["Zona de hielo que ralentiza", "Zona más grande y lenta", "Ralentiza muchísimo durante 5 s", "Congela a todos los que pisan la zona"] },
+      { n: "Prisión de hielo", kind: "proj", mana: 20, cd: 9, speed: 150, r: 5, range: 150, ranks: [
+        { dmg: 8, fx: { root: { dur: 1.6 } } }, { dmg: 12, fx: { root: { dur: 2.2 } }, splash: 20 }, { dmg: 16, fx: { root: { dur: 3 } }, splash: 28 }, { dmg: 22, fx: { root: { dur: 4 } }, splash: 36 }],
+        d: ["Inmoviliza 1,6 segundos", "Inmoviliza 2,2 s y alcanza a los cercanos", "Inmoviliza 3 s en un área mayor", "Inmoviliza 4 s en un área grande"] },
+      { n: "Barrera helada", kind: "self", mana: 22, cd: 14, ranks: [
+        { shield: { amt: 36, dur: 6 } }, { shield: { amt: 52, dur: 7 } }, { shield: { amt: 72, dur: 8 } }, { shield: { amt: 96, dur: 10 } }],
+        d: ["Escudo de hielo", "Escudo más fuerte", "Escudo muy resistente", "Escudo enorme"] }
     ],
     oscuridad: [
-      { n: "Orbe oscuro",        kind: "proj",  mana: 8,  cd: 0.6, speed: 160, r: 4, dmg: 16, range: 165, steal: 0.3 },
-      { n: "Maldición",          kind: "proj",  mana: 14, cd: 7,   speed: 150, r: 5, dmg: 6, range: 160, fx: { curse: { amp: 0.25, dur: 5 } } },
-      { n: "Drenar almas",       kind: "aoe_s", mana: 24, cd: 8,   r: 46, dmg: 12, delay: 0.2, heal: 0.5 },
-      { n: "Pacto sombrío",      kind: "self",  mana: 14, cd: 12,  haste: { m: 1.4, dur: 4 } }
+      { n: "Orbe oscuro", kind: "proj", mana: 8, cd: 0.6, speed: 160, r: 4, range: 165, ranks: [
+        { dmg: 16, steal: 0.3 }, { dmg: 20, steal: 0.4 }, { dmg: 25, steal: 0.5 }, { dmg: 31, steal: 0.6 }],
+        d: ["Daña y te devuelve 30 % en vida", "Roba 40 % del daño", "Roba 50 % del daño", "Roba 60 % del daño"] },
+      { n: "Maldición", kind: "proj", mana: 14, cd: 7, speed: 150, r: 5, range: 160, ranks: [
+        { dmg: 6, fx: { curse: { amp: 0.25, dur: 5 } } }, { dmg: 8, fx: { curse: { amp: 0.3, dur: 6 } } }, { dmg: 10, fx: { curse: { amp: 0.35, dur: 8 } }, splash: 26 }, { dmg: 12, fx: { curse: { amp: 0.4, dur: 10 } }, splash: 40 }],
+        d: ["El enemigo recibe 25 % más de daño", "30 % más de daño durante 6 s", "Maldice también a los cercanos", "40 % más de daño en un área grande"] },
+      { n: "Levantar muertos", kind: "raise", mana: 24, cd: 6, range: 110, ranks: [
+        { count: 1, cap: 2, power: 0.6 }, { count: 1, cap: 3, power: 0.75 }, { count: 2, cap: 4, power: 0.9 }, { count: 3, cap: 6, power: 1.1 }],
+        d: ["Levanta 1 cadáver como esbirro (máx. 2)", "Esbirros más fuertes (máx. 3)", "Levanta 2 a la vez (máx. 4)", "Levanta 3 a la vez (máx. 6)"] },
+      { n: "Drenar almas", kind: "aoe_s", mana: 24, cd: 8, delay: 0.2, ranks: [
+        { r: 46, dmg: 12, heal: 0.5 }, { r: 54, dmg: 16, heal: 0.6 }, { r: 62, dmg: 20, heal: 0.7 }, { r: 72, dmg: 26, heal: 0.8 }],
+        d: ["Daña alrededor y te cura 50 %", "Área mayor, cura 60 %", "Área grande, cura 70 %", "Área enorme, cura 80 %"] }
     ],
     luz: [
-      { n: "Rayo sagrado",       kind: "proj",  mana: 8,  cd: 0.6, speed: 260, r: 3, dmg: 15, range: 190 },
-      { n: "Curación",           kind: "self",  mana: 20, cd: 6,   heal: 38 },
-      { n: "Destello",           kind: "aoe_s", mana: 24, cd: 10,  r: 52, dmg: 8, delay: 0.2, fx: { stun: { dur: 0.9 } } },
-      { n: "Escudo sagrado",     kind: "self",  mana: 22, cd: 14,  shield: { amt: 40, dur: 6 } }
+      { n: "Rayo sagrado", kind: "proj", mana: 8, cd: 0.6, speed: 260, r: 3, range: 190, ranks: [
+        { dmg: 15 }, { dmg: 19 }, { dmg: 24 }, { dmg: 30 }],
+        d: ["Rayo veloz de luz", "Rayo más potente", "Rayo muy potente", "Rayo devastador"] },
+      { n: "Curación", kind: "heal", mana: 20, cd: 6, range: 120, ranks: [
+        { amt: 38, targets: 1 }, { amt: 42, targets: 2 }, { mana: 26, cd: 9, rain: { r: 44, dur: 4, hps: 12 } }, { mana: 30, cd: 10, rain: { r: 58, dur: 6, hps: 18 } }],
+        d: ["Cura a 1 aliado (o a vos)", "Cura a 2 aliados a la vez", "Lluvia de luz que cura por zona", "Gran lluvia que cura más y más lejos"] },
+      { n: "Destello", kind: "aoe_s", mana: 24, cd: 10, delay: 0.2, ranks: [
+        { r: 52, dmg: 8, fx: { stun: { dur: 0.9 } } }, { r: 60, dmg: 12, fx: { stun: { dur: 1.2 } } }, { r: 68, dmg: 16, fx: { stun: { dur: 1.6 } } }, { r: 76, dmg: 22, fx: { stun: { dur: 2 } } }],
+        d: ["Aturde 0,9 segundos", "Aturde 1,2 s en un área mayor", "Aturde 1,6 s", "Aturde 2 s en un área enorme"] },
+      { n: "Resurrección", kind: "revive", mana: 40, cd: 25, range: 110, ranks: [
+        { count: 1, hp: 0.4, radius: 40 }, { count: 1, hp: 0.6, radius: 50 }, { count: 2, hp: 0.7, radius: 70 }, { count: 5, hp: 0.8, radius: 100 }],
+        d: ["Revive a 1 aliado caído con 40 % de vida", "Lo revive con 60 % de vida", "Revive a 2 aliados caídos", "Revive a todo el grupo cercano (hasta 5)"] }
     ],
     druida: [
-      { n: "Espina",             kind: "proj",  mana: 6,  cd: 0.45, speed: 200, r: 3, dmg: 13, range: 175 },
-      { n: "Raíces",             kind: "aoe_t", mana: 16, cd: 8,   r: 30, dmg: 6, range: 130, delay: 0.4, fx: { root: { dur: 2 } } },
-      { n: "Regeneración",       kind: "self",  mana: 18, cd: 12,  hot: { hps: 8, dur: 6 } },
-      { n: "Enjambre",           kind: "proj",  mana: 14, cd: 7,   speed: 130, r: 5, dmg: 4, range: 150, fx: { poison: { dps: 5, dur: 6 } } }
+      { n: "Espina", kind: "proj", mana: 6, cd: 0.45, speed: 200, r: 3, range: 175, ranks: [
+        { dmg: 13 }, { dmg: 17 }, { dmg: 22, fx: { poison: { dps: 3, dur: 2 } } }, { dmg: 27, fx: { poison: { dps: 5, dur: 4 } } }],
+        d: ["Lanza una espina", "Espina más dañina", "Además envenena 2 s", "Veneno más fuerte durante 4 s"] },
+      { n: "Raíces", kind: "aoe_t", mana: 16, cd: 8, range: 130, delay: 0.4, ranks: [
+        { r: 30, dmg: 6, fx: { root: { dur: 2 } } }, { r: 38, dmg: 9, fx: { root: { dur: 2.6 } } }, { r: 46, dmg: 13, fx: { root: { dur: 3.2 } } }, { r: 56, dmg: 18, fx: { root: { dur: 4 } } }],
+        d: ["Atrapa 2 segundos", "Atrapa 2,6 s en un área mayor", "Atrapa 3,2 s", "Atrapa 4 s en un área grande"] },
+      { n: "Regeneración", kind: "self", mana: 18, cd: 12, ranks: [
+        { hot: { hps: 8, dur: 6 } }, { hot: { hps: 10, dur: 7 } }, { hot: { hps: 14, dur: 8 } }, { hot: { hps: 20, dur: 10 } }],
+        d: ["Recuperás vida con el tiempo", "Más vida por segundo", "Cura potente (también a aliados)", "Cura enorme durante 10 s"] },
+      { n: "Forma animal", kind: "form", mana: 10, cd: 8, ranks: [{ form: 1 }, { form: 2 }, { form: 3 }, { form: 4 }],
+        d: ["Te convertís en un gatito ágil", "Gato montés: más grande y fuerte", "Tigre: veloz y muy resistente", "Tigre alfa: la forma definitiva"] }
     ]
   };
+  // formas animales del druida: velocidad, reduccion de dano y zarpazo
+  const FORMS = [null,
+    { n: "Gatito",      spd: 1.2,  red: 0.10, claw: { dmg: 10, r: 16 } },
+    { n: "Gato montés", spd: 1.3,  red: 0.20, claw: { dmg: 16, r: 20 } },
+    { n: "Tigre",       spd: 1.4,  red: 0.30, claw: { dmg: 24, r: 24 } },
+    { n: "Tigre alfa",  spd: 1.5,  red: 0.40, claw: { dmg: 34, r: 28 } }];
+  function spellFor(school, slot, lvl) {
+    const t = SPELLS[school] && SPELLS[school][slot]; if (!t) return null; const r = rankOf(lvl, slot) - 1;
+    return Object.assign({}, t, t.ranks[r], { rank: r + 1, desc: t.d[r], nl: RANK_LVLS[slot][r + 1] || 0, ranks: undefined, d: undefined });
+  }
+  const spellsFor = (school, lvl) => [0, 1, 2, 3].map(i => spellFor(school, i, lvl));
 
   const MOBS = {
     slime:     { n: "Slime",     lvl: 1, hp: 34,  dmg: 5,  spd: 26, aggro: 60, reach: 12, atkcd: 1.1, xp: 10, gold: [1, 4],  drop: 0.30, color: "#5ad05a" },
@@ -57,6 +111,7 @@
     hieloel:   { n: "Elemental de hielo",  lvl: 6, hp: 140, dmg: 17, spd: 34, aggro: 90, reach: 14, atkcd: 1.0, xp: 60, gold: [8, 16], drop: 0.5, color: "#7fd8ff", weak: { fuego: 1.7 }, resist: { hielo: 0.2 } },
     sombra:    { n: "Sombra",              lvl: 7, hp: 130, dmg: 18, spd: 44, aggro: 95, reach: 13, atkcd: 0.9, xp: 66, gold: [8, 18], drop: 0.5, color: "#8a5ac8", weak: { luz: 1.7 }, resist: { oscuridad: 0.2 } },
     raiz:      { n: "Espíritu de raíz",    lvl: 7, hp: 160, dmg: 16, spd: 30, aggro: 85, reach: 14, atkcd: 1.1, xp: 66, gold: [8, 18], drop: 0.5, color: "#6a9a3a", weak: { fuego: 1.6 }, resist: { druida: 0.2 } },
+    esbirro:   { n: "Esbirro", lvl: 1, hp: 40, dmg: 8, spd: 40, aggro: 110, reach: 13, atkcd: 1.0, xp: 0, gold: [0, 0], drop: 0, color: "#9a6ae0" },
     boss:      { n: "Archimago corrupto",  lvl: 10, hp: 1100, dmg: 0, spd: 26, aggro: 240, reach: 0, atkcd: 0, xp: 500, gold: [90, 140], drop: 1, color: "#c040ff", boss: true }
   };
 
@@ -182,5 +237,5 @@
   }
   const xpNeed = l => Math.round(30 * Math.pow(l, 1.6));
 
-  return { TS, MW, MH, SCHOOLS, SPELLS, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 20 };
+  return { TS, MW, MH, SCHOOLS, SPELLS, FORMS, RANK_LVLS, rankOf, spellFor, spellsFor, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 20 };
 });

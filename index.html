@@ -68,6 +68,21 @@
   #endBox { position: absolute; inset: 0; background: rgba(8,4,16,.88); display: flex; align-items: center; justify-content: center; z-index: 8; }
   .endin { width: min(520px, 92%); text-align: center; } .endin h2 { color: #ffe27a; font-size: 28px; margin: 0 0 8px; } .endin table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; } .endin td { padding: 3px 8px; border-bottom: 1px solid #3a2a5a; text-align: left; } .endin tr.me { background: rgba(255,226,122,.15); font-weight: bold; }
   #help { position: absolute; left: 8px; top: 108px; font-size: 11px; color: #cbbfe8; background: rgba(16,10,30,.6); padding: 4px 8px; border-radius: 4px; pointer-events: none !important; line-height: 1.5; }
+
+  #deadBox { background: rgba(60,0,0,.28); } #deadBox.stay { background: rgba(20,0,30,.12); justify-content: flex-end; padding-bottom: 96px; }
+  #deadBox h2 { font-size: 30px; } #deadBox .dchoice { pointer-events: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 12px; width: 330px; }
+  #deadBox .dchoice button { font-size: 15px; padding: 10px; } #deadBox .dsub { font-size: 14px; color: #e8d8ff; text-align: center; max-width: 340px; }
+  #flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 55%, rgba(255,240,150,.85), rgba(255,200,60,.35) 45%, rgba(255,200,60,0) 75%); }
+  #flash.on { animation: fl 1.4s ease-out; } @keyframes fl { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+  #lvlB { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 5; }
+  #lvlB.on { animation: lb 4.2s ease-out forwards; } @keyframes lb { 0% { opacity: 0; transform: translateX(-50%) translateY(20px) scale(.6); } 10% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.15); } 18% { transform: translateX(-50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-14px); } }
+  #lvlB h2 { margin: 0; font-size: 44px; letter-spacing: 3px; color: #ffe27a; text-shadow: 0 0 16px #ffb800, 0 0 34px #ff9a00, 2px 2px 3px #000; }
+  #lvlB div { background: rgba(30,18,0,.82); border: 1px solid #ffd45a; border-radius: 6px; padding: 5px 12px; margin-top: 6px; color: #fff0b0; font-size: 14px; text-shadow: 1px 1px 2px #000; }
+  .slot em { font-style: normal; font-size: 10px; color: #ffd45a; letter-spacing: 1px; } .slot.locked { filter: grayscale(1) brightness(.5); } .slot .up { position: absolute; left: 3px; top: 1px; font-size: 10px; color: #7aff8a; }
+  .chars { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 300px; overflow: auto; }
+  .chars .card.big { cursor: pointer; justify-content: flex-start; padding: 8px 12px; position: relative; } .chars .card.big:hover { background: #261a44; box-shadow: 0 0 10px var(--c); }
+  .chars .card canvas { width: 40px; height: 60px; } .chars .del { position: absolute; right: 8px; top: 8px; font-size: 12px; padding: 4px 8px; }
+  .card.mode.locked { opacity: .5; cursor: not-allowed; } .card.mode.locked:hover { border-color: #4a3a6a; background: #1a1230; } .card .need { color: #ff9a8a; font-size: 12px; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -91,7 +106,9 @@
     <div id="party" hidden><div id="partyBody"></div></div>
     <div id="inv" hidden><h3>Equipo</h3><div id="stats"></div><div id="eq"></div><h3 style="margin-top:10px">Mochila <span class="dim">(clic: equipar · × tirar)</span></h3><div id="bag"></div></div>
     <div id="endBox" hidden></div>
-    <div id="deadBox" hidden><h2>Has caído</h2><div>Reapareces en la base en <b id="deadT"></b></div></div>
+    <div id="deadBox" hidden></div>
+    <div id="flash"></div>
+    <div id="lvlB" hidden></div>
   </div>
   <div id="menu"><div id="menuBody"></div></div>
 </div>
