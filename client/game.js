@@ -1,7 +1,7 @@
 // Cliente: controles, dibujo y menus. NO decide nada del juego: manda ordenes y dibuja lo que le llega.
 (function () {
   "use strict";
-  const D = ArcData, TS = D.TS, VW = 240, VH = 160, KEY = "arcanos_perfil_v1", RAR = D.RARITY;
+  const D = ArcData, TS = D.TS, VW = 384, VH = 240, KEY = "arcanos_perfil_v1", RAR = D.RARITY;
   const $ = id => document.getElementById(id);
   const cvs = $("game"), g = cvs.getContext("2d"); g.imageSmoothingEnabled = false;
   const T = ArcRender.build(), esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -18,7 +18,9 @@
   const saveProf = () => { if (net && mode === "coop" && curProf) { const p = net.exportProfile(); if (p) { const d = loadAll(), i = d.list.findIndex(x => x.id === curProf.id); if (i >= 0) { Object.assign(d.list[i], p); Object.assign(curProf, p); writeAll(d); } } } };
 
   // ---------- menu: tus magos, crear uno nuevo, y elegir modo ----------
+  document.addEventListener("click", e => { if (e.target.closest("button, .card")) ArcAudio.sfx("click"); });
   function showMenu(creating) {
+    ArcAudio.music("world");
     const d = loadAll(), box = $("menuBody"); $("menu").hidden = false; $("ui").hidden = true; if (net) { net.stop(); net = null; S = null; }
     if (d.list.length && !creating) {
       box.innerHTML = `<h2>Tus magos</h2><p class="dim">Elegí con cuál jugar. Cada uno tiene su escuela, su nivel y su equipo.</p><div class="chars">${d.list.map(p => { const s = D.SCHOOLS[p.school]; return `<div class="card big" data-id="${p.id}" style="--c:${s.color};border-color:${s.color}"><canvas width="64" height="96"></canvas><div><b class="pn" style="color:#fff"></b><br>${s.title} · Nivel ${p.lvl}${p.lvl >= D.MAXLVL ? " ★" : ""}<br><span class="dim">${p.kills || 0} derrotas · ${p.gold || 0} de oro</span></div><button class="ghost del" data-del="${p.id}">${delArmed === p.id ? "¿Seguro? Se borra" : "Borrar"}</button></div>`; }).join("")}</div>
@@ -41,7 +43,7 @@
       if ($("cancel")) $("cancel").onclick = () => showMenu();
     }
   }
-  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); x.drawImage(ArcRender.wizard(school, {}, "down", 0, 0), 0, 6, 64, 84); }
+  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); x.drawImage(ArcRender.wizard(school, {}, "down", 0, 0), 2, 0, 60, 96); }
   function showModes(profile) {
     const box = $("menuBody"), s = D.SCHOOLS[profile.school], maxed = profile.lvl >= D.MAXLVL; $("menu").hidden = false; $("ui").hidden = true;
     const lock = `<span class="need">Requiere nivel máximo (${D.MAXLVL}). Tu nivel: ${profile.lvl}. Subí de nivel en la campaña.</span>`;
@@ -62,7 +64,7 @@
     if (net) net.stop(); $("pauseBox").hidden = true;
     mode = md; curProf = profile; curTeam = team || 0; endShown = false; partyJson = "";
     net = ArcNet.local(profile, { mode: md, team: curTeam, seed: md === "coop" ? 1337 : 100 + Math.floor(Math.random() * 9000) }); myId = net.id; S = null; map = null; mapKey = ""; parts = []; disp.clear(); invJson = "";
-    net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; onEvents(s.ev); });
+    net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; ArcAudio.music(s.z === 1 ? "dungeon" : mode === "coop" ? "world" : "arena"); onEvents(s.ev); });
     $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true;
     const sch = D.SCHOOLS[profile.school]; $("lvlB").hidden = true; $("lvlB").classList.remove("on"); hotJson = ""; $("deadBox").className = ""; deadKey = "";
     $("hotbar").innerHTML = [0, 1, 2, 3].map(i => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><span class="k">${i + 1}</span><b></b><small></small><em></em><div class="cd"></div></div>`).join("");
@@ -84,7 +86,7 @@
   window.addEventListener("keydown", e => {
     if (typing()) { if (e.key === "Enter") { const v = $("chatIn").value; if (v.trim() && net) net.send({ t: "chat", text: v }); $("chatIn").value = ""; $("chatIn").blur(); e.preventDefault(); } else if (e.key === "Escape") $("chatIn").blur(); return; }
     if (!net || $("menu").hidden === false) return;
-    const k = e.key.toLowerCase(); if (!$("pauseBox").hidden) { if (k === "escape") togglePause(false); return; }
+    const k = e.key.toLowerCase(); if (k === "m") { ArcAudio.setMusic(); return; } if (k === "n") { ArcAudio.setSfx(); return; } if (!$("pauseBox").hidden) { if (k === "escape") togglePause(false); return; }
     if (k >= "1" && k <= "4") { cast(+k - 1); e.preventDefault(); return; }
     if (k === "e") { net.send({ t: "use" }); return; }
     if (k === "i" && mode === "coop") { $("inv").hidden = !$("inv").hidden; invJson = ""; return; }
@@ -114,15 +116,25 @@
   }
   const lbl = $("lbl"), lc = lbl.getContext("2d");
   window.addEventListener("resize", resize);
-  function resize() { sc = Math.max(2, Math.floor(Math.min(innerWidth / VW, (innerHeight - 8) / VH))); $("stage").style.width = VW * sc + "px"; $("stage").style.height = VH * sc + "px"; lbl.width = VW * sc; lbl.height = VH * sc; }
+  function resize() { sc = Math.max(2, Math.floor(Math.min(innerWidth / VW, (innerHeight - 8) / VH) * 4) / 4); $("stage").style.width = Math.round(VW * sc) + "px"; $("stage").style.height = Math.round(VH * sc) + "px"; lbl.width = Math.round(VW * sc); lbl.height = Math.round(VH * sc); }
 
   // ---------- efectos ----------
   const P = o => parts.push(Object.assign({ t0: now(), life: 500, vx: 0, vy: 0 }, o));
   const burst = (x, y, c, n, sp) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = (0.4 + Math.random()) * sp; P({ k: "dot", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c, life: 350 + Math.random() * 250 }); } };
   const ring = (x, y, r, c) => P({ k: "ring", x, y, r, c, life: 420 });
   const num = (x, y, text, c) => P({ k: "num", x: x + (Math.random() - 0.5) * 6, y, text, c, vy: -22, life: 900 });
+  function sound(e) {
+    const A = ArcAudio;
+    switch (e.t) {
+      case "cast": A.sfx("cast_" + e.s); break; case "hit": A.sfx(e.id === myId ? "hurt" : "hit"); break; case "heal": A.sfx("heal"); break;
+      case "zone": A.sfx("zone"); break; case "imp": A.sfx("imp"); break; case "shield": A.sfx("shield"); break; case "claw": A.sfx("claw"); break;
+      case "shape": A.sfx("shape"); break; case "raise": A.sfx("raise"); break; case "revive": A.sfx("revive"); break; case "loot": A.sfx("loot"); break;
+      case "die": A.sfx(e.ks ? "die_" + e.ks : "die_default"); break; case "lvl": if (e.id === myId) A.sfx("levelup"); break; case "resp": if (e.id === myId && e.z !== undefined && S && mode === "coop") A.sfx("portal"); break;
+    }
+  }
   function onEvents(evs) {
     for (const e of evs || []) {
+      sound(e);
       const s = e.s ? D.SCHOOLS[e.s] : null;
       switch (e.t) {
         case "cast": burst(e.x, e.y, s.glow, 4, 24); break;
@@ -175,7 +187,8 @@
     }
   }
   // cada monstruo deja su propio cadaver
-  function drawCorpse(c, px, py, t) {
+  function drawCorpse(c, px0, py0, t) {
+    g.save(); g.translate(Math.round(px0), Math.round(py0)); g.scale(1.4, 1.4); const px = 0, py = 0;
     const F = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(Math.round(px + x), Math.round(py + y), w, h); }, E = (col, x, y, rx, ry) => { g.fillStyle = col; g.beginPath(); g.ellipse(px + x, py + y, rx, ry, 0, 0, 7); g.fill(); };
     switch (c.k) {
       case "slime": E("#2c6a3a", 0, 0, 8, 3); E("#58b86a", 0, -0.5, 7, 2.4); E("#8ae09a", -2, -1.2, 2.4, 0.9); F("#1a3a22", -3, -1, 1, 1); F("#1a3a22", 2, -1, 1, 1); F("#b8f0c0", 4, -2 - Math.round(Math.abs(Math.sin(t / 700))), 1, 1); break;
@@ -186,6 +199,7 @@
       case "raiz": E("rgba(0,0,0,.25)", 0, 1, 8, 2); F("#4a3418", -6, -4, 12, 5); F("#6a4a22", -6, -4, 12, 1); F("#2a1a08", -6, -1, 2, 2); F("#2a1a08", 4, -3, 2, 2); F("#5a3e1c", -8, 0, 4, 1); F("#5a3e1c", 5, 0, 4, 1); F("#3a8a30", -1, -8, 1, 4); E("#74d44e", -2, -8, 2, 1.2); E("#4aa040", 1, -7, 2, 1.2); break;
       default: E("rgba(0,0,0,.25)", 0, 1, 6, 2); F("#d8d4c0", -4, -2, 3, 2); F("#d8d4c0", 1, -3, 3, 2); F("#d8d4c0", -1, -1, 4, 1); F("#f0ecd8", -4, -3, 2, 1); F("#1a1a1a", -3, -2, 1, 1); F("#b8b4a0", 4, -1, 3, 1);
     }
+    g.restore();
   }
   const scratch = document.createElement("canvas");
   function tinted(im, color, a) { scratch.width = im.width; scratch.height = im.height; const c = scratch.getContext("2d"); c.clearRect(0, 0, im.width, im.height); c.drawImage(im, 0, 0); c.globalCompositeOperation = "source-atop"; c.globalAlpha = a; c.fillStyle = color; c.fillRect(0, 0, im.width, im.height); return scratch; }
@@ -203,7 +217,7 @@
   // brillos que salen del arma de cada escuela
   function ambient(e, px, py, dt) {
     if (e.form || rnd() > dt * 4) return;
-    const sx = e.dir === "left" ? -7 : e.dir === "up" ? -8 : 7, wx = cam.x + px + sx, wy = cam.y + py - 28;
+    const sx = e.dir === "left" ? -7 : e.dir === "up" ? -8 : 7, wx = cam.x + px + sx, wy = cam.y + py - 36;
     switch (e.school) {
       case "fuego": P({ k: "dot", x: wx, y: wy, vx: (rnd() - 0.5) * 8, vy: -16 - rnd() * 14, c: rnd() < 0.5 ? "#ff7a2a" : "#ffd24a", life: 600 }); break;
       case "hielo": P({ k: "dot", x: wx + (rnd() - 0.5) * 6, y: wy - 4, vx: (rnd() - 0.5) * 6, vy: 10 + rnd() * 8, c: "#e8faff", life: 800 }); break;
@@ -261,23 +275,23 @@
     for (const o of ents) {
       const e = o.e, id = o.k === "me" ? "me" : e.id, d = o.k === "me" ? me : smooth(id, e.x, e.y, dt), px = Math.round(d.x - cam.x), py = Math.round(d.y - cam.y), fr = e.moving && Math.floor(t / 150) % 2 ? 1 : 0;
       if (o.k !== "mob" && mode === "team") { g.save(); g.strokeStyle = CLAN[e.team].c; g.globalAlpha = 0.9; g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, py, 8, 3.4, 0, 0, 7); g.stroke(); g.restore(); }
-      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, o.k === "mob" && e.type === "boss" ? 11 : 6, 2.5, 0, 0, 7); g.fill();
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, o.k === "mob" && e.type === "boss" ? 16 : 9, 3.2, 0, 0, 7); g.fill();
       if (o.k === "mob") {
         const im = ArcRender.mob(e.type, fr), W2 = im.width, H2 = im.height, boss = e.type === "boss", mineM = e.own === myId, minion = !!e.own; g.save(); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -W2 / 2, py - H2 + 1); } else g.drawImage(im, px - W2 / 2, py - H2 + 1); g.restore();
         bar(px - (boss ? 14 : 8), py - H2 - 4, boss ? 28 : 16, e.hp / e.maxhp, boss ? "#c040ff" : minion ? "#5ad05a" : "#d04040"); label(minion ? (mineM ? "Tu esbirro" : "Esbirro") : D.MOBS[e.type].n, px, py - H2 - 8, boss ? "#f0c0ff" : minion ? "#b8f0b8" : "#e8c0a0"); fxIcons(e.fx, px, py - H2 - 14);
       } else {
         const s = D.SCHOOLS[e.school], dim = e.inv || (o.k === "me" && y.invl > 0);
         if (e.dead) {                                                           // el mago caido queda tendido en el suelo
-          g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; g.drawImage(ArcRender.wizard(e.school, e.vis, "down", 0, 0), -13, -20); g.restore();
+          g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; g.drawImage(ArcRender.wizard(e.school, e.vis, "down", 0, 0), -13, -21); g.restore();
           g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 14 + Math.round(Math.sin(t / 300) * 2), 2, 2);
           label(e.name + " (caído)", px, py - 14, "#d8b0ff"); continue;
         }
         g.save(); if (dim) g.globalAlpha = 0.55 + 0.25 * Math.sin(t / 80);
         if (e.form) { const im = ArcRender.beast(e.form, fr); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -im.width / 2, py - im.height + 1); } else g.drawImage(im, px - im.width / 2, py - im.height + 1); }
-        else { const bobY = e.moving || e.cast ? 0 : (Math.floor(t / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1); g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast), px - 13, py - 33 + bobY); ambient(e, px, py, dt); } g.restore();
+        else { const bobY = e.moving || e.cast ? 0 : (Math.floor(t / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1); g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast), px - 13, py - 41 + bobY); ambient(e, px, py, dt); } g.restore();
         if (e.sh) { g.save(); g.strokeStyle = s.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
         const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp, ally = o.k === "me" || mode === "coop" || (mode === "team" && e.team === y.team);
-        const top = e.form ? 20 + e.form * 2 : 38; bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
+        const top = e.form ? 24 + e.form * 3 : 46; bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
       }
     }
     for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }
@@ -297,7 +311,7 @@
       else L.push({ t: p.text, x: px * sc, y: py * sc, c: p.c, s: p.text.length > 5 ? 16 : 14, a: 1 - k });
       g.restore();
     }
-    const vg = g.createRadialGradient(VW / 2, VH / 2, dun ? 40 : 60, VW / 2, VH / 2, 150); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, dun ? "rgba(10,0,24,.6)" : "rgba(0,0,20,.35)"); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
+    const vg = g.createRadialGradient(VW / 2, VH / 2, dun ? 70 : 110, VW / 2, VH / 2, 250); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, dun ? "rgba(10,0,24,.6)" : "rgba(0,0,20,.35)"); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
     lc.clearRect(0, 0, lbl.width, lbl.height); lc.textAlign = "center"; lc.lineJoin = "round";
     for (const l of L) { lc.globalAlpha = l.a; lc.font = "bold " + l.s + "px Georgia"; lc.lineWidth = 3; lc.strokeStyle = "rgba(0,0,0,.9)"; lc.strokeText(l.t, l.x, l.y); lc.fillStyle = l.c; lc.fillText(l.t, l.x, l.y); }
     lc.globalAlpha = 1;
@@ -360,7 +374,7 @@
     $("endBox").innerHTML = `<div class="endin"><h2>${esc(title)}</h2>${mode === "team" ? `<p><b style="color:${CLAN[0].c}">${esc(m.clans[0])} ${m.scores[0]}</b> — <b style="color:${CLAN[1].c}">${m.scores[1]} ${esc(m.clans[1])}</b></p>` : ""}
       <table>${ranks.map((r, i) => `<tr class="${r.you ? "me" : ""}"><td>${i + 1}</td><td style="color:${mode === "team" ? CLAN[r.team].c : D.SCHOOLS[r.s].color}">${esc(r.n)}</td><td>${r.k} derrotas</td><td>${r.d} caídas</td></tr>`).join("")}</table>
       <button id="again" class="go">Jugar otra vez</button><button id="chg" class="ghost">Cambiar de modo</button></div>`;
-    $("endBox").hidden = false; $("again").onclick = () => start(curProf, mode, mode === "team" ? curTeam : null); $("chg").onclick = () => { $("endBox").hidden = true; if (net) { net.stop(); net = null; } showModes(curProf); };
+    if (win) ArcAudio.sfx("win"); $("endBox").hidden = false; $("again").onclick = () => start(curProf, mode, mode === "team" ? curTeam : null); $("chg").onclick = () => { $("endBox").hidden = true; if (net) { net.stop(); net = null; } showModes(curProf); };
   }
   function renderParty() {
     const y = S.you, pt = S.party, nb = S.nearby || [], j = JSON.stringify([pt, nb, y.id]); if ($("party").hidden || j === partyJson) return; partyJson = j;

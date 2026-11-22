@@ -12,6 +12,7 @@
     const sil = mk(w, h, g => { g.drawImage(src, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = outline; g.fillRect(0, 0, w, h); });
     return mk(w + 2, h + 2, g => { for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(sil, dx, dy); g.drawImage(lit, 1, 1); });
   }
+  const scaled = (c, k) => mk(Math.round(c.width * k), Math.round(c.height * k), g => { g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, c.width, c.height, 0, 0, Math.round(c.width * k), Math.round(c.height * k)); });
   const tiles = {};
   function speckle(g, v, base, c1, c2, n) { R(g, base, 0, 0, 16, 16); for (let i = 0; i < n; i++) { const x = Math.floor(D.hash2(i, v, 5) * 15), y = Math.floor(D.hash2(i, v, 9) * 15); R(g, i % 2 ? c1 : c2, x, y, i % 3 ? 1 : 2, 1); } }
   function build() {
@@ -104,13 +105,13 @@
   };
   function wizard(school, vis, dir, fr, cast) {
     const key = school + "|" + (vis.h || "") + "|" + (vis.b || "") + "|" + (vis.w || "") + "|" + dir + "|" + fr + "|" + (cast ? 1 : 0);
-    return cache[key] || (cache[key] = finish(mk(24, 32, g => ArcMages.draw(g, school, vis || {}, dir, fr, cast)), "#150c22", true));
+    return cache[key] || (cache[key] = finish(mk(24, 40, g => ArcMages.draw(g, school, vis || {}, dir, fr, cast)), "#150c22", true));
   }
 
   // ---------- monstruos ----------
   function mob(type, fr) {
     const key = "m" + type + fr;
-    return cache[key] || (cache[key] = finish(type === "boss" ? mk(32, 36, g => {
+    return cache[key] || (cache[key] = finish(scaled(type === "boss" ? mk(32, 36, g => {
       const c = "#c040ff"; g.fillStyle = "rgba(180,64,255,.18)"; g.beginPath(); g.ellipse(16, 20, 15, 16, 0, 0, 7); g.fill();
       R(g, "#2a1040", 8, 14, 16, 20); R(g, "#3a1858", 7, 22, 18, 12); R(g, "#1a0a2a", 6, 31, 20, 4); for (let x = 6; x < 26; x += 3) R(g, "#1a0a2a", x, 35, 2, 1);
       R(g, "#4a2070", 11, 15, 4, 14); R(g, "#5a2c88", 7, 15, 3, 10); R(g, "#5a2c88", 22, 15, 3, 10); R(g, "#cfa890", 6, 24, 2, 2); R(g, "#cfa890", 24, 24, 2, 2);
@@ -127,7 +128,7 @@
       else if (type === "sombra") { g.fillStyle = "#2a1848"; g.beginPath(); g.moveTo(10, 1); g.lineTo(16, 7); g.lineTo(17, 21); for (let x = 17; x > 3; x -= 3) { g.lineTo(x - 1.5, 17 + ((x + fr) % 2) * 3); g.lineTo(x - 3, 21); } g.lineTo(3, 7); g.closePath(); g.fill(); g.fillStyle = "#4a2a78"; g.beginPath(); g.moveTo(10, 2); g.lineTo(14, 8); g.lineTo(13, 18); g.lineTo(7, 18); g.lineTo(6, 8); g.closePath(); g.fill(); R(g, "#0c0614", 6, 7, 8, 5); R(g, "#e0b0ff", 7 + fr, 9, 2, 1); R(g, "#e0b0ff", 11 - fr, 9, 2, 1); }
       else if (type === "esbirro") { R(g, "#b89ae8", 7, 7, 6, 6); R(g, "#6aff8a", 8, 9, 1, 2); R(g, "#6aff8a", 11, 9, 1, 2); R(g, "#b89ae8", 9, 13, 2, 1); R(g, "#d8c8f8", 6, 14, 8, 1); R(g, "#b89ae8", 6, 16, 8, 1); R(g, "#b89ae8", 6, 18, 8, 1); R(g, "#8a6ac0", 9, 14, 2, 6); R(g, "#b89ae8", 5, 14, 1, 5); R(g, "#b89ae8", 14, 14, 1, 5); R(g, "#8a6ac0", fr ? 6 : 7, 20, 2, 2); R(g, "#8a6ac0", fr ? 12 : 11, 20, 2, 2); g.fillStyle = "rgba(106,255,138,.25)"; g.beginPath(); g.ellipse(10, 12, 9, 11, 0, 0, 7); g.fill(); }
       else if (type === "raiz") { R(g, "#4a3418", 6, 10, 8, 10); R(g, "#6a4a22", 7, 10, 3, 10); for (const [x, y, w, h] of [[2, 12, 5, 2], [13, 12, 5, 2], [3, 17, 4, 2], [13, 17, 4, 2], [4, 20, 3, 1], [13, 20, 3, 1]]) R(g, "#5a3e1c", x, y, w, h); g.fillStyle = "#4aa040"; g.beginPath(); g.ellipse(10, 7, 7, 5.5, 0, 0, 7); g.fill(); g.fillStyle = "#74d44e"; g.beginPath(); g.ellipse(8, 5.5, 3.5, 2.5, 0, 0, 7); g.fill(); R(g, "#3a2a10", 7, 11, 2, 2); R(g, "#3a2a10", 11, 11, 2, 2); R(g, "#ffe27a", 7 + fr, 11, 1, 1); R(g, "#ffe27a", 11 + fr, 11, 1, 1); R(g, "#2a6a28", 3 + fr, 8, 2, 1); R(g, "#2a6a28", 15 - fr, 6, 2, 1); }
-    }), "#180c1c", true));
+    }), 1.25), "#180c1c", true));
   }
 
 
@@ -135,7 +136,7 @@
   const BEAST = [null, { w: 14, h: 12, c: "#e8b878", s: "#b8864a" }, { w: 18, h: 14, c: "#a89070", s: "#5a4a32" }, { w: 22, h: 16, c: "#f09030", s: "#2a1604" }, { w: 26, h: 18, c: "#eef4ff", s: "#6a3ab8", glow: 1 }];
   function beast(form, fr) {
     const B = BEAST[form], key = "b" + form + fr, c = B.c, st = B.s;
-    return cache[key] || (cache[key] = finish(mk(B.w + 2, B.h + 2, g => {
+    return cache[key] || (cache[key] = finish(scaled(mk(B.w + 2, B.h + 2, g => {
       const W = B.w, H = B.h, bh = Math.round(H * 0.45), by = H - 4 - bh, bx = 3, bw = W - bx - Math.round(W * 0.3), hs = Math.round(H * 0.5), hx = bx + bw - 1, hy = by - Math.round(hs * 0.3);
       if (B.glow) { g.fillStyle = "rgba(180,120,255,.25)"; g.beginPath(); g.ellipse(W / 2 + 1, H / 2 + 1, W / 2 + 1, H / 2, 0, 0, 7); g.fill(); }
       R(g, shade(c, -40), 0, by - 1 + fr, 3, 2); R(g, st, 0, by - 1 + fr, 1, 2);                      // cola
@@ -144,7 +145,7 @@
       R(g, shade(c, -60), bx + 1, H - 4, 2, 4 - fr); R(g, shade(c, -60), bx + bw - 3, H - 4, 2, 3 + fr); R(g, shade(c, -60), bx + 4, H - 4, 2, 3 + fr); R(g, shade(c, -60), bx + bw - 6, H - 4, 2, 4 - fr);
       R(g, c, hx, hy, hs, hs); R(g, shade(c, -40), hx, hy + hs - 1, hs, 1); R(g, c, hx, hy - 2, 2, 2); R(g, c, hx + hs - 3, hy - 2, 2, 2); R(g, st, hx + 1, hy + 1, 1, 2); R(g, st, hx + 3, hy, 1, 2);
       R(g, B.glow ? "#e0a0ff" : "#ffe27a", hx + hs - 3, hy + 2, 1, 1); R(g, "#f0a0a0", hx + hs - 1, hy + hs - 3, 1, 1);
-    }), "#180c1c", true));
+    }), 1.5), "#180c1c", true));
   }
 
   // ---------- iconos de objetos: se distingue sombrero, tunica, baculo y anillo ----------

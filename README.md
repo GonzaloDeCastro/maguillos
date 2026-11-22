@@ -61,3 +61,6 @@ node tools/test-sim.js
 - Todos los magos y monstruos tienen contorno y sombreado, detalles nuevos en la ropa y brillos que salen de su arma.
 - **Esc** abre el menú: continuar, cambiar de personaje o salir del juego (el juego se pausa).
 - Los magos se dibujan estilo Ragnarok Online (`client/mages.js`): cabeza grande, ojos con brillo, pelo, sombrero/capucha, túnica con detalles y arma propia (báculo, varita, grimorio, cetro). Cada monstruo deja su propio cadáver (slime, lobo, esqueleto, elementales, sombra, raíz).
+- **Pantalla más grande:** ahora se ven 24x15 casilleros (antes 15x10), así los personajes quedan chicos respecto al mundo.
+- **Magos estilizados** (cuerpo alto y delgado, 40 px) en lugar del estilo cabezón.
+- **Sonido y música** generados por código (sin archivos): tres temas (mundo, mazmorra, arenas) y efectos por escuela. Botones arriba a la derecha para silenciar la música y el sonido por separado (atajos **M** y **N**).

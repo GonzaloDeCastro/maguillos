@@ -85,11 +85,14 @@
   .card.mode.locked { opacity: .5; cursor: not-allowed; } .card.mode.locked:hover { border-color: #4a3a6a; background: #1a1230; } .card .need { color: #ff9a8a; font-size: 12px; font-weight: bold; }
   #pauseBox { position: absolute; inset: 0; background: rgba(5,0,15,.72); display: flex; align-items: center; justify-content: center; z-index: 20; }
   #pauseBox .pbox { display: flex; flex-direction: column; gap: 10px; width: 300px; background: #1a1230; border: 2px solid #6a4aa8; border-radius: 8px; padding: 18px; box-shadow: 0 0 30px #000; } #pauseBox h2 { margin: 0 0 4px; text-align: center; color: #ffe27a; } #pauseBox button { font-size: 15px; padding: 10px; }
+  #audioBtns { position: fixed; right: 10px; top: 10px; z-index: 30; display: flex; gap: 6px; }
+  #audioBtns button { background: rgba(16,10,30,.9); color: #ffe27a; border: 2px solid #5a4a7a; border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+  #audioBtns button.off { color: #8a7a9a; text-decoration: line-through; border-color: #3a2a4a; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <canvas id="game" width="240" height="160"></canvas>
+  <canvas id="game" width="384" height="240"></canvas>
   <canvas id="lbl"></canvas>
   <div id="ui" hidden>
     <div id="hudL"><div id="hName"></div><div id="hInfo"></div>
@@ -114,9 +117,11 @@
     <div id="lvlB" hidden></div>
   </div>
   <div id="menu"><div id="menuBody"></div></div>
+  <div id="audioBtns"><button id="aMus" title="Música (M)">♪ Música</button><button id="aSfx" title="Sonido (N)">🔊 Sonido</button></div>
 </div>
 <script src="shared/data.js"></script>
 <script src="shared/sim.js"></script>
+<script src="client/audio.js"></script>
 <script src="client/mages.js"></script>
 <script src="client/render.js"></script>
 <script src="client/net.js"></script>
