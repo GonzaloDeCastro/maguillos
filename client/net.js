@@ -1,0 +1,31 @@
+// "Cable" entre la pantalla y el mundo. Hoy: el mundo corre dentro de esta pagina (modo local, sin conexion).
+// Manana: ArcNet.online(url, perfil) hablara con un servidor por WebSocket y devolvera EXACTAMENTE la misma interfaz,
+// asi que el resto del cliente (dibujo, controles, menus) no cambia.
+(function () {
+  "use strict";
+  const ArcNet = {
+    local(profile, opts) {
+      opts = opts || {};
+      const world = new ArcSim.World(opts.seed || 1337);
+      world.addBots(opts.bots === undefined ? 7 : opts.bots);
+      const me = world.addPlayer(profile);
+      let listener = null, last = performance.now(), acc = 0;
+      const timer = setInterval(() => {
+        const now = performance.now(); acc += Math.min(0.25, (now - last) / 1000); last = now;
+        while (acc >= ArcSim.TICK) { world.step(ArcSim.TICK); acc -= ArcSim.TICK; }
+        const snap = world.snapshot(me.id);
+        if (snap && listener) listener(JSON.parse(JSON.stringify(snap)));   // pasa por JSON, como pasaria por internet
+      }, 33);
+      return {
+        mode: "local", id: me.id, seed: world.seed,
+        send: cmd => world.command(me.id, cmd),
+        onSnapshot: fn => { listener = fn; },
+        exportProfile: () => world.exportProfile(me.id),
+        stop: () => clearInterval(timer),
+        _world: world
+      };
+    }
+    // online(url, profile) { ... }   // pendiente: WebSocket + el mismo contrato (send / onSnapshot / exportProfile)
+  };
+  window.ArcNet = ArcNet;
+})();

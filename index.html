@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcanos</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20rx=%2212%22%20fill=%22%23201436%22/%3E%3Cpath%20d=%22M32%205L36%2024L55%2026L40%2038L45%2057L32%2046L19%2057L24%2038L9%2026L28%2024Z%22%20fill=%22%23b36bff%22%20stroke=%22%23ffe27a%22%20stroke-width=%223%22%20stroke-linejoin=%22round%22/%3E%3Ccircle%20cx=%2232%22%20cy=%2232%22%20r=%225%22%20fill=%22%23ffe27a%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#120c1e">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 30%, #2a1c44, #0c0814 75%); color: #efe6d4; font-family: Georgia, serif; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #stage { position: relative; width: 960px; height: 640px; box-shadow: 0 0 40px rgba(0,0,0,.7); border: 3px solid #5a4a7a; background: #000; }
+  canvas#game { width: 100%; height: 100%; display: block; image-rendering: pixelated; cursor: crosshair; }
+  button { font-family: inherit; cursor: pointer; }
+  .go { display: block; width: 100%; margin-top: 12px; padding: 10px; font-size: 17px; color: #fff3d6; border: 2px solid #ffe27a; border-radius: 4px; background: linear-gradient(180deg, #8a4ad0, #4c2a8a); }
+  .go:disabled { opacity: .4; cursor: default; } .go:not(:disabled):hover { filter: brightness(1.15); }
+  .ghost { display: block; width: 100%; margin-top: 8px; padding: 7px; background: transparent; color: #b8a8d8; border: 1px solid #5a4a7a; border-radius: 4px; }
+  .dim { color: #a898c8; font-size: 13px; }
+  #menu { position: absolute; inset: 0; z-index: 20; background: rgba(12,8,20,.93); display: flex; align-items: center; justify-content: center; overflow: auto; }
+  #menuBody { width: min(760px, 94%); text-align: center; padding: 18px; }
+  #menuBody h1 { margin: 0; letter-spacing: 6px; color: #ffe27a; font-size: 30px; } #menuBody h2 { margin: 4px 0 6px; color: #ffe27a; }
+  #menuBody input { width: 100%; padding: 9px; font-size: 16px; background: #1a1230; color: #fff; border: 2px solid #5a4a7a; border-radius: 4px; text-align: center; margin: 8px 0; }
+  #schools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .card { background: #1a1230; border: 2px solid #4a3a6a; border-radius: 6px; padding: 8px 6px; display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 12px; }
+  .card.sc { cursor: pointer; } .card.sc:hover { border-color: var(--c); } .card.sel { border-color: var(--c); box-shadow: 0 0 14px var(--c); background: #261a44; }
+  .card canvas { width: 64px; height: 96px; image-rendering: pixelated; } .card b { color: var(--c, #fff); font-size: 15px; } .card .sp { color: #cbbfe8; font-size: 11px; }
+  .card.big { flex-direction: row; justify-content: center; gap: 16px; font-size: 16px; padding: 14px; }
+  canvas#lbl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  #ui { position: absolute; inset: 0; pointer-events: none; font-size: 13px; }
+  #ui > * { pointer-events: auto; }
+  #hudL { position: absolute; left: 8px; top: 8px; width: 230px; background: rgba(16,10,30,.82); border: 2px solid #5a4a7a; border-radius: 6px; padding: 7px 9px; }
+  #hName { font-weight: bold; color: #fff; } #hInfo { font-size: 12px; } #hGold { font-size: 12px; color: #ffe27a; margin-top: 3px; }
+  .bar { position: relative; height: 12px; background: #1a1230; border: 1px solid #000; margin-top: 4px; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; } .bar span { position: absolute; left: 0; right: 0; top: -1px; text-align: center; font-size: 10px; text-shadow: 0 0 2px #000; }
+  #hpF { background: linear-gradient(180deg, #e05050, #902020); } #mpF { background: linear-gradient(180deg, #5090e8, #204a98); } #xpF { background: linear-gradient(180deg, #e8c050, #98701a); } .bar.xp { height: 5px; }
+  #mini { position: absolute; right: 8px; top: 8px; width: 192px; height: 144px; image-rendering: pixelated; border: 2px solid #5a4a7a; background: #000; }
+  #safe { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(40,120,70,.85); border: 2px solid #9af0b0; padding: 3px 14px; border-radius: 12px; font-size: 13px; letter-spacing: 2px; }
+  #hotbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 8px; }
+  .slot { position: relative; width: 92px; height: 60px; background: rgba(16,10,30,.88); border: 2px solid var(--c); border-radius: 6px; padding: 4px 5px; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+  .slot b { font-size: 12px; } .slot small { color: #9ac8ff; font-size: 11px; } .slot .k { position: absolute; right: 5px; top: 2px; color: var(--c); font-weight: bold; }
+  .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.65); height: 0; } .slot.nomana { filter: grayscale(.8) brightness(.7); }
+  #feed { position: absolute; left: 8px; bottom: 80px; width: 340px; font-size: 12px; text-shadow: 1px 1px 2px #000; pointer-events: none !important; }
+  #feed div { transition: opacity 2s; } #feed div.old { opacity: .35; }
+  #chatIn { position: absolute; left: 8px; bottom: 54px; width: 260px; background: rgba(16,10,30,.8); color: #fff; border: 1px solid #5a4a7a; padding: 3px 6px; font-size: 12px; border-radius: 4px; }
+  #invBtn { position: absolute; right: 8px; bottom: 10px; padding: 8px 12px; background: rgba(16,10,30,.9); color: #ffe27a; border: 2px solid #5a4a7a; border-radius: 6px; }
+  #inv { position: absolute; right: 8px; bottom: 54px; width: 340px; max-height: 70%; overflow: auto; background: rgba(16,10,30,.95); border: 2px solid #8a6ad0; border-radius: 8px; padding: 10px; }
+  #inv h3 { margin: 0 0 6px; color: #ffe27a; font-size: 14px; } #stats { font-size: 11px; color: #a8d8ff; margin-bottom: 8px; }
+  .eslot { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 6px; margin-bottom: 4px; } .eslot > span { color: #a898c8; font-size: 11px; }
+  .it { position: relative; display: grid; grid-template-columns: 14px 1fr; column-gap: 6px; align-items: center; background: #1f1638; border: 1px solid #4a3a6a; border-radius: 4px; padding: 3px 6px; cursor: pointer; margin-bottom: 3px; }
+  .it:hover { border-color: #ffe27a; } .it i { grid-row: span 2; width: 12px; height: 12px; border: 2px solid; display: block; } .it b { font-size: 12px; } .it small { color: #b8c8e8; font-size: 10px; }
+  .it u { position: absolute; right: 6px; top: 2px; text-decoration: none; color: #ff8a8a; font-size: 14px; } .empty { color: #7a6a9a; font-size: 12px; padding: 4px; }
+  #deadBox { position: absolute; inset: 0; background: rgba(60,0,0,.45); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none !important; }
+  #deadBox h2 { font-size: 34px; color: #ff9a8a; margin: 0; text-shadow: 2px 2px 4px #000; } #deadBox div { font-size: 18px; }
+  #help { position: absolute; left: 8px; top: 108px; font-size: 11px; color: #cbbfe8; background: rgba(16,10,30,.6); padding: 4px 8px; border-radius: 4px; pointer-events: none !important; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="240" height="160"></canvas>
+  <canvas id="lbl"></canvas>
+  <div id="ui" hidden>
+    <div id="hudL"><div id="hName"></div><div id="hInfo"></div>
+      <div class="bar"><i id="hpF"></i><span id="hpT"></span></div><div class="bar"><i id="mpF"></i><span id="mpT"></span></div><div class="bar xp"><i id="xpF"></i></div>
+      <div id="hGold"></div></div>
+    <canvas id="mini" width="64" height="48"></canvas>
+    <div id="safe" hidden>ZONA SEGURA</div>
+    <div id="help">WASD / flechas: moverse · Clic: hechizo 1 · Clic derecho: hechizo 2 · 1-4: hechizos hacia el mouse · I: mochila · Enter: chat</div>
+    <div id="feed"></div>
+    <input id="chatIn" maxlength="120" placeholder="Enter para chatear" autocomplete="off">
+    <div id="hotbar"></div>
+    <button id="invBtn">Mochila (I)</button>
+    <div id="inv" hidden><h3>Equipo</h3><div id="stats"></div><div id="eq"></div><h3 style="margin-top:10px">Mochila <span class="dim">(clic: equipar · × tirar)</span></h3><div id="bag"></div></div>
+    <div id="deadBox" hidden><h2>Has caído</h2><div>Reapareces en la base en <b id="deadT"></b></div></div>
+  </div>
+  <div id="menu"><div id="menuBody"></div></div>
+</div>
+<script src="shared/data.js"></script>
+<script src="shared/sim.js"></script>
+<script src="client/render.js"></script>
+<script src="client/net.js"></script>
+<script src="client/game.js"></script>
+</body>
+</html>
