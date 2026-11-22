@@ -41,7 +41,7 @@
       if ($("cancel")) $("cancel").onclick = () => showMenu();
     }
   }
-  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); x.drawImage(ArcRender.wizard(school, {}, "down", 0, 0), 0, 0, 64, 92); }
+  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); x.drawImage(ArcRender.wizard(school, {}, "down", 0, 0), 0, 6, 64, 84); }
   function showModes(profile) {
     const box = $("menuBody"), s = D.SCHOOLS[profile.school], maxed = profile.lvl >= D.MAXLVL; $("menu").hidden = false; $("ui").hidden = true;
     const lock = `<span class="need">Requiere nivel máximo (${D.MAXLVL}). Tu nivel: ${profile.lvl}. Subí de nivel en la campaña.</span>`;
@@ -174,6 +174,19 @@
       default: burst(x, y, e.m ? "#cfcfcf" : "#ff9a8a", 12, 40);
     }
   }
+  // cada monstruo deja su propio cadaver
+  function drawCorpse(c, px, py, t) {
+    const F = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(Math.round(px + x), Math.round(py + y), w, h); }, E = (col, x, y, rx, ry) => { g.fillStyle = col; g.beginPath(); g.ellipse(px + x, py + y, rx, ry, 0, 0, 7); g.fill(); };
+    switch (c.k) {
+      case "slime": E("#2c6a3a", 0, 0, 8, 3); E("#58b86a", 0, -0.5, 7, 2.4); E("#8ae09a", -2, -1.2, 2.4, 0.9); F("#1a3a22", -3, -1, 1, 1); F("#1a3a22", 2, -1, 1, 1); F("#b8f0c0", 4, -2 - Math.round(Math.abs(Math.sin(t / 700))), 1, 1); break;
+      case "lobo": E("rgba(0,0,0,.25)", 0, 1, 9, 2); E("#6a6a72", 0, -2, 7, 3); E("#8a8a92", -1, -3, 5, 1.6); E("#6a6a72", 7, -2, 3, 2.4); F("#2a2a2a", 8, -3, 1, 1); F("#e07a8a", 9, -1, 2, 1); F("#4a4a52", -6, -4, 1, 3); F("#4a4a52", -3, -5, 1, 3); F("#4a4a52", 2, 0, 3, 1); F("#4a4a52", -5, 0, 3, 1); F("#6a6a72", -9, -3, 3, 1); break;
+      case "fuegoel": E("#1a0c08", 0, 0, 7, 2.6); E("#3a1a10", 0, -0.6, 5.5, 2); for (const [x, y] of [[-3, -1], [1, 0], [3, -1], [-1, 1]]) F(Math.floor(t / 250 + x) % 2 ? "#ff7a2a" : "#ffb030", x, y, 2, 1); F("#ff5a1a", -1, -4 - Math.round(Math.abs(Math.sin(t / 200)) * 2), 2, 3); F("#ffd24a", 0, -3 - Math.round(Math.abs(Math.sin(t / 200)) * 2), 1, 2); break;
+      case "hieloel": E("rgba(120,200,255,.35)", 0, 1, 8, 2.4); for (const [x, y, w, h, col] of [[-5, -4, 3, 6, "#7fd8ff"], [-1, -7, 3, 9, "#bff0ff"], [3, -5, 3, 7, "#7fd8ff"], [6, -2, 2, 4, "#dff8ff"], [-7, -1, 2, 3, "#bff0ff"]]) { F(col, x, y, w, h); F("#fff", x, y, 1, Math.min(h, 3)); } F("#2a6ac8", -5, 1, 14, 1); break;
+      case "sombra": E("rgba(30,10,60,.55)", 0, 0, 9, 3.2); E("rgba(80,30,140,.6)", 0, -0.5, 6, 2.2); for (let i = 0; i < 3; i++) F("rgba(200,150,255,.8)", -4 + i * 4, -3 - ((t / 300 + i * 2) % 5), 1, 2); F("#e0b0ff", -2, -1, 1, 1); F("#e0b0ff", 2, -1, 1, 1); break;
+      case "raiz": E("rgba(0,0,0,.25)", 0, 1, 8, 2); F("#4a3418", -6, -4, 12, 5); F("#6a4a22", -6, -4, 12, 1); F("#2a1a08", -6, -1, 2, 2); F("#2a1a08", 4, -3, 2, 2); F("#5a3e1c", -8, 0, 4, 1); F("#5a3e1c", 5, 0, 4, 1); F("#3a8a30", -1, -8, 1, 4); E("#74d44e", -2, -8, 2, 1.2); E("#4aa040", 1, -7, 2, 1.2); break;
+      default: E("rgba(0,0,0,.25)", 0, 1, 6, 2); F("#d8d4c0", -4, -2, 3, 2); F("#d8d4c0", 1, -3, 3, 2); F("#d8d4c0", -1, -1, 4, 1); F("#f0ecd8", -4, -3, 2, 1); F("#1a1a1a", -3, -2, 1, 1); F("#b8b4a0", 4, -1, 3, 1);
+    }
+  }
   const scratch = document.createElement("canvas");
   function tinted(im, color, a) { scratch.width = im.width; scratch.height = im.height; const c = scratch.getContext("2d"); c.clearRect(0, 0, im.width, im.height); c.drawImage(im, 0, 0); c.globalCompositeOperation = "source-atop"; c.globalAlpha = a; c.fillStyle = color; c.fillRect(0, 0, im.width, im.height); return scratch; }
   function drawGhost(p, k, px, py) {
@@ -190,7 +203,7 @@
   // brillos que salen del arma de cada escuela
   function ambient(e, px, py, dt) {
     if (e.form || rnd() > dt * 4) return;
-    const sx = e.dir === "left" ? -6 : e.dir === "up" ? -5 : 5, wx = cam.x + px + sx, wy = cam.y + py - 18;
+    const sx = e.dir === "left" ? -7 : e.dir === "up" ? -8 : 7, wx = cam.x + px + sx, wy = cam.y + py - 28;
     switch (e.school) {
       case "fuego": P({ k: "dot", x: wx, y: wy, vx: (rnd() - 0.5) * 8, vy: -16 - rnd() * 14, c: rnd() < 0.5 ? "#ff7a2a" : "#ffd24a", life: 600 }); break;
       case "hielo": P({ k: "dot", x: wx + (rnd() - 0.5) * 6, y: wy - 4, vx: (rnd() - 0.5) * 6, vy: 10 + rnd() * 8, c: "#e8faff", life: 800 }); break;
@@ -238,7 +251,7 @@
     }
     for (const z of S.zones) { const c = D.SCHOOLS[z.s].color, k = 1 - z.left / Math.max(0.1, z.total); g.save(); g.globalAlpha = 0.12 + 0.25 * k; g.fillStyle = c; g.beginPath(); g.arc(z.x - cam.x, z.y - cam.y, z.r, 0, 7); g.fill(); g.globalAlpha = 0.8; g.strokeStyle = c; g.setLineDash([3, 3]); g.stroke(); g.restore(); }
     for (const r of S.rains || []) { g.save(); g.globalAlpha = 0.16; g.fillStyle = "#fff6a0"; g.beginPath(); g.arc(r.x - cam.x, r.y - cam.y, r.r, 0, 7); g.fill(); g.globalAlpha = 0.7; g.strokeStyle = "#fff6a0"; g.setLineDash([2, 3]); g.stroke(); g.setLineDash([]); g.fillStyle = "#fffbd0"; for (let i = 0; i < 14; i++) { const a = i * 2.4, rr = Math.sqrt((i + 1) / 14) * r.r * 0.9, dy = (t / 7 + i * 29) % 26; g.fillRect(r.x - cam.x + Math.cos(a) * rr, r.y - cam.y + Math.sin(a) * rr * 0.8 - 14 + dy, 1, 3); } g.restore(); }
-    for (const c of S.corpses || []) { const px = c.x - cam.x, py = c.y - cam.y; g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(px - 5, py, 10, 2); g.fillStyle = "#d8d4c0"; g.fillRect(px - 4, py - 2, 3, 2); g.fillRect(px + 1, py - 3, 3, 2); g.fillRect(px - 1, py - 1, 4, 1); g.fillStyle = "#1a1a1a"; g.fillRect(px - 3, py - 2, 1, 1); }
+    for (const c of S.corpses || []) drawCorpse(c, c.x - cam.x, c.y - cam.y, t);
     for (const d of S.drops) { const bob = Math.sin(t / 250 + d.x) * 1.5, c = RAR[d.rar].c, px = Math.round(d.x - cam.x), py = d.y - cam.y - 4 + bob; if (d.rar >= 1) { g.save(); g.globalAlpha = 0.18 + 0.1 * Math.sin(t / 200 + d.x); g.fillStyle = c; g.beginPath(); g.ellipse(px, d.y - cam.y, 9, 4, 0, 0, 7); g.fill(); g.restore(); } g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(px - 3, d.y - cam.y, 6, 2); const ic = ArcRender.itemIcon(d.slot, d.color, c); g.drawImage(ic, px - ic.width / 2, Math.round(py - ic.height + 4)); if (d.rar >= 2) { g.fillStyle = c; g.fillRect(px + Math.sin(t / 150) * 6, py - 7 + Math.cos(t / 190) * 2, 1, 1); } }
     const ents = [];
     for (const m of S.mobs) ents.push({ k: "mob", e: m, y: m.y });
@@ -255,16 +268,16 @@
       } else {
         const s = D.SCHOOLS[e.school], dim = e.inv || (o.k === "me" && y.invl > 0);
         if (e.dead) {                                                           // el mago caido queda tendido en el suelo
-          g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; g.drawImage(ArcRender.wizard(e.school, e.vis, "down", 0, 0), -9, -15); g.restore();
+          g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; g.drawImage(ArcRender.wizard(e.school, e.vis, "down", 0, 0), -13, -20); g.restore();
           g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 14 + Math.round(Math.sin(t / 300) * 2), 2, 2);
           label(e.name + " (caído)", px, py - 14, "#d8b0ff"); continue;
         }
         g.save(); if (dim) g.globalAlpha = 0.55 + 0.25 * Math.sin(t / 80);
         if (e.form) { const im = ArcRender.beast(e.form, fr); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -im.width / 2, py - im.height + 1); } else g.drawImage(im, px - im.width / 2, py - im.height + 1); }
-        else { const bobY = e.moving || e.cast ? 0 : (Math.floor(t / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1); g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast), px - 9, py - 23 + bobY); ambient(e, px, py, dt); } g.restore();
+        else { const bobY = e.moving || e.cast ? 0 : (Math.floor(t / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1); g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast), px - 13, py - 33 + bobY); ambient(e, px, py, dt); } g.restore();
         if (e.sh) { g.save(); g.strokeStyle = s.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
         const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp, ally = o.k === "me" || mode === "coop" || (mode === "team" && e.team === y.team);
-        const top = e.form ? 20 + e.form * 2 : 30; bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
+        const top = e.form ? 20 + e.form * 2 : 38; bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
       }
     }
     for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }

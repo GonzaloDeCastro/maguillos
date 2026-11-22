@@ -104,7 +104,7 @@
   };
   function wizard(school, vis, dir, fr, cast) {
     const key = school + "|" + (vis.h || "") + "|" + (vis.b || "") + "|" + (vis.w || "") + "|" + dir + "|" + fr + "|" + (cast ? 1 : 0);
-    return cache[key] || (cache[key] = finish(mk(16, 24, g => WZ[school](g, D.SCHOOLS[school], vis || {}, dir, fr, cast)), "#150c22", true));
+    return cache[key] || (cache[key] = finish(mk(24, 32, g => ArcMages.draw(g, school, vis || {}, dir, fr, cast)), "#150c22", true));
   }
 
   // ---------- monstruos ----------

@@ -60,3 +60,4 @@ node tools/test-sim.js
 - Los objetos tienen ícono propio por tipo (sombrero, túnica, báculo, anillo), en el suelo y en la mochila, con brillo según la rareza.
 - Todos los magos y monstruos tienen contorno y sombreado, detalles nuevos en la ropa y brillos que salen de su arma.
 - **Esc** abre el menú: continuar, cambiar de personaje o salir del juego (el juego se pausa).
+- Los magos se dibujan estilo Ragnarok Online (`client/mages.js`): cabeza grande, ojos con brillo, pelo, sombrero/capucha, túnica con detalles y arma propia (báculo, varita, grimorio, cetro). Cada monstruo deja su propio cadáver (slime, lobo, esqueleto, elementales, sombra, raíz).

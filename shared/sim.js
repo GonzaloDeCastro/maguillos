@@ -299,7 +299,7 @@
       if (tg.owner) { this.mobs.delete(tg.id); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z }); return; }
       const killer = this.players.get(srcId) || this.players.get((this.mobs.get(srcId) || {}).owner);
       if (tg.type) {
-        const d = D.MOBS[tg.type]; tg.respawnAt = this.t + 18 + this.rnd() * 8; if (!d.boss) this.corpses.push({ x: tg.x, y: tg.y, z: tg.z, until: this.t + 45 }); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z, k: tg.type, d: tg.dir, ks: killer ? killer.school : null });
+        const d = D.MOBS[tg.type]; tg.respawnAt = this.t + 18 + this.rnd() * 8; if (!d.boss) this.corpses.push({ x: tg.x, y: tg.y, z: tg.z, k: tg.type, until: this.t + 45 }); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z, k: tg.type, d: tg.dir, ks: killer ? killer.school : null });
         if (killer) {
           const pt = this.partyOf(killer), share = pt ? pt.members.map(i => this.players.get(i)).filter(o => o && o !== killer && !o.dead && o.z === killer.z && Math.hypot(o.x - killer.x, o.y - killer.y) < 160) : [];
           const g = d.gold[0] + Math.floor(this.rnd() * (d.gold[1] - d.gold[0] + 1)); killer.gold += g; this.addXp(killer, d.xp);
@@ -489,7 +489,7 @@
         mobs: [...this.mobs.values()].filter(m => !m.dead && near(m)).map(m => ({ id: m.id, type: m.type, x: r1(m.x), y: r1(m.y), dir: m.dir, hp: Math.round(m.hp), maxhp: m.maxhp, moving: m.moving, fx: fxs(m), own: m.owner || null })),
         proj: this.proj.filter(near).map(q => ({ id: q.id, x: r1(q.x), y: r1(q.y), r: q.r, s: q.s, sl: q.sl })),
         zones: this.zones.filter(near).map(zz => ({ x: r1(zz.x), y: r1(zz.y), r: zz.r, s: zz.s, left: r1(zz.at - t), total: r1(zz.at - zz.t0) })),
-        rains: this.rains.filter(near).map(r => ({ x: r.x, y: r.y, r: r.r, s: r.s })), corpses: this.corpses.filter(c => near(c) && t < c.until).map(c => ({ x: r1(c.x), y: r1(c.y) })),
+        rains: this.rains.filter(near).map(r => ({ x: r.x, y: r.y, r: r.r, s: r.s })), corpses: this.corpses.filter(c => near(c) && t < c.until).map(c => ({ x: r1(c.x), y: r1(c.y), k: c.k || null })),
         drops: this.drops.filter(near).map(d => ({ id: d.id, x: r1(d.x), y: r1(d.y), rar: d.item.rar, color: d.item.color, slot: d.item.slot })),
         ev
       };
