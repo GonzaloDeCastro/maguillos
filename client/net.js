@@ -10,9 +10,9 @@
       const world = new ArcSim.World(opts.seed || 1337, { mode: opts.mode || "coop" });
       const me = world.addPlayer(profile, { team: opts.mode === "team" ? (opts.team || 0) : null });
       world.populate(me);
-      let listener = null, last = performance.now(), acc = 0;
+      let listener = null, last = performance.now(), acc = 0, paused = false;
       const timer = setInterval(() => {
-        const now = performance.now(); acc += Math.min(0.25, (now - last) / 1000); last = now;
+        const now = performance.now(); acc += Math.min(0.25, (now - last) / 1000); last = now; if (paused) acc = 0;
         while (acc >= ArcSim.TICK) { world.step(ArcSim.TICK); acc -= ArcSim.TICK; }
         const snap = world.snapshot(me.id);
         if (snap && listener) listener(JSON.parse(JSON.stringify(snap)));   // pasa por JSON, como pasaria por internet
@@ -22,7 +22,7 @@
         send: cmd => world.command(me.id, cmd),
         onSnapshot: fn => { listener = fn; },
         exportProfile: () => world.exportProfile(me.id),
-        stop: () => clearInterval(timer),
+        stop: () => clearInterval(timer), pause: v => { paused = !!v; },
         _world: world
       };
     }

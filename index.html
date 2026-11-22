@@ -48,8 +48,8 @@
   #inv { position: absolute; right: 8px; bottom: 54px; width: 340px; max-height: 70%; overflow: auto; background: rgba(16,10,30,.95); border: 2px solid #8a6ad0; border-radius: 8px; padding: 10px; }
   #inv h3 { margin: 0 0 6px; color: #ffe27a; font-size: 14px; } #stats { font-size: 11px; color: #a8d8ff; margin-bottom: 8px; }
   .eslot { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 6px; margin-bottom: 4px; } .eslot > span { color: #a898c8; font-size: 11px; }
-  .it { position: relative; display: grid; grid-template-columns: 14px 1fr; column-gap: 6px; align-items: center; background: #1f1638; border: 1px solid #4a3a6a; border-radius: 4px; padding: 3px 6px; cursor: pointer; margin-bottom: 3px; }
-  .it:hover { border-color: #ffe27a; } .it i { grid-row: span 2; width: 12px; height: 12px; border: 2px solid; display: block; } .it b { font-size: 12px; } .it small { color: #b8c8e8; font-size: 10px; }
+  .it { position: relative; display: grid; grid-template-columns: 32px 1fr; column-gap: 6px; align-items: center; background: #1f1638; border: 1px solid #4a3a6a; border-radius: 4px; padding: 3px 6px; cursor: pointer; margin-bottom: 3px; }
+  .it:hover { border-color: #ffe27a; } .it img { grid-row: span 2; width: 32px; height: 32px; image-rendering: pixelated; display: block; } .it b { font-size: 12px; } .it small { color: #b8c8e8; font-size: 10px; }
   .it u { position: absolute; right: 6px; top: 2px; text-decoration: none; color: #ff8a8a; font-size: 14px; } .empty { color: #7a6a9a; font-size: 12px; padding: 4px; }
   #deadBox { position: absolute; inset: 0; background: rgba(60,0,0,.45); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none !important; }
   #deadBox h2 { font-size: 34px; color: #ff9a8a; margin: 0; text-shadow: 2px 2px 4px #000; } #deadBox div { font-size: 18px; }
@@ -83,6 +83,8 @@
   .chars .card.big { cursor: pointer; justify-content: flex-start; padding: 8px 12px; position: relative; } .chars .card.big:hover { background: #261a44; box-shadow: 0 0 10px var(--c); }
   .chars .card canvas { width: 40px; height: 60px; } .chars .del { position: absolute; right: 8px; top: 8px; font-size: 12px; padding: 4px 8px; }
   .card.mode.locked { opacity: .5; cursor: not-allowed; } .card.mode.locked:hover { border-color: #4a3a6a; background: #1a1230; } .card .need { color: #ff9a8a; font-size: 12px; font-weight: bold; }
+  #pauseBox { position: absolute; inset: 0; background: rgba(5,0,15,.72); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  #pauseBox .pbox { display: flex; flex-direction: column; gap: 10px; width: 300px; background: #1a1230; border: 2px solid #6a4aa8; border-radius: 8px; padding: 18px; box-shadow: 0 0 30px #000; } #pauseBox h2 { margin: 0 0 4px; text-align: center; color: #ffe27a; } #pauseBox button { font-size: 15px; padding: 10px; }
 </style>
 </head>
 <body>
@@ -108,6 +110,7 @@
     <div id="endBox" hidden></div>
     <div id="deadBox" hidden></div>
     <div id="flash"></div>
+    <div id="pauseBox" hidden><div class="pbox"><h2>Pausa</h2><button id="pResume" class="go">Continuar</button><button id="pSwitch" class="ghost">Cambiar de personaje</button><button id="pQuit" class="ghost">Salir del juego</button></div></div>
     <div id="lvlB" hidden></div>
   </div>
   <div id="menu"><div id="menuBody"></div></div>

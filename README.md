@@ -54,3 +54,9 @@ E: portal · G: grupo · I: mochila · Enter: chat.
 ```bash
 node tools/test-sim.js
 ```
+
+## Detalles visuales
+- Cada criatura muere distinto según la escuela que la mató: **fuego** la reduce a cenizas con brasas, **hielo** la congela y estalla en cristales, **oscuridad** absorbe su alma, **luz** la disuelve en luz dorada y **druida** la cubre de hojas y deja flores.
+- Los objetos tienen ícono propio por tipo (sombrero, túnica, báculo, anillo), en el suelo y en la mochila, con brillo según la rareza.
+- Todos los magos y monstruos tienen contorno y sombreado, detalles nuevos en la ropa y brillos que salen de su arma.
+- **Esc** abre el menú: continuar, cambiar de personaje o salir del juego (el juego se pausa).

@@ -41,7 +41,7 @@
       if ($("cancel")) $("cancel").onclick = () => showMenu();
     }
   }
-  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); x.drawImage(ArcRender.wizard(school, {}, "down", 0, 0), 0, 0, 64, 96); }
+  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); x.drawImage(ArcRender.wizard(school, {}, "down", 0, 0), 0, 0, 64, 92); }
   function showModes(profile) {
     const box = $("menuBody"), s = D.SCHOOLS[profile.school], maxed = profile.lvl >= D.MAXLVL; $("menu").hidden = false; $("ui").hidden = true;
     const lock = `<span class="need">Requiere nivel máximo (${D.MAXLVL}). Tu nivel: ${profile.lvl}. Subí de nivel en la campaña.</span>`;
@@ -59,7 +59,7 @@
   // ---------- partida ----------
   function start(profile, md, team) {
     if (md !== "coop" && profile.lvl < D.MAXLVL) { showModes(profile); return; }
-    if (net) net.stop();
+    if (net) net.stop(); $("pauseBox").hidden = true;
     mode = md; curProf = profile; curTeam = team || 0; endShown = false; partyJson = "";
     net = ArcNet.local(profile, { mode: md, team: curTeam, seed: md === "coop" ? 1337 : 100 + Math.floor(Math.random() * 9000) }); myId = net.id; S = null; map = null; mapKey = ""; parts = []; disp.clear(); invJson = "";
     net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; onEvents(s.ev); });
@@ -84,13 +84,13 @@
   window.addEventListener("keydown", e => {
     if (typing()) { if (e.key === "Enter") { const v = $("chatIn").value; if (v.trim() && net) net.send({ t: "chat", text: v }); $("chatIn").value = ""; $("chatIn").blur(); e.preventDefault(); } else if (e.key === "Escape") $("chatIn").blur(); return; }
     if (!net || $("menu").hidden === false) return;
-    const k = e.key.toLowerCase();
+    const k = e.key.toLowerCase(); if (!$("pauseBox").hidden) { if (k === "escape") togglePause(false); return; }
     if (k >= "1" && k <= "4") { cast(+k - 1); e.preventDefault(); return; }
     if (k === "e") { net.send({ t: "use" }); return; }
     if (k === "i" && mode === "coop") { $("inv").hidden = !$("inv").hidden; invJson = ""; return; }
     if (k === "g" && mode === "coop") { $("party").hidden = !$("party").hidden; partyJson = ""; return; }
     if (k === "enter") { $("chatIn").focus(); e.preventDefault(); return; }
-    if (k === "escape") { $("inv").hidden = true; $("party").hidden = true; return; }
+    if (k === "escape") { if (!$("inv").hidden || !$("party").hidden) { $("inv").hidden = true; $("party").hidden = true; } else togglePause(); return; }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) { keys[k] = true; e.preventDefault(); }
   });
   window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
@@ -98,6 +98,15 @@
   cvs.addEventListener("mousemove", e => { const r = cvs.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * VW / r.width; mouse.y = (e.clientY - r.top) * VH / r.height; });
   cvs.addEventListener("mousedown", e => { if (e.button === 0) cast(0); else if (e.button === 2) cast(1); });
   cvs.addEventListener("contextmenu", e => e.preventDefault());
+  function togglePause(force) {
+    const on = force === undefined ? $("pauseBox").hidden : force; $("pauseBox").hidden = !on; if (net) net.pause(on); if (on) { keys = {}; lastIn = ""; net && net.send({ t: "input", mx: 0, my: 0 }); }
+  }
+  $("pResume").onclick = () => togglePause(false);
+  $("pSwitch").onclick = () => { saveProf(); togglePause(false); $("endBox").hidden = true; showMenu(); };
+  $("pQuit").onclick = () => {
+    saveProf(); togglePause(false); const nm = curProf ? curProf.name : "mago"; if (net) { net.stop(); net = null; S = null; } $("ui").hidden = true; $("menu").hidden = false;
+    $("menuBody").innerHTML = `<h2>¡Hasta pronto, ${esc(nm)}!</h2><p class="dim">Tu progreso quedó guardado. Ya podés cerrar esta pestaña.</p><button id="again2" class="go">Volver a entrar</button>`; $("again2").onclick = () => showMenu(); try { window.close(); } catch (e) {}
+  };
   function sendInput() {
     if (!net) return;
     const mx = ((keys.d || keys.arrowright) ? 1 : 0) - ((keys.a || keys.arrowleft) ? 1 : 0), my = ((keys.s || keys.arrowdown) ? 1 : 0) - ((keys.w || keys.arrowup) ? 1 : 0), s = mx + "," + my;
@@ -121,7 +130,7 @@
         case "heal": num(e.x, e.y, "+" + e.a, "#7aff8a"); break;
         case "zone": ring(e.x, e.y, e.r, s.color); burst(e.x, e.y, s.glow, 12, 45); break;
         case "imp": burst(e.x, e.y, s.color, e.h ? 7 : 4, 30); break;
-        case "die": burst(e.x, e.y - 6, e.m ? "#cfcfcf" : "#ff9a8a", 12, 40); break;
+        case "die": deathFx(e); break;
         case "lvl": levelUp(e); break;
         case "claw": { const a = Math.atan2(e.dy, e.dx); for (let i = 0; i < 3; i++) { const o = (i - 1) * 4; P({ k: "slash", x: e.x - e.dy * o, y: e.y + e.dx * o, a, life: 260 }); } burst(e.x, e.y, "#ffffff", 5, 30); break; }
         case "shape": burst(e.x, e.y, "#7aff8a", 14, 40); ring(e.x, e.y, 14, "#7aff8a"); break;
@@ -136,6 +145,58 @@
         case "shield": ring(e.x, e.y, 14, s.glow); break;
         case "resp": burst(e.x, e.y, "#ffffff", 10, 30); break;
       }
+    }
+  }
+
+  // cada escuela deja una muerte distinta: fuego reduce a cenizas, hielo congela y estalla, oscuridad absorbe el alma, luz se disuelve en luz, druida florece
+  const rnd = Math.random;
+  function deathFx(e) {
+    const x = e.x, y = e.y - 6, T = now();
+    if (e.m && e.k) P({ k: "ghost", type: e.k, dir: e.d, sch: e.ks, x: e.x, y: e.y, life: 950 });
+    switch (e.ks) {
+      case "fuego":
+        for (let i = 0; i < 22; i++) P({ k: "dot", x: x + (rnd() - 0.5) * 12, y: y + rnd() * 8, vx: (rnd() - 0.5) * 22, vy: -28 - rnd() * 50, c: ["#ff7a2a", "#ffd24a", "#ff3a1a"][i % 3], life: 700 + rnd() * 700 });
+        for (let i = 0; i < 8; i++) P({ k: "dot", x: x + (rnd() - 0.5) * 12, y: y + 4, vx: (rnd() - 0.5) * 14, vy: -10 - rnd() * 18, c: "#6a6460", life: 1100 + rnd() * 600 });
+        ring(x, y + 6, 16, "#ff7a2a"); break;
+      case "hielo":
+        for (let i = 0; i < 16; i++) P({ k: "shard", x: x + (rnd() - 0.5) * 8, y: y + rnd() * 6, vx: (rnd() - 0.5) * 80, vy: -25 - rnd() * 45, gy: 160, c: ["#dff8ff", "#7fd8ff", "#ffffff"][i % 3], life: 800, t0: T + 380 });
+        P({ k: "ring", x, y: y + 4, r: 18, c: "#bff0ff", life: 500, t0: T + 380 }); break;
+      case "oscuridad":
+        for (let i = 0; i < 10; i++) { const a = rnd() * 6.28; P({ k: "dot", x: x + Math.cos(a) * 16, y: y + 6 + Math.sin(a) * 12, vx: -Math.cos(a) * 28, vy: -Math.sin(a) * 20 - 8, c: i % 2 ? "#b36bff" : "#6aff8a", life: 600 }); }
+        for (let i = 0; i < 6; i++) P({ k: "dot", x: x + (rnd() - 0.5) * 6, y, vx: (rnd() - 0.5) * 8, vy: -22 - rnd() * 24, c: "#e0b0ff", life: 1200, t0: T + 500 });
+        ring(x, y + 6, 14, "#b36bff"); break;
+      case "luz":
+        for (let i = 0; i < 20; i++) P({ k: "dot", x: x + (rnd() - 0.5) * 12, y: y + 10 - rnd() * 16, vx: (rnd() - 0.5) * 8, vy: -22 - rnd() * 40, c: i % 2 ? "#fff6a0" : "#ffffff", life: 900 + rnd() * 700 });
+        P({ k: "beam", x, y: y + 8, life: 700 }); ring(x, y + 6, 14, "#fff6a0"); break;
+      case "druida":
+        for (let i = 0; i < 12; i++) P({ k: "leaf", x: x + (rnd() - 0.5) * 12, y: y - rnd() * 8, vx: (rnd() - 0.5) * 20, vy: -14 - rnd() * 12, gy: 38, ph: rnd() * 6, c: ["#4aa040", "#74d44e", "#8a6a3a"][i % 3], life: 1100 + rnd() * 500 });
+        P({ k: "flower", x: x - 4, y: e.y + 4, c: "#ffd84a", life: 3200, t0: T + 450 }); P({ k: "flower", x: x + 4, y: e.y + 5, c: "#f2a3b8", life: 3200, t0: T + 600 }); break;
+      default: burst(x, y, e.m ? "#cfcfcf" : "#ff9a8a", 12, 40);
+    }
+  }
+  const scratch = document.createElement("canvas");
+  function tinted(im, color, a) { scratch.width = im.width; scratch.height = im.height; const c = scratch.getContext("2d"); c.clearRect(0, 0, im.width, im.height); c.drawImage(im, 0, 0); c.globalCompositeOperation = "source-atop"; c.globalAlpha = a; c.fillStyle = color; c.fillRect(0, 0, im.width, im.height); return scratch; }
+  function drawGhost(p, k, px, py) {
+    const im = ArcRender.mob(p.type, 0), w = im.width, h = im.height; let src = im, sy = 1, sx = 1, al = 1, cut = 0, jit = 0;
+    if (p.sch === "fuego") { src = tinted(im, "#140800", 0.15 + 0.75 * k); sy = 1 - 0.55 * k; al = 1 - k * k; if (Math.floor(k * 14) % 2) src = tinted(im, "#ff7a2a", 0.55); }
+    else if (p.sch === "hielo") { if (k > 0.4) return; src = tinted(im, "#bff0ff", 0.8); jit = (rnd() - 0.5) * 1.2; }
+    else if (p.sch === "oscuridad") { src = tinted(im, "#5a1a98", Math.min(1, k * 1.6)); sx = sy = Math.max(0.05, 1 - k); al = 1 - k * 0.4; }
+    else if (p.sch === "luz") { src = tinted(im, "#ffffff", Math.min(1, k * 3)); cut = k; al = 1 - k * 0.3; }
+    else if (p.sch === "druida") { src = tinted(im, "#3a8a30", Math.min(0.85, k * 1.4)); sy = 1 - k * 0.45; al = 1 - Math.max(0, k - 0.5) * 2; }
+    else { al = 1 - k; }
+    g.save(); g.globalAlpha = Math.max(0, al); if (p.dir === "left") { g.translate(px, 0); g.scale(-1, 1); px = 0; }
+    g.drawImage(src, 0, h * cut, w, h * (1 - cut), px - w * sx / 2 + jit, py - h * sy + 1 + h * cut * sy, w * sx, h * (1 - cut) * sy); g.restore();
+  }
+  // brillos que salen del arma de cada escuela
+  function ambient(e, px, py, dt) {
+    if (e.form || rnd() > dt * 4) return;
+    const sx = e.dir === "left" ? -6 : e.dir === "up" ? -5 : 5, wx = cam.x + px + sx, wy = cam.y + py - 18;
+    switch (e.school) {
+      case "fuego": P({ k: "dot", x: wx, y: wy, vx: (rnd() - 0.5) * 8, vy: -16 - rnd() * 14, c: rnd() < 0.5 ? "#ff7a2a" : "#ffd24a", life: 600 }); break;
+      case "hielo": P({ k: "dot", x: wx + (rnd() - 0.5) * 6, y: wy - 4, vx: (rnd() - 0.5) * 6, vy: 10 + rnd() * 8, c: "#e8faff", life: 800 }); break;
+      case "oscuridad": P({ k: "dot", x: wx + (rnd() - 0.5) * 6, y: wy + 2, vx: (rnd() - 0.5) * 6, vy: -10 - rnd() * 12, c: rnd() < 0.5 ? "#b36bff" : "#6aff8a", life: 900 }); break;
+      case "luz": P({ k: "dot", x: wx + (rnd() - 0.5) * 8, y: wy - rnd() * 6, vx: 0, vy: -6 - rnd() * 8, c: "#fff6a0", life: 700 }); break;
+      case "druida": P({ k: "leaf", x: wx, y: wy, vx: (rnd() - 0.5) * 8, vy: -4, gy: 18, ph: rnd() * 6, c: rnd() < 0.5 ? "#74d44e" : "#4aa040", life: 1100 }); break;
     }
   }
 
@@ -178,7 +239,7 @@
     for (const z of S.zones) { const c = D.SCHOOLS[z.s].color, k = 1 - z.left / Math.max(0.1, z.total); g.save(); g.globalAlpha = 0.12 + 0.25 * k; g.fillStyle = c; g.beginPath(); g.arc(z.x - cam.x, z.y - cam.y, z.r, 0, 7); g.fill(); g.globalAlpha = 0.8; g.strokeStyle = c; g.setLineDash([3, 3]); g.stroke(); g.restore(); }
     for (const r of S.rains || []) { g.save(); g.globalAlpha = 0.16; g.fillStyle = "#fff6a0"; g.beginPath(); g.arc(r.x - cam.x, r.y - cam.y, r.r, 0, 7); g.fill(); g.globalAlpha = 0.7; g.strokeStyle = "#fff6a0"; g.setLineDash([2, 3]); g.stroke(); g.setLineDash([]); g.fillStyle = "#fffbd0"; for (let i = 0; i < 14; i++) { const a = i * 2.4, rr = Math.sqrt((i + 1) / 14) * r.r * 0.9, dy = (t / 7 + i * 29) % 26; g.fillRect(r.x - cam.x + Math.cos(a) * rr, r.y - cam.y + Math.sin(a) * rr * 0.8 - 14 + dy, 1, 3); } g.restore(); }
     for (const c of S.corpses || []) { const px = c.x - cam.x, py = c.y - cam.y; g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(px - 5, py, 10, 2); g.fillStyle = "#d8d4c0"; g.fillRect(px - 4, py - 2, 3, 2); g.fillRect(px + 1, py - 3, 3, 2); g.fillRect(px - 1, py - 1, 4, 1); g.fillStyle = "#1a1a1a"; g.fillRect(px - 3, py - 2, 1, 1); }
-    for (const d of S.drops) { const bob = Math.sin(t / 250 + d.x) * 1.5, c = RAR[d.rar].c, px = d.x - cam.x, py = d.y - cam.y - 4 + bob; g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(px - 3, d.y - cam.y, 6, 2); g.fillStyle = c; g.fillRect(px - 4, py - 4, 8, 8); g.fillStyle = d.color; g.fillRect(px - 3, py - 3, 6, 6); g.fillStyle = "rgba(255,255,255,.6)"; g.fillRect(px - 3, py - 3, 2, 2); if (d.rar >= 2) { g.fillStyle = c; g.fillRect(px + Math.sin(t / 150) * 6, py - 7 + Math.cos(t / 190) * 2, 1, 1); } }
+    for (const d of S.drops) { const bob = Math.sin(t / 250 + d.x) * 1.5, c = RAR[d.rar].c, px = Math.round(d.x - cam.x), py = d.y - cam.y - 4 + bob; if (d.rar >= 1) { g.save(); g.globalAlpha = 0.18 + 0.1 * Math.sin(t / 200 + d.x); g.fillStyle = c; g.beginPath(); g.ellipse(px, d.y - cam.y, 9, 4, 0, 0, 7); g.fill(); g.restore(); } g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(px - 3, d.y - cam.y, 6, 2); const ic = ArcRender.itemIcon(d.slot, d.color, c); g.drawImage(ic, px - ic.width / 2, Math.round(py - ic.height + 4)); if (d.rar >= 2) { g.fillStyle = c; g.fillRect(px + Math.sin(t / 150) * 6, py - 7 + Math.cos(t / 190) * 2, 1, 1); } }
     const ents = [];
     for (const m of S.mobs) ents.push({ k: "mob", e: m, y: m.y });
     for (const p of S.players) ents.push({ k: "pl", e: p, y: p.dead ? p.y - 100 : p.y });
@@ -194,13 +255,13 @@
       } else {
         const s = D.SCHOOLS[e.school], dim = e.inv || (o.k === "me" && y.invl > 0);
         if (e.dead) {                                                           // el mago caido queda tendido en el suelo
-          g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; g.drawImage(ArcRender.wizard(e.school, e.vis, "down", 0, 0), -8, -14); g.restore();
+          g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; g.drawImage(ArcRender.wizard(e.school, e.vis, "down", 0, 0), -9, -15); g.restore();
           g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 14 + Math.round(Math.sin(t / 300) * 2), 2, 2);
           label(e.name + " (caído)", px, py - 14, "#d8b0ff"); continue;
         }
         g.save(); if (dim) g.globalAlpha = 0.55 + 0.25 * Math.sin(t / 80);
         if (e.form) { const im = ArcRender.beast(e.form, fr); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -im.width / 2, py - im.height + 1); } else g.drawImage(im, px - im.width / 2, py - im.height + 1); }
-        else g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast), px - 8, py - 22); g.restore();
+        else { const bobY = e.moving || e.cast ? 0 : (Math.floor(t / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1); g.drawImage(ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast), px - 9, py - 23 + bobY); ambient(e, px, py, dt); } g.restore();
         if (e.sh) { g.save(); g.strokeStyle = s.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
         const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp, ally = o.k === "me" || mode === "coop" || (mode === "team" && e.team === y.team);
         const top = e.form ? 20 + e.form * 2 : 30; bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
@@ -210,9 +271,13 @@
     const tn = now();
     parts = parts.filter(p => tn - p.t0 < p.life);
     for (const p of parts) {
-      const k = (tn - p.t0) / p.life, px = p.x + p.vx * (tn - p.t0) / 1000 - cam.x, py = p.y + p.vy * (tn - p.t0) / 1000 - cam.y;
+      const k = (tn - p.t0) / p.life; if (k < 0) continue; const dts = (tn - p.t0) / 1000, px = p.x + p.vx * dts - cam.x, py = p.y + p.vy * dts + (p.gy ? 0.5 * p.gy * dts * dts : 0) - cam.y;
       g.save(); g.globalAlpha = 1 - k;
       if (p.k === "dot") { g.fillStyle = p.c; g.fillRect(px, py, 2, 2); }
+      else if (p.k === "ghost") drawGhost(p, k, px, py);
+      else if (p.k === "shard") { g.fillStyle = p.c; g.fillRect(px, py, 3, 2); g.fillRect(px + 1, py + 2, 1, 2); }
+      else if (p.k === "leaf") { g.fillStyle = p.c; g.fillRect(px + Math.sin(dts * 6 + p.ph) * 2.5, py, 2, 1); g.fillRect(px + Math.sin(dts * 6 + p.ph) * 2.5 + 1, py + 1, 1, 1); }
+      else if (p.k === "flower") { g.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25; g.fillStyle = "#3a8a30"; g.fillRect(px, py - 3, 1, 3); g.fillStyle = p.c; g.fillRect(px - 1, py - 5, 3, 1); g.fillRect(px, py - 6, 1, 3); g.fillStyle = "#fff"; g.fillRect(px, py - 5, 1, 1); }
       else if (p.k === "slash") { g.strokeStyle = "#fff"; g.lineWidth = 1.6; g.beginPath(); g.arc(px, py, 9, p.a - 0.9 + k * 0.6, p.a + 0.5 + k * 0.6); g.stroke(); }
       else if (p.k === "beam") { const w = 12 * (1 - k * 0.6), gr = g.createLinearGradient(0, py - 110, 0, py); gr.addColorStop(0, "rgba(255,226,122,0)"); gr.addColorStop(1, "rgba(255,226,122,.85)"); g.fillStyle = gr; g.fillRect(px - w / 2, py - 110, w, 110); g.fillStyle = "rgba(255,250,200,.9)"; g.fillRect(px - w / 6, py - 110, w / 3, 110); }
       else if (p.k === "ring") { g.strokeStyle = p.c; g.lineWidth = 2 * (1 - k) + 0.5; g.beginPath(); g.arc(px, py, p.r * (0.3 + 0.7 * k), 0, 7); g.stroke(); }
@@ -232,7 +297,8 @@
 
   // ---------- interfaz (HTML) ----------
   const tip = it => it.name + "\n" + RAR[it.rar].n + " · nivel " + it.lvl + "\n" + Object.keys(it.stats).map(k => "+" + it.stats[k] + D.STAT_U[k] + " " + D.STAT_N[k]).join("\n");
-  const itemHtml = (it, extra) => `<div class="it" ${extra || ""} title="${tip(it)}"><i style="background:${it.color};border-color:${RAR[it.rar].c}"></i><b style="color:${RAR[it.rar].c}">${it.name}</b><small>${Object.keys(it.stats).map(k => "+" + it.stats[k] + D.STAT_U[k] + " " + D.STAT_N[k]).join(" · ")}</small></div>`;
+  const icons = new Map(), iconUrl = it => { const k = it.slot + it.color + it.rar; if (!icons.has(k)) icons.set(k, ArcRender.itemIcon(it.slot, it.color, RAR[it.rar].c).toDataURL()); return icons.get(k); };
+  const itemHtml = (it, extra) => `<div class="it" ${extra || ""} title="${tip(it)}"><img src="${iconUrl(it)}" alt=""><b style="color:${RAR[it.rar].c}">${it.name}</b><small>${Object.keys(it.stats).map(k => "+" + it.stats[k] + D.STAT_U[k] + " " + D.STAT_N[k]).join(" · ")}</small></div>`;
   const fmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   function hud(t) {
     if (!S || t < hudAt) return; hudAt = t + 90; const y = S.you, sch = D.SCHOOLS[y.school];

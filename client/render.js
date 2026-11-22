@@ -5,6 +5,13 @@
   const mk = (w, h, fn) => { const c = document.createElement("canvas"); c.width = w; c.height = h; fn(c.getContext("2d")); return c; };
   const R = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v + k))).toString(16).padStart(2, "0"); return "#" + f(n >> 16) + f((n >> 8) & 255) + f(n & 255); };
+  // contorno oscuro de 1 px y luz arriba/izquierda y sombra abajo: da volumen a todos los dibujos
+  function finish(src, outline, shadeIt) {
+    const w = src.width, h = src.height;
+    const lit = mk(w, h, g => { g.drawImage(src, 0, 0); if (shadeIt) { g.globalCompositeOperation = "source-atop"; const gr = g.createLinearGradient(0, 0, w * 0.35, h); gr.addColorStop(0, "rgba(255,255,255,.16)"); gr.addColorStop(0.5, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(0,0,30,.28)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); } });
+    const sil = mk(w, h, g => { g.drawImage(src, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = outline; g.fillRect(0, 0, w, h); });
+    return mk(w + 2, h + 2, g => { for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(sil, dx, dy); g.drawImage(lit, 1, 1); });
+  }
   const tiles = {};
   function speckle(g, v, base, c1, c2, n) { R(g, base, 0, 0, 16, 16); for (let i = 0; i < n; i++) { const x = Math.floor(D.hash2(i, v, 5) * 15), y = Math.floor(D.hash2(i, v, 9) * 15); R(g, i % 2 ? c1 : c2, x, y, i % 3 ? 1 : 2, 1); } }
   function build() {
@@ -45,6 +52,7 @@
       const staff = () => { R(g, rod, sx, 9 + bob - up, 1, 14 + up); R(g, "#ff7a2a", sx - 1, 5 + bob - up, 3, 4); R(g, "#ffd24a", sx, 6 + bob - up, 1, 2); R(g, "#ff3a1a", sx, 4 + bob - up - fr, 1, 2); if (cast) { R(g, "#fff3c0", sx, 5 - up, 1, 2); R(g, "#ffb030", sx - 2, 6 - up, 1, 1); R(g, "#ffb030", sx + 2, 6 - up, 1, 1); } };
       if (dir === "up") staff(); common(g, { robe, dark: shade(robe, -45), bob, fr });
       for (let x = 3; x < 13; x++) R(g, (x + fr) % 2 ? "#ff9a2a" : "#ffd24a", x, 21, 1, 1); R(g, "#ffb030", 4, 17, 8, 1);
+      R(g, "#ff5a1a", 3, 12, 2, 1); R(g, "#ff5a1a", 11, 12, 2, 1); R(g, "#5a2a14", 4, 16, 8, 1); R(g, "#ffd24a", 7, 16, 2, 2); R(g, "#ff3a1a", 7, 17, 2, 1);
       face(g, dir, SKIN, "#5a2a14");
       R(g, "#ffb030", 7, 0, 2, 1 + fr); R(g, hat, 6, 1 + fr, 4, 2 - fr); R(g, shade(hat, 18), 6, 2, 1, 1); R(g, hat, 5, 3, 6, 2); R(g, "#ff9a2a", 5, 4, 6, 1); R(g, shade(hat, -35), 2, 5, 12, 2); R(g, shade(hat, 30), 2, 5, 12, 1);
       if (dir !== "up") staff();
@@ -53,6 +61,7 @@
       const robe = v.b || S.robe, hat = v.h || S.hat, rod = v.w || "#e8f4ff", bob = fr === 1 ? 1 : 0, side = dir === "left" ? -1 : 1, hx = dir === "left" ? 3 : 12;
       common(g, { robe, dark: shade(robe, -45), bob, fr });
       R(g, "#f4fbff", 4, 12, 8, 2); R(g, "#d8ecff", 3, 14, 1, 2); R(g, "#d8ecff", 12, 14, 1, 2); for (let x = 3; x < 13; x += 2) R(g, "#f4fbff", x, 21, 1, 1); R(g, "#7fd8ff", 4, 17, 8, 1);
+      R(g, "#9ad8ff", 3, 12, 2, 2); R(g, "#9ad8ff", 11, 12, 2, 2); R(g, "#ffffff", 7, 15, 2, 1); R(g, "#7fd8ff", 7, 14, 1, 1); R(g, "#7fd8ff", 8, 16, 1, 1); R(g, "#b8e4ff", 4, 20, 2, 1);
       face(g, dir, SKIN, "#d8e8f8");
       R(g, "#e0f6ff", 7, 0, 2, 1); R(g, hat, 6, 1, 4, 2); R(g, shade(hat, 25), 6, 1, 1, 2); R(g, hat, 5, 3, 6, 2); R(g, "#f4fbff", 3, 4, 10, 2); R(g, "#ffffff", 4, 4, 1, 1); R(g, "#ffffff", 8, 4, 1, 1); R(g, "#ffffff", 11, 4, 1, 1); R(g, shade(hat, -35), 2, 6, 12, 1);
       const wy = cast ? 9 : 13, wx = hx + (dir === "up" ? -1 : 0);                 // la varita es chica: se sostiene en la mano
@@ -65,7 +74,7 @@
       for (let x = 3; x < 13; x++) if ((x * 7 + fr) % 3 === 0) R(g, "#150a22", x, 22, 1, 1); R(g, shade(robe, 22), 4, 17, 8, 1); R(g, "#150a22", 3, 21, 1, 1); R(g, "#150a22", 12, 21, 1, 1);
       R(g, hood, 6, 1, 4, 1); R(g, hood, 5, 2, 6, 2); R(g, hood, 4, 4, 8, 8); R(g, shade(hood, 22), 4, 4, 1, 7); R(g, shade(hood, -25), 11, 5, 1, 6);
       if (dir !== "up") { R(g, "#0c0614", 5, 6, 6, 5); if (dir === "down") { R(g, "#e0b0ff", 6, 8, 1, 1); R(g, "#e0b0ff", 9, 8, 1, 1); } else R(g, "#e0b0ff", dir === "left" ? 6 : 9, 8, 1, 1); }
-      R(g, "#150a22", 5, 12, 6, 1);
+      R(g, "#150a22", 5, 12, 6, 1); R(g, "#e8e0d0", 7, 15, 2, 2); R(g, "#150a22", 7, 16, 1, 1); R(g, "#150a22", 8, 16, 1, 1); R(g, "#8a50c0", 3, 12, 2, 1); R(g, "#8a50c0", 11, 12, 2, 1);
       R(g, cover, bx, by, 6, 5); R(g, shade(cover, -35), bx, by, 1, 5); R(g, "#f0e8d8", bx + 1, by + 4, 5, 1); R(g, "#d090ff", bx + 3, by + 1, 1, 1); R(g, "#d090ff", bx + 2, by + 2, 3, 1); R(g, "#d090ff", bx + 3, by + 3, 1, 1);
       R(g, "#b36bff", bx + (fr ? 1 : 4), by - 3 - (cast ? 1 : 0), 1, 1); R(g, "#e0b0ff", bx + (fr ? 4 : 1), by - 2, 1, 1); if (cast) { R(g, "#f0d0ff", bx - 1, by + 1, 1, 3); R(g, "#f0d0ff", bx + 6, by + 1, 1, 3); }
     },
@@ -77,6 +86,7 @@
       face(g, dir, SKIN, "#f0d070");
       R(g, "#f0d070", 5, 5, 6, 3); R(g, "#f0d070", 4, 6, 1, 4); R(g, "#f0d070", 11, 6, 1, 4);
       R(g, circ, 5, 6, 6, 1); if (dir !== "up") R(g, "#ff6a8a", 8, 6, 1, 1);
+      R(g, "#ffe27a", 3, 13, 3, 1); R(g, "#ffe27a", 10, 13, 3, 1); R(g, "#ffffff", 7, 15, 2, 1); R(g, "#ffd84a", 7, 14, 2, 1); R(g, "#ffd84a", 7, 16, 2, 1);
       const hy = 1 + (fr ? 0 : 0); R(g, "#ffe27a", 6, hy, 4, 1); R(g, "#ffe27a", 5, hy + 1, 1, 1); R(g, "#ffe27a", 10, hy + 1, 1, 1); R(g, "#ffe27a", 6, hy + 2, 4, 1); R(g, "#fffbe0", 7, hy, 2, 1);
       if (dir !== "up") sc();
     },
@@ -85,7 +95,7 @@
       const staff = () => { R(g, rod, sx, 10 + bob - up, 1, 13 + up); R(g, rod, sx + 1, 13 + bob, 1, 2); R(g, rod, sx - 1, 8 + bob - up, 1, 3); R(g, "#4aa040", sx - 2, 6 + bob - up, 2, 2); R(g, "#74d44e", sx + 1, 7 + bob - up, 2, 2); R(g, "#d0ffb0", sx, 7 + bob - up, 1, 1); if (cast) { R(g, "#d0ffb0", sx - 1, 4 - up, 1, 1); R(g, "#74d44e", sx + 2, 5 - up, 1, 1); } };
       if (dir === "up") staff(); common(g, { robe, dark: shade(robe, -40), bob, fr, boots: SKIN });
       for (const [x, y] of [[5, 15], [9, 14], [7, 19], [11, 18], [4, 20]]) R(g, "#8ad060", x, y, 2, 1); R(g, "#3a5a28", 4, 17, 8, 1); R(g, "#74d44e", 6, 17, 1, 1); R(g, "#74d44e", 10, 17, 1, 1); R(g, "#6a8a3a", 3, 21, 10, 1);
-      R(g, "#7a5030", 4, 8, 1, 6); R(g, "#7a5030", 11, 8, 1, 6); R(g, "#7a5030", 5, 5, 6, 3);
+      R(g, "#5a8a30", 3, 12, 3, 2); R(g, "#5a8a30", 10, 12, 3, 2); R(g, "#74d44e", 4, 12, 1, 1); R(g, "#7a5030", 4, 8, 1, 6); R(g, "#7a5030", 11, 8, 1, 6); R(g, "#7a5030", 5, 5, 6, 3);
       face(g, dir, SKIN, "#7a5030");
       R(g, "#8a6a3a", 4, 4, 1, 2); R(g, "#8a6a3a", 3, 3, 1, 2); R(g, "#8a6a3a", 2, 2, 1, 1); R(g, "#8a6a3a", 4, 2, 1, 1); R(g, "#8a6a3a", 11, 4, 1, 2); R(g, "#8a6a3a", 12, 3, 1, 2); R(g, "#8a6a3a", 13, 2, 1, 1); R(g, "#8a6a3a", 11, 2, 1, 1);
       R(g, hat, 5, 5, 6, 1); R(g, shade(hat, 30), 6, 4, 1, 1); R(g, shade(hat, 30), 9, 4, 1, 1); R(g, hat, 7, 4, 2, 1); R(g, "#d0ffb0", 8, 5, 1, 1);
@@ -94,13 +104,13 @@
   };
   function wizard(school, vis, dir, fr, cast) {
     const key = school + "|" + (vis.h || "") + "|" + (vis.b || "") + "|" + (vis.w || "") + "|" + dir + "|" + fr + "|" + (cast ? 1 : 0);
-    return cache[key] || (cache[key] = mk(16, 24, g => WZ[school](g, D.SCHOOLS[school], vis || {}, dir, fr, cast)));
+    return cache[key] || (cache[key] = finish(mk(16, 24, g => WZ[school](g, D.SCHOOLS[school], vis || {}, dir, fr, cast)), "#150c22", true));
   }
 
   // ---------- monstruos ----------
   function mob(type, fr) {
     const key = "m" + type + fr;
-    return cache[key] || (cache[key] = (type === "boss" ? mk(32, 36, g => {
+    return cache[key] || (cache[key] = finish(type === "boss" ? mk(32, 36, g => {
       const c = "#c040ff"; g.fillStyle = "rgba(180,64,255,.18)"; g.beginPath(); g.ellipse(16, 20, 15, 16, 0, 0, 7); g.fill();
       R(g, "#2a1040", 8, 14, 16, 20); R(g, "#3a1858", 7, 22, 18, 12); R(g, "#1a0a2a", 6, 31, 20, 4); for (let x = 6; x < 26; x += 3) R(g, "#1a0a2a", x, 35, 2, 1);
       R(g, "#4a2070", 11, 15, 4, 14); R(g, "#5a2c88", 7, 15, 3, 10); R(g, "#5a2c88", 22, 15, 3, 10); R(g, "#cfa890", 6, 24, 2, 2); R(g, "#cfa890", 24, 24, 2, 2);
@@ -117,7 +127,7 @@
       else if (type === "sombra") { g.fillStyle = "#2a1848"; g.beginPath(); g.moveTo(10, 1); g.lineTo(16, 7); g.lineTo(17, 21); for (let x = 17; x > 3; x -= 3) { g.lineTo(x - 1.5, 17 + ((x + fr) % 2) * 3); g.lineTo(x - 3, 21); } g.lineTo(3, 7); g.closePath(); g.fill(); g.fillStyle = "#4a2a78"; g.beginPath(); g.moveTo(10, 2); g.lineTo(14, 8); g.lineTo(13, 18); g.lineTo(7, 18); g.lineTo(6, 8); g.closePath(); g.fill(); R(g, "#0c0614", 6, 7, 8, 5); R(g, "#e0b0ff", 7 + fr, 9, 2, 1); R(g, "#e0b0ff", 11 - fr, 9, 2, 1); }
       else if (type === "esbirro") { R(g, "#b89ae8", 7, 7, 6, 6); R(g, "#6aff8a", 8, 9, 1, 2); R(g, "#6aff8a", 11, 9, 1, 2); R(g, "#b89ae8", 9, 13, 2, 1); R(g, "#d8c8f8", 6, 14, 8, 1); R(g, "#b89ae8", 6, 16, 8, 1); R(g, "#b89ae8", 6, 18, 8, 1); R(g, "#8a6ac0", 9, 14, 2, 6); R(g, "#b89ae8", 5, 14, 1, 5); R(g, "#b89ae8", 14, 14, 1, 5); R(g, "#8a6ac0", fr ? 6 : 7, 20, 2, 2); R(g, "#8a6ac0", fr ? 12 : 11, 20, 2, 2); g.fillStyle = "rgba(106,255,138,.25)"; g.beginPath(); g.ellipse(10, 12, 9, 11, 0, 0, 7); g.fill(); }
       else if (type === "raiz") { R(g, "#4a3418", 6, 10, 8, 10); R(g, "#6a4a22", 7, 10, 3, 10); for (const [x, y, w, h] of [[2, 12, 5, 2], [13, 12, 5, 2], [3, 17, 4, 2], [13, 17, 4, 2], [4, 20, 3, 1], [13, 20, 3, 1]]) R(g, "#5a3e1c", x, y, w, h); g.fillStyle = "#4aa040"; g.beginPath(); g.ellipse(10, 7, 7, 5.5, 0, 0, 7); g.fill(); g.fillStyle = "#74d44e"; g.beginPath(); g.ellipse(8, 5.5, 3.5, 2.5, 0, 0, 7); g.fill(); R(g, "#3a2a10", 7, 11, 2, 2); R(g, "#3a2a10", 11, 11, 2, 2); R(g, "#ffe27a", 7 + fr, 11, 1, 1); R(g, "#ffe27a", 11 + fr, 11, 1, 1); R(g, "#2a6a28", 3 + fr, 8, 2, 1); R(g, "#2a6a28", 15 - fr, 6, 2, 1); }
-    })));
+    }), "#180c1c", true));
   }
 
 
@@ -125,7 +135,7 @@
   const BEAST = [null, { w: 14, h: 12, c: "#e8b878", s: "#b8864a" }, { w: 18, h: 14, c: "#a89070", s: "#5a4a32" }, { w: 22, h: 16, c: "#f09030", s: "#2a1604" }, { w: 26, h: 18, c: "#eef4ff", s: "#6a3ab8", glow: 1 }];
   function beast(form, fr) {
     const B = BEAST[form], key = "b" + form + fr, c = B.c, st = B.s;
-    return cache[key] || (cache[key] = mk(B.w + 2, B.h + 2, g => {
+    return cache[key] || (cache[key] = finish(mk(B.w + 2, B.h + 2, g => {
       const W = B.w, H = B.h, bh = Math.round(H * 0.45), by = H - 4 - bh, bx = 3, bw = W - bx - Math.round(W * 0.3), hs = Math.round(H * 0.5), hx = bx + bw - 1, hy = by - Math.round(hs * 0.3);
       if (B.glow) { g.fillStyle = "rgba(180,120,255,.25)"; g.beginPath(); g.ellipse(W / 2 + 1, H / 2 + 1, W / 2 + 1, H / 2, 0, 0, 7); g.fill(); }
       R(g, shade(c, -40), 0, by - 1 + fr, 3, 2); R(g, st, 0, by - 1 + fr, 1, 2);                      // cola
@@ -134,9 +144,26 @@
       R(g, shade(c, -60), bx + 1, H - 4, 2, 4 - fr); R(g, shade(c, -60), bx + bw - 3, H - 4, 2, 3 + fr); R(g, shade(c, -60), bx + 4, H - 4, 2, 3 + fr); R(g, shade(c, -60), bx + bw - 6, H - 4, 2, 4 - fr);
       R(g, c, hx, hy, hs, hs); R(g, shade(c, -40), hx, hy + hs - 1, hs, 1); R(g, c, hx, hy - 2, 2, 2); R(g, c, hx + hs - 3, hy - 2, 2, 2); R(g, st, hx + 1, hy + 1, 1, 2); R(g, st, hx + 3, hy, 1, 2);
       R(g, B.glow ? "#e0a0ff" : "#ffe27a", hx + hs - 3, hy + 2, 1, 1); R(g, "#f0a0a0", hx + hs - 1, hy + hs - 3, 1, 1);
-    }));
+    }), "#180c1c", true));
   }
 
+  // ---------- iconos de objetos: se distingue sombrero, tunica, baculo y anillo ----------
+  function itemIcon(slot, color, rarC) {
+    const key = "i" + slot + color + rarC, dk = shade(color, -55), lt = shade(color, 55);
+    return cache[key] || (cache[key] = finish(mk(14, 14, g => {
+      if (slot === "head") {                                  // sombrero de mago con ala y cinta
+        R(g, dk, 1, 10, 12, 2); R(g, color, 2, 9, 10, 1); R(g, color, 4, 6, 6, 3); R(g, color, 5, 3, 4, 3); R(g, color, 6, 1, 2, 2); R(g, lt, 5, 3, 1, 5); R(g, "#ffd84a", 4, 8, 6, 1); R(g, dk, 8, 4, 1, 4);
+      } else if (slot === "body") {                           // tunica con mangas
+        R(g, color, 4, 1, 6, 2); R(g, lt, 5, 1, 2, 1); R(g, color, 3, 3, 8, 9); R(g, color, 1, 4, 2, 6); R(g, color, 11, 4, 2, 6); R(g, dk, 3, 11, 8, 2); R(g, dk, 6, 3, 2, 3); R(g, lt, 4, 4, 1, 6); R(g, "#ffd84a", 3, 8, 8, 1); R(g, "#f0c8a0", 1, 10, 2, 1); R(g, "#f0c8a0", 11, 10, 2, 1);
+      } else if (slot === "weapon") {                         // baculo en diagonal con orbe
+        for (let i = 0; i < 10; i++) R(g, i % 3 ? "#7a5230" : "#a07040", 2 + i, 12 - i, 1, 2); R(g, dk, 9, 3, 2, 2);
+        g.fillStyle = color; g.beginPath(); g.arc(10, 3, 3, 0, 7); g.fill(); g.fillStyle = lt; g.beginPath(); g.arc(9, 2, 1.2, 0, 7); g.fill(); R(g, "#fff", 9, 2, 1, 1);
+      } else {                                                // anillo con gema
+        g.strokeStyle = "#ffd84a"; g.lineWidth = 2; g.beginPath(); g.arc(7, 8, 4, 0, 7); g.stroke(); g.strokeStyle = "#a07a1a"; g.lineWidth = 1; g.beginPath(); g.arc(7, 8.5, 4.6, 0.2, 2.9); g.stroke();
+        R(g, dk, 5, 1, 4, 4); R(g, color, 5, 2, 4, 2); R(g, color, 6, 1, 2, 4); R(g, lt, 6, 2, 1, 1); R(g, "#fff", 6, 2, 1, 1);
+      }
+    }), rarC || "#150c22", false));
+  }
   // ---------- cursor: reticulo arcano del color de tu escuela ----------
   function cursorUrl(school) {
     const S = D.SCHOOLS[school], c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d");
@@ -149,5 +176,5 @@
     g.fillStyle = S.color; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill();
     return c.toDataURL();
   }
-  window.ArcRender = { build, tiles, wizard, mob, beast, shade, cursorUrl };
+  window.ArcRender = { build, tiles, wizard, mob, beast, shade, cursorUrl, itemIcon };
 })();

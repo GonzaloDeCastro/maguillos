@@ -299,7 +299,7 @@
       if (tg.owner) { this.mobs.delete(tg.id); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z }); return; }
       const killer = this.players.get(srcId) || this.players.get((this.mobs.get(srcId) || {}).owner);
       if (tg.type) {
-        const d = D.MOBS[tg.type]; tg.respawnAt = this.t + 18 + this.rnd() * 8; if (!d.boss) this.corpses.push({ x: tg.x, y: tg.y, z: tg.z, until: this.t + 45 }); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z });
+        const d = D.MOBS[tg.type]; tg.respawnAt = this.t + 18 + this.rnd() * 8; if (!d.boss) this.corpses.push({ x: tg.x, y: tg.y, z: tg.z, until: this.t + 45 }); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z, k: tg.type, d: tg.dir, ks: killer ? killer.school : null });
         if (killer) {
           const pt = this.partyOf(killer), share = pt ? pt.members.map(i => this.players.get(i)).filter(o => o && o !== killer && !o.dead && o.z === killer.z && Math.hypot(o.x - killer.x, o.y - killer.y) < 160) : [];
           const g = d.gold[0] + Math.floor(this.rnd() * (d.gold[1] - d.gold[0] + 1)); killer.gold += g; this.addXp(killer, d.xp);
@@ -314,7 +314,7 @@
         tg.deaths++; tg.md++; tg.input = { mx: 0, my: 0 }; tg.stay = false;
         if (this.mode !== "coop") { tg.respawnAt = this.t + 5; this.corpses.push({ x: tg.x, y: tg.y, z: tg.z, until: this.t + 30 }); }
         else if (tg.isBot) tg.respawnAt = this.t + ([...this.players.values()].some(o => o.school === "luz" && !o.dead && o !== tg && o.z === tg.z && this.friendly(tg, o)) ? 22 : 6);
-        else tg.respawnAt = 1e9;                                           // el jugador elige: revivir en casa o esperar a un mago de luz this.ev({ t: "die", x: tg.x, y: tg.y, id: tg.id, z: tg.z });
+        else tg.respawnAt = 1e9;                                           // el jugador elige: revivir en casa o esperar a un mago de luz this.ev({ t: "die", x: tg.x, y: tg.y, id: tg.id, z: tg.z, ks: killer ? killer.school : null });
         if (this.mode === "coop") { const loss = Math.floor(tg.gold * 0.1); tg.gold -= loss; if (killer && killer !== tg) killer.gold += loss; }
         if (killer && killer !== tg) {
           killer.kills++; killer.mk++; if (this.mode === "team" && this.match) this.match.scores[killer.team]++; this.addXp(killer, 15 + tg.lvl * 10);
