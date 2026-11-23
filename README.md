@@ -64,3 +64,15 @@ node tools/test-sim.js
 - **Pantalla más grande:** ahora se ven 24x15 casilleros (antes 15x10), así los personajes quedan chicos respecto al mundo.
 - **Magos estilizados** (cuerpo alto y delgado, 40 px) en lugar del estilo cabezón.
 - **Sonido y música** generados por código (sin archivos): tres temas (mundo, mazmorra, arenas) y efectos por escuela. Botones arriba a la derecha para silenciar la música y el sonido por separado (atajos **M** y **N**).
+
+## Tierras Malditas y poderes con carga
+- **Segunda zona**: en el extremo este del camino hay una puerta (tecla **E**) a las *Tierras Malditas*: ceniza, arboles muertos y lava, con zombis, aranas gigantes, gargolas, ogros y caballeros malditos (nivel 8 a 15, mucha mas experiencia). Si caes volves a la base.
+- **Poderes con tiempo de carga** (el mago queda quieto y concentra su poder; un aturdimiento la rompe): Meteoro (fuego), Escarcha (hielo), Drenar almas (oscuridad), Resurreccion (luz) y Forma animal (druida). Cada escuela tiene su animacion y al liberarlo la pantalla tiembla.
+- **Movimiento elastico**: cada escuela respira, rebota o flota distinto y se estira al lanzar.
+- Para ver todos los monstruos juntos: `tools/ver-monstruos.html` desde un servidor estatico.
+
+## Tu mago es un personaje (tecla T)
+- Tu mago tiene voz propia: habla solo de vez en cuando (en primera persona) y podes **hablar con el** con la tecla **T** o el boton "Hablar": preguntas rapidas (como estas, que me sugeris, que pensas de ese monstruo, que poderes uso, donde nos conviene ir, como vamos de nivel, contame de vos) o texto libre. Sus respuestas dependen de la situacion real: su vida y mana, el enemigo que apuntas, el lugar, su nivel y los objetos de la mochila.
+- Cada poder tiene su **icono** en la barra y en el cuadro de ayuda.
+- **Colores por escuela**: los objetos siempre toman la paleta de tu escuela (fuego = rojos/naranjas/amarillos, hielo = azules/blancos, oscuridad = violetas, luz = blancos/dorados, druida = verdes/marrones); lo que cambia entre objetos es la forma y las estadisticas.
+- **Bots**: ahora hay 11. Los 6 cazadores nacen con un nivel parecido al tuyo, suben de nivel y, desde el nivel 8, viajan a las Tierras Malditas a cazar. Los 5 de la base siguen esperando para armar grupos.

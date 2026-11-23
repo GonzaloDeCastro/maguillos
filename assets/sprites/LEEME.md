@@ -49,3 +49,8 @@ Si no están, el juego sigue usando los cadáveres dibujados por código.
 - El **color del equipo** (sombrero, túnica, báculo) hoy cambia el dibujo del mago. Con tus sprites ese cambio de color no se aplica; si lo querés,
   habría que dibujar el equipo por capas aparte (lo vemos después).
 - Los efectos de hechizos, la muerte por escuela, los íconos de objetos y los dibujos del mapa quedan como están, salvo que me pidas cambiarlos.
+
+## Monstruos hechos con IA (flujo actual)
+1. Poné los PNG (3 cuadros en fila, mirando a la derecha, fondo transparente) en `assets/sprites/monstruos/` con nombres como `poring.png`, `Lobo1.png`, `esqueleto.png`, `ogro.png`, `gargola.png`.
+2. Corré `python tools/preparar-monstruos.py`: separa los cuadros, los alinea por los pies, los achica al tamaño del juego y deja las hojas en `assets/sprites/monstruos/listos/` (más una `_vista-previa.png`). Tus originales no se tocan.
+3. El juego usa lo que haya en `listos/` (cuadro 1 y 2 al caminar, cuadro 3 al atacar) y dibuja por código lo que falte.

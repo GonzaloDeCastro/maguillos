@@ -318,6 +318,156 @@
     g.restore();
   }
 
+  // =====================================================================================================
+  //  ESTILO "FIRE EMBLEM" (GBA): cabeza chica, cara minima (un ojo), capa ancha con borde en dientes, tunica larga sombreada en 3 tonos.
+  //  Lienzo FW x FH, pies en y = 44, centro x = 18.  Vistas: down (frente), right (perfil; left = espejo), up (espalda).
+  // =====================================================================================================
+  const FW = 40, FH = 64, CX = 20;
+  const CAPE = { fuego: "#a8261e", hielo: "#3a66cc", oscuridad: "#56506e", luz: "#86bfe8", druida: "#3c8a30" };
+  function teeth(x0, x1, yBot, n, deep, ph) {            // puntos de un borde en dientes de sierra, de derecha a izquierda
+    const pts = []; for (let i = 0; i <= n; i++) { const x = x1 - (x1 - x0) * i / n, k = (i * 7 + ph) % 3; pts.push([x, yBot - (i % 2 ? 0 : deep + (k === 0 ? 1.4 : 0))]); } return pts;
+  }
+  function feCape(g, P, S, view, sw, v) {                // capa angosta que cuelga de los hombros (no un ala)
+    const c = v.h || CAPE[S], cL = sh(c, 40), cD = sh(c, -50), w = view === "down" || view === "up" ? 1 : 0.9;
+    const sh0 = CX - 4.8 * w, sh1 = CX + 4.8 * w, mx = 7.6 * w, ex = 10.6 * w;
+    const pts = [[sh0, 22.6], [sh1, 22.6], [CX + mx + sw * 0.4, 36], [CX + ex + sw, 55]].concat(teeth(CX - ex - 0.6 + sw, CX + ex + 0.6 + sw, 59.2, 8, 3.4, S.length));
+    pts.push([CX - ex + sw, 55], [CX - mx + sw * 0.4, 36]); Poly(g, c, pts);
+    Poly(g, cD, [[sh1 - 2, 24], [sh1, 22.6], [CX + mx, 36], [CX + ex, 55], [CX + ex - 3, 58], [sh1 - 0.4, 40]]);
+    Poly(g, cL, [[sh0, 22.6], [sh0 + 1.4, 23.6], [CX - ex + 2, 52], [CX - ex, 56], [CX - ex - 0.2, 55], [CX - mx, 36]]);
+    if (S === "oscuridad") { Poly(g, P.glow, [[CX - mx - 0.4, 36], [CX - mx + 0.8, 36], [CX - ex + 1.6, 55], [CX - ex + 0.4, 55]]); Poly(g, P.glow, [[CX + mx - 0.8, 36], [CX + mx + 0.4, 36], [CX + ex + 0.4, 55], [CX + ex - 0.8, 55]]); }
+    else if (S === "hielo" || S === "fuego") Poly(g, P.trim, [[CX - mx - 0.4, 36], [CX - mx + 0.8, 36], [CX - ex + 1.6, 55], [CX - ex + 0.4, 55]]);
+  }
+  function feWeapon(g, P, S, sx, ty, fl, cast) {
+    R(g, P.stfD, sx, ty + 4, 1, 59 - ty - 4); R(g, P.stf, sx - 1, ty + 4, 1, 59 - ty - 4); R(g, P.stfD, sx - 1, 40, 2, 1);
+    if (S === "fuego") {
+      R(g, P.trimD, sx - 2, ty + 3, 4, 2); R(g, P.trim, sx - 2, ty + 3, 4, 1);
+      Poly(g, "#d8481a", [[sx - 2, ty + 3], [sx - 3, ty - 1], [sx - 1, ty - 3 - fl], [sx, ty - 1], [sx + 1, ty - 4 + fl], [sx + 3, ty], [sx + 2, ty + 3]]);
+      Poly(g, "#ff8a22", [[sx - 1, ty + 3], [sx - 1.6, ty], [sx, ty - 2], [sx + 1.2, ty - 2 + fl], [sx + 2, ty + 3]]); Poly(g, "#ffd24a", [[sx - 0.6, ty + 3], [sx, ty], [sx + 1, ty + 3]]);
+    } else if (S === "hielo") {
+      R(g, "#5a7a9a", sx - 2, ty + 4, 4, 1); Poly(g, "#2a6ac8", [[sx, ty - 5], [sx + 3, ty], [sx, ty + 5], [sx - 3, ty]]); Poly(g, "#7fd8ff", [[sx, ty - 3.6], [sx + 1.8, ty], [sx, ty + 3.6], [sx - 1.8, ty]]); R(g, "#ffffff", sx - 0.6, ty - 2, 1, 2.4);
+    } else if (S === "oscuridad") {
+      R(g, "#3a2050", sx - 3, ty + 2, 1, 3); R(g, "#3a2050", sx + 2, ty + 2, 1, 3); El(g, "#5a1a98", sx, ty, 3.2, 3.2); El(g, "#b36bff", sx, ty, 2.2, 2.2); R(g, "#f0c8ff", sx, ty - 1, 1, 1);
+    } else if (S === "luz") {
+      for (let i = 0; i < 8; i++) { const a = i * M.PI / 4; R(g, i % 2 ? P.trim : "#fff6c0", sx + M.cos(a) * 4.6 - 0.5, ty + M.sin(a) * 4.6 - 0.5, 1, 1); }
+      El(g, P.trimD, sx, ty, 3.4, 3.4); El(g, P.trim, sx, ty, 2.8, 2.8); El(g, "#fffbe0", sx, ty, 1.6, 1.6);
+    } else {
+      R(g, P.stfD, sx - 2, ty + 1, 1, 4); R(g, P.stfD, sx + 1, ty + 1, 1, 4); R(g, P.stf, sx - 3, ty - 2, 1, 4); R(g, P.stf, sx + 2, ty - 2, 1, 4);
+      El(g, "#3a9a2a", sx, ty, 2.6, 2.6); El(g, "#8aff60", sx, ty, 1.7, 1.7); R(g, "#f4ffd0", sx - 0.6, ty - 1, 1, 1);
+    }
+  }
+  function feHairBack(g, L, hx, side) {
+    const { c, d, l } = hairCols(L), hs = L.hs, f = L.g === 1; if (hs === 5) return;
+    const hw = side ? 5 : 5.6, len = hs === 1 ? (f ? 27 : 23) : hs === 2 ? 22 : hs === 0 && f ? 19 : 14.5;
+    Poly(g, d, [[hx - hw, 8], [hx + hw, 8], [hx + hw + 0.4, len], [hx - hw - 0.4, len]]); Poly(g, c, [[hx - hw + 0.4, 7], [hx + hw - 0.4, 7], [hx + hw, len - 0.8], [hx - hw, len - 0.8]]); R(g, l, hx - hw + 1, 8, 1, M.max(2, len - 10));
+    if (hs === 2) for (const sx of side ? [hx - 5] : [hx - 7, hx + 5]) { for (let i = 0; i < 5; i++) R(g, i % 2 ? c : l, sx, 15 + i * 2, 2, 2); R(g, "#f0c040", sx, 25, 2, 1); }
+    if (hs === 3) { Poly(g, c, [[hx - hw, 10], [hx - hw - 3, 6], [hx - hw + 1, 8]]); Poly(g, c, [[hx + hw, 10], [hx + hw + 3, 6], [hx + hw - 1, 8]]); }
+    if (hs === 4) { El(g, d, hx, 4.5, 2.8, 2.8); El(g, c, hx, 4.3, 2.4, 2.4); R(g, l, hx - 1, 3.2, 1, 1); }
+  }
+  function feHead(g, S, P, L, view, o, hx) {            // cabeza chica: cara minima, un solo ojo, pelo y sombrero por escuela
+    const f = L.g === 1, skin = OPT.skin[L.s], skinD = sh(skin, -34), eye = OPT.eyes[L.e], { c, d, l } = hairCols(L), dark = S === "oscuridad", side = view === "right", back = view === "up" || view === "ur";
+    R(g, skinD, hx - 1.5, 15, 3, 3);                                           // cuello
+    if (!back) {
+      if (dark) {                                                              // capucha con la cara en sombras
+        const hp = [[hx - 6, 19], [hx - 6.4, 11], [hx - 3.6, 5], [hx + 1, 3.4], [hx + 5, 5.4], [hx + 6.6, 11], [hx + 6, 19], [hx + 4, 17], [hx + 4.2, 12], [hx + 2.4, 9], [hx - 2.4, 9], [hx - 4.2, 12], [hx - 4, 17]];
+        Poly(g, "#0e0816", [[hx - 4.4, 10], [hx + 4.4, 10], [hx + 4.6, 17], [hx - 4.4, 17]]); Poly(g, sh(CAPE.oscuridad, 6), hp); R(g, P.glow, hx - 4.6, 10.4, 1, 6); R(g, P.glow, hx + 3.8, 10.4, 1, 6); R(g, P.glow, hx - 3.2, 9, 6.4, 1);
+        Poly(g, sh(CAPE.oscuridad, -45), [[hx + 2, 5], [hx + 5, 5.4], [hx + 6.6, 11], [hx + 6, 18], [hx + 4.6, 12]]);
+        if (!o.bl) { R(g, P.glow, side ? hx + 1.4 : hx - 2.4, 12.4, 1.4, 1.6); R(g, "#ffffff", side ? hx + 1.4 : hx - 2.4, 12.4, 1, 1); if (!side) { R(g, P.glow, hx + 1.2, 12.4, 1.4, 1.6); R(g, "#ffffff", hx + 1.2, 12.4, 1, 1); } }
+        return;
+      }
+      const fx = side ? hx + 1.2 : hx + 0.4;
+      Poly(g, skin, [[fx - 4.2, 8], [fx + 4.2, 8], [fx + 4.6, 12], [fx + 3.4, 15.4], [fx - 3, 15.8], [fx - 4.4, 12]]); Poly(g, skinD, [[fx + 3.2, 9], [fx + 4.6, 12], [fx + 3.4, 15.4], [fx + 2.2, 15.6]]); R(g, skinD, fx - 3, 14.6, 4, 1);
+      const ex = side ? fx + 2 : fx + 1.6;
+      if (o.bl) R(g, "#2a1a26", ex, 12.4, 2, 1); else { R(g, "#2a1a26", ex, 11, 1, 2); R(g, eye, ex, 12.4, 1, 1); R(g, "#2a1a26", ex + 1, 11.4, 1, 1); }
+      if (!side && (L.hs === 5 || L.hs === 3)) { if (o.bl) R(g, "#2a1a26", fx - 3, 12.4, 2, 1); else { R(g, "#2a1a26", fx - 2.6, 11, 1, 2); R(g, eye, fx - 2.6, 12.4, 1, 1); } }
+      R(g, f ? "#d0707a" : "#a0504a", side ? fx + 3.4 : fx + 0.6, 14, 1, 1);
+      if (side) R(g, skin, fx + 4.4, 12, 1, 1.4);
+      if (L.x === 1) Poly(g, c, [[fx - 3.4, 13.6], [fx + 3.8, 13.4], [fx + 2.6, 17.4], [fx - 0.4, 18.6], [fx - 3, 16.4]]);
+      if (L.x === 2) R(g, "#c04040", fx + 2.4, 9.4, 1, 4);
+      if (L.x === 3) { R(g, P.trim, fx - 3, 12.6, 2, 1); R(g, P.trim, fx + 1.4, 12.6, 2, 1); }
+      if (L.x === 4) R(g, "#f0c040", fx - 4.4, 14, 1, 2);
+      if (L.hs !== 5) {                                                        // flequillo sobre el lado izquierdo (tapa el otro ojo)
+        const top = S === "luz" ? 8.4 : 6.4;
+        Poly(g, c, [[fx - 4.8, 13.4], [fx - 4.8, 8], [fx - 1.8, top], [fx + 3, top + 0.6], [fx + 5, 9], [fx + 5, 10.4], [fx + 2, 9.6], [fx - 0.6, 11.2], [fx - 1.4, 13.6], [fx - 3, 11.8]]);
+        R(g, l, fx - 3.2, 8, 3, 1); R(g, d, fx + 2.4, 9, 2.6, 1);
+      }
+    } else {                                                                    // espalda de la cabeza
+      El(g, d, hx, 11.6, 5.8, 5.4); El(g, c, hx, 11.2, 5.4, 5); R(g, l, hx - 4, 8, 2, 1); if (L.hs === 5) El(g, skin, hx, 11.6, 5, 4.8);
+      if (L.hs === 1) { Poly(g, d, [[hx - 6, 14], [hx + 6, 14], [hx + 6.4, f ? 27 : 23], [hx - 6.4, f ? 27 : 23]]); Poly(g, c, [[hx - 5.4, 14], [hx + 5.4, 14], [hx + 5.8, f ? 26.4 : 22.4], [hx - 5.8, f ? 26.4 : 22.4]]); R(g, l, hx - 3, 16, 1, 6); }
+    }
+    if (view === "ur") { R(g, skin, hx + 4.2, 9.6, 1.8, 4.6); R(g, skinD, hx + 4.2, 12.6, 1.8, 1.6); }
+    // sombreros y adornos
+    if (S === "fuego") {                                                       // sombrero largo y doblado
+      const ox = side ? 0.8 : 0;
+      Poly(g, P.hatD, [[hx - 7 + ox, 9.6], [hx + 7 + ox, 9.2], [hx + 5.4 + ox, 5.4], [hx + 8 + ox, 0.4], [hx + 9.6 + ox, -2], [hx + 3 + ox, 2.4], [hx - 3 + ox, 5.6]]);
+      Poly(g, P.hat, [[hx - 6.4 + ox, 9], [hx + 6 + ox, 8.6], [hx + 4.6 + ox, 5.6], [hx + 7 + ox, 1], [hx + 8.6 + ox, -1.2], [hx + 3 + ox, 3.2], [hx - 2.6 + ox, 5.8]]); Poly(g, P.hatL, [[hx - 6 + ox, 8.6], [hx - 2 + ox, 5.8], [hx + 3 + ox, 3.8], [hx - 1 + ox, 7.6]]);
+      R(g, P.trimD, hx - 7 + ox, 8.4, 14, 2); R(g, P.trim, hx - 7 + ox, 8.4, 14, 1.2); if (!back) R(g, P.trimL, hx - 6 + ox, 8.4, 4, 0.6);
+    } else if (S === "hielo") {                                                // gorro azul con piel blanca
+      Poly(g, P.hatD, [[hx - 5.8, 9], [hx + 5.8, 9], [hx + 4.6, 4.2], [hx, 2.4], [hx - 4.6, 4.2]]); Poly(g, P.hat, [[hx - 5.4, 8.6], [hx + 4.8, 8.6], [hx + 3.8, 4.6], [hx, 3.2], [hx - 4, 4.6]]); R(g, P.hatL, hx - 3.6, 4.8, 2, 3);
+      El(g, "#cfe4f6", hx, 8.8, 6.6, 1.9); El(g, "#ffffff", hx, 8.2, 6.2, 1.4); for (const x of [-4, -1, 2, 4.4]) R(g, "#9ac4e8", hx + x, 9, 1, 1);
+      El(g, "#ffffff", hx, 2.4, 2, 2);
+    } else if (S === "luz") {                                                  // panuelo blanco con adorno dorado
+      Poly(g, "#d8d4c4", [[hx - 6.4, 11], [hx - 5.6, 4.6], [hx + 5.6, 4.6], [hx + 6.4, 11], [hx + 5, 9.4], [hx - 5, 9.4]]); Poly(g, "#fbf8ee", [[hx - 5.8, 10], [hx - 5, 5], [hx + 5, 5], [hx + 5.4, 8], [hx + 4, 8.6], [hx - 4, 8.6]]);
+      R(g, P.trimD, hx - 5.6, 8, 11.2, 1.6); R(g, P.trim, hx - 5.6, 8, 11.2, 1); if (!back) { R(g, "#6ac8ff", hx - 0.6 + (side ? 1 : 0), 6.8, 1.6, 2.6); R(g, "#ffffff", hx - 0.6 + (side ? 1 : 0), 7, 1, 1); }
+      El(g, P.trim, hx, 3.2, 2.2, 1.2); R(g, "#fff6c0", hx - 1, 2.8, 2, 1);
+    } else if (S === "druida") {                                               // corona de hojas con astas
+      for (const s2 of [-1, 1]) { const bx = hx + s2 * 5; R(g, "#5a3a1c", bx, 5, 1, 4); R(g, "#7a5230", bx + s2, 2.6, 1, 3); R(g, "#7a5230", bx + 2 * s2, 0.6, 1, 3); R(g, "#7a5230", bx - s2 * 0.6, 3.4, 1, 1.4); }
+      R(g, "#4a2a14", hx - 6, 8.4, 12, 1.2); for (let x = -5.6, i = 0; x < 5.6; x += 2.4, i++) { Poly(g, i % 2 ? "#74b850" : "#3a9a2a", [[hx + x, 9], [hx + x + 1.2, 6.4 - (i % 3 === 0 ? 1 : 0)], [hx + x + 2.4, 9]]); }
+      if (!back) { R(g, "#f2a3b8", hx + 1, 7.2, 1.6, 1.6); R(g, "#ffe27a", hx + 1.6, 7.6, 1, 1); }
+    }
+  }
+  function feCollar(g, P, S, hx, back) {
+    g.save(); g.translate(hx, 0); g.scale(0.78, 1); g.translate(-hx, 0); feCollar0(g, P, S, hx, back); g.restore();
+  }
+  function feCollar0(g, P, S, hx, back) {
+    if (S === "hielo") { El(g, "#cfe4f6", hx, 18.4, 7.4, 2.6); El(g, "#ffffff", hx, 17.8, 7, 2); for (const x of [-4, -1, 2.4, 5]) R(g, "#9ac4e8", hx + x, 19, 1, 1); return; }
+    if (S === "oscuridad") { Poly(g, P.glow, [[hx - 7, 17.6], [hx + 7, 17.6], [hx + 8.4, 21], [hx + 5, 22.4], [hx - 5, 22.4], [hx - 8.4, 21]]); Poly(g, sh(CAPE.oscuridad, 10), [[hx - 6, 18], [hx + 6, 18], [hx + 6.6, 20.6], [hx - 6.6, 20.6]]); return; }
+    if (S === "druida") { Poly(g, "#3a7a2a", [[hx - 6.4, 18], [hx, 17.4], [hx - 0.4, 21.4]]); Poly(g, "#74b850", [[hx + 6.4, 18], [hx, 17.4], [hx + 0.4, 21.4]]); return; }
+    if (!back) { Poly(g, P.trimD, [[hx - 4, 17.6], [hx + 4, 17.6], [hx + 3, 20.4], [hx, 21.4], [hx - 3, 20.4]]); Poly(g, P.trim, [[hx - 3.6, 17.6], [hx + 3.6, 17.6], [hx + 2.6, 19.8], [hx, 20.6], [hx - 2.6, 19.8]]); }
+  }
+  function feBody(g, S, P, L, o, view) {                 // silueta esbelta (~5.5 cabezas): hombros angostos, tunica casi recta, brazos finos
+    const tq = view === "right", back = view === "up" || view === "ur", fr0 = view === "down" || view === "up", st = o.st, skin = OPT.skin[L.s], cast = o.cast, k = fr0 ? 1 : 0.9;
+    const sw = st === 1 ? 1 : st === 2 ? -1 : 0, bob = st >= 3 ? -1 : 0, hx = fr0 ? CX : CX + 0.8;   // ciclo: 1 contacto A, 3 paso, 2 contacto B, 4 paso (el cuerpo sube en los pasos)
+    const tw = 6 * k, ww = 4 * k, hw = 6.8 * k;           // medio ancho: hombros, cintura, ruedo
+    El(g, "#16161f", CX, 59.4, 10, 2.1);    // sombra negra solida en el piso
+    if (S !== "oscuridad" && !back) { g.save(); g.translate(0, 3); feHairBack(g, L, hx, false); g.restore(); }
+    const bare = S === "druida", bc = bare ? skin : P.boot, bh = bare ? sh(skin, 22) : P.bootL, bd = bare ? sh(skin, -40) : sh(P.boot, -30);
+    const dxs = fr0 ? 0 : 1, sp = fr0 ? 0.7 : 3;
+    // pies por cuadro [dx, dy] (izq, der): en contacto uno va adelante apoyado y el otro atras con el talon arriba; en el paso el que oscila se levanta
+    const FT = { 1: [[sp, 0], [-sp, -1]], 2: [[-sp, -1], [sp, 0]], 3: [[0, -2], [0, 0]], 4: [[0, 0], [0, -2]] }[st] || [[0, 0], [0, 0]];
+    const feet = [[CX - 4.6 + dxs + FT[0][0], FT[0][1]], [CX + 1.4 + dxs + FT[1][0], FT[1][1]]];
+    const drawFeet = () => { for (const [fx, fy] of feet) { const y = (st ? 55.6 : 56.4) + fy; R(g, bd, fx, y + 2.4, 3.6, 1.6); R(g, bc, fx, y, 3.6, 2.8); R(g, bh, fx, y, 1.2, 2.4); } };
+    if (!st) drawFeet();                              // quieto: las botas asoman bajo la tunica; caminando se dibujan por delante para que se vea el paso
+    g.save(); g.translate(0, bob);
+    feCape(g, P, S, view, sw * 0.6 + (fr0 ? 0 : -1.2), o.v || {});
+    // tunica: cuello fino, hombros con pendiente, cintura marcada, ruedo que se abre de a poco
+    const sx = (fr0 || !st ? 0 : -1.2) + sw * (fr0 ? 0.5 : 0.4);   // de costado el ruedo queda atras al caminar
+    Poly(g, P.robe, [[CX - 2, 20], [CX + 2, 20], [CX + tw, 22.6], [CX + ww, 33], [CX + (ww + hw) / 2, 45], [CX + hw + sx, 57], [CX - hw + sx, 57], [CX - (ww + hw) / 2, 45], [CX - ww, 33], [CX - tw, 22.6]]);
+    Poly(g, P.robeL, [[CX - tw, 22.6], [CX - tw + 1.6, 22.2], [CX - ww + 1.2, 33], [CX - hw + 2 + sx, 56], [CX - hw + sx, 57], [CX - (ww + hw) / 2, 45], [CX - ww, 33]]);
+    Poly(g, P.robeD, [[CX + tw - 1.8, 22.4], [CX + tw, 22.6], [CX + ww, 33], [CX + hw + sx, 57], [CX + hw - 2.4 + sx, 57], [CX + ww - 1.2, 34]]);
+    R(g, P.robeD, CX, 36, 1, 20); Poly(g, P.robeD, [[CX - 3, 46], [CX - 2.2, 46], [CX - 2.8, 56], [CX - 3.6, 56]]);
+    const hemY = 55, x0 = CX - hw, x1 = CX + hw;
+    if (S === "fuego") { R(g, P.trim, x0 + sx, hemY, x1 - x0, 1.4); for (let x = x0 + 0.6 + sx, i = 0; x < x1 - 2; x += 2.4, i++) Poly(g, P.trim, [[x, hemY], [x + 1.2, hemY - 2 - (i % 2)], [x + 2.4, hemY]]); if (!back) for (const y of [25.4, 28.4]) { R(g, P.trim, CX - 0.4, y, 1.4, 1.2); } }
+    else if (S === "hielo") { R(g, "#e8f4ff", x0 + sx, hemY, x1 - x0, 2); R(g, "#ffffff", x0 + sx, hemY, x1 - x0, 1); if (!back) { R(g, P.trim, CX - 0.2, 24.6, 1, 4.4); R(g, P.trim, CX - 1.6, 26, 3.6, 1); } }
+    else if (S === "oscuridad") { for (let x = x0 + 1 + sx; x < x1 - 1; x += 2.8) R(g, P.glow, x, hemY, 1, 2.4); R(g, P.trim, x0 + sx, hemY - 1, x1 - x0, 1); if (!back) { R(g, P.glow, CX - 0.4, 44, 1, 2); R(g, P.glow, CX - 1.4, 46, 3, 1); R(g, P.glow, CX - 0.4, 48, 1, 3); R(g, P.glow, CX + 1.6, 49, 1, 1); R(g, P.glow, CX - 2.4, 47, 1, 1); } }
+    else if (S === "luz") { R(g, P.trim, x0 + sx, hemY, x1 - x0, 1.4); if (!back) { Poly(g, "#6ab0e8", [[CX - tw + 0.4, 22.6], [CX - tw + 2.6, 22], [CX + ww + 1, 32], [CX + ww - 0.4, 33.4]]); Poly(g, P.trim, [[CX - tw + 2.6, 22], [CX - tw + 3.6, 22.2], [CX + ww + 1.4, 33], [CX + ww + 1, 32]]); } }
+    else { for (let x = x0 + 0.4 + sx, i = 0; x < x1 - 2; x += 2.6, i++) Poly(g, i % 2 ? "#74b850" : "#3a7a2a", [[x, hemY], [x + 2.6, hemY], [x + 1.3, hemY + 3]]); if (!back) Poly(g, "#6a4420", [[CX - tw + 0.6, 22.6], [CX - tw + 2, 22.2], [CX + ww + 0.6, 32.4], [CX + ww - 0.8, 33]]); }
+    R(g, P.belt, CX - ww - 0.6, 32.4, ww * 2 + 1.2, 1.4); if (!back) R(g, P.trim, CX - 1, 32.2, 2, 1.8);
+    // brazos finos pegados al cuerpo
+    const ty = cast ? 12 : 17;
+    const arm = (xs, xh, up) => {
+      const d = xh > xs ? 1 : -1, pts = up ? [[xs, 22.4], [xs + 2.4 * d, 22], [xh + 1.2 * d, 15.6], [xh - 1.2 * d, 15], [xs - 0.4 * d, 26]] : [[xs, 22.8], [xs + 2.2 * d, 24.4], [xh + 0.6 * d, 34.4], [xh - 1.8 * d, 35.2], [xs - 0.4 * d, 28]];
+      Poly(g, P.robe, pts); Poly(g, P.robeD, [[pts[1][0], pts[1][1] + 1.6], [pts[2][0], pts[2][1]], [pts[3][0], pts[3][1]], [pts[1][0] - 1.2 * d, pts[1][1] + 1.8]]);
+      const cy = up ? 15.4 : 34; R(g, P.trim, xh - 1.8, cy, 3, 1);
+      const hy = up ? 13 : 35.6; El(g, skin, xh, hy + 1, 1.5, 1.6); R(g, sh(skin, -30), xh + 0.4, hy + 1.6, 1, 1);
+    };
+    if (back) { feWeapon(g, P, S, CX - 8.6, ty, o.fl, cast); arm(CX - tw + 0.6, CX - 8.2, cast); arm(CX + tw - 0.6, CX + 7.6, false); }
+    else if (tq) { arm(CX - tw * 0.5, CX - 5.6, false); feWeapon(g, P, S, CX + 9, ty, o.fl, cast); arm(CX + tw - 0.6, CX + 8.6, cast); }
+    else { arm(CX - tw + 0.6, CX - 8, false); feWeapon(g, P, S, CX + 8.6, ty, o.fl, cast); arm(CX + tw - 0.6, CX + 8.2, cast); }
+    g.save(); g.translate(0, 3); feCollar(g, P, S, hx, back); feHead(g, S, P, L, view, o, hx); g.restore();
+    g.restore();
+    if (st) drawFeet();
+  }
+
   // ---------- cuadros en cache + contorno de tinta ----------
   function ink(c) {
     const w = c.width, h = c.height, id = c.getContext("2d").getImageData(0, 0, w, h), d = id.data, W2 = w + 2, H2 = h + 2, out = new ImageData(W2, H2), o = out.data;
@@ -327,7 +477,7 @@
       if (at(x, y) >= 200) continue; let best = -1;
       for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (at(x + dx, y + dy) >= 200) best = ((y + dy) * w + x + dx) * 4;
       if (best < 0) continue; const j = ((y + 1) * W2 + x + 1) * 4;
-      o[j] = d[best] * 0.34 + 24; o[j + 1] = d[best + 1] * 0.28 + 6; o[j + 2] = d[best + 2] * 0.3 + 10; o[j + 3] = 255;
+      o[j] = d[best] * 0.16 + 14; o[j + 1] = d[best + 1] * 0.14 + 12; o[j + 2] = d[best + 2] * 0.18 + 20; o[j + 3] = 255;
     }
     return mk(W2, H2, g => g.putImageData(out, 0, 0));
   }
@@ -336,24 +486,40 @@
     const key = [school, L.g, L.s, L.e, L.hs, L.hc, L.x, v.b || "", v.h || "", v.w || "", view, st, cast ? 1 : 0, fl, bl].join("|");
     if (cache[key]) return cache[key];
     if (++n > 700) { for (const k in cache) delete cache[k]; n = 0; }
-    const S = school, P = pal(S, v), fn = view === "down" ? front : view === "up" ? back : side;
-    const body = mk(W, H, g => fn(g, S, P, L, { st, cast, fl, bl }));
-    const id = body.getContext("2d").getImageData(0, 0, W, H), d = id.data, sid = new ImageData(W, H);
+    const S = school, P = pal(S, v);
+    const body = mk(FW, FH, g => feBody(g, S, P, L, { st, cast, fl, bl, v }, view));
+    const id = body.getContext("2d").getImageData(0, 0, FW, FH), d = id.data, sid = new ImageData(FW, FH);
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i + 3] < 200) { sid.data[i] = d[i]; sid.data[i + 1] = d[i + 1]; sid.data[i + 2] = d[i + 2]; sid.data[i + 3] = d[i + 3]; d[i + 3] = 0; }
-    const shd = mk(W, H, g => g.putImageData(sid, 0, 0)), solid = mk(W, H, g => g.putImageData(id, 0, 0));
-    const im = mk(W + 2, H + 2, g => { g.drawImage(shd, 1, 1); g.drawImage(ink(solid), 0, 0); }); im.ax = 17; im.ay = 53;
+    const shd = mk(FW, FH, g => g.putImageData(sid, 0, 0)), solid = mk(FW, FH, g => g.putImageData(id, 0, 0));
+    const im = mk(FW + 2, FH + 2, g => { g.drawImage(shd, 1, 1); g.drawImage(ink(solid), 0, 0); }); im.ax = CX + 1; im.ay = 61; im.k = 0.86;
     return (cache[key] = im);
+  }
+  // ---------- hojas PULIDAS A MANO (assets/sprites/pulido/<escuela>.png): si existe, reemplaza al dibujo por codigo de esa escuela ----------
+  // formato: 4 columnas (quieto, paso 1, paso 2, lanzar) x 4 filas (frente, 3/4 frontal, 3/4 trasero, espalda), cuadros de 42 x 66 (se descarga desde tools/taller.html)
+  const PUL = {};
+  const pulReady = Promise.all(Object.keys(BASE).map(k => new Promise(res => { const im = new Image(); im.onload = () => { PUL[k] = im; res(); }; im.onerror = () => res(); im.src = "assets/sprites/pulido/" + k + ".png?v=" + Date.now(); })));
+  function drawPul(g, im, o) {
+    const dir = o.dir || "down", t = o.t || 0, flip = /left$/.test(dir), row = dir === "down" ? 0 : dir === "up" ? 3 : dir.indexOf("up") === 0 ? 2 : 1;
+    const col = o.cast ? 3 : o.moving ? (M.floor(t / 150) % 2 ? 1 : 2) : 0, fw = im.width / 4, fh = im.height / 4, s = (o.scale || SCALE) * 0.86;
+    g.save(); g.imageSmoothingEnabled = false; g.translate(o.x, o.y);
+    if (o.dead) { g.translate(0, -5); g.rotate(-M.PI / 2); g.globalAlpha *= 0.92; }
+    if (flip) g.scale(-1, 1);
+    g.drawImage(im, col * fw, row * fh, fw, fh, -(fw / 2) * s, -(fh - 5) * s, fw * s, fh * s); g.restore();
   }
   const has = school => enabled && !!BASE[school];
   const SCALE = 0.75, TOP = 47;
   function draw(g, school, look, vis, o) {
-    const L = norm(look), v = vis || {}, dir = o.dir || "down", flip = dir === "left", view = flip ? "right" : dir, t = o.t || 0;
-    const st = o.moving ? (M.floor(t / 150) % 2 ? 1 : 2) : 0, fl = M.floor(t / 180) % 2, bl = (t % 4800) > 4650 ? 1 : 0;
-    const im = frame(school, L, v, view, st, !!o.cast, fl, bl), s = o.scale || SCALE;
+    if (PUL[school]) return drawPul(g, PUL[school], o);
+    const L = norm(look), v = vis || {}, dir = o.dir || "down", flip = /left$/.test(dir), view = dir === "up" ? "up" : dir === "down" ? "down" : dir.indexOf("up") === 0 ? "ur" : "right", t = o.t || 0;
+    const st = o.moving ? [1, 3, 2, 4][M.floor(t / 130) % 4] : 0, fl = M.floor(t / 180) % 2, bl = (t % 4800) > 4650 ? 1 : 0;
+    const im = frame(school, L, v, view, st, !!o.cast, fl, bl), s = (o.scale || SCALE) * (im.k || 1);
     g.save(); g.imageSmoothingEnabled = false; g.translate(o.x, o.y);
     if (o.dead) { g.translate(0, -5); g.rotate(-M.PI / 2); g.globalAlpha *= 0.92; }
     if (flip) g.scale(-1, 1);
     g.drawImage(im, -im.ax * s, -im.ay * s, im.width * s, im.height * s); g.restore();
   }
-  window.ArcPixel = { draw, has, OPT, DEF, LEN, norm, random, setEnabled, SCALE, TOP, get enabled() { return enabled; } };
+  const CM = window.ChibiMago;                                  // estilo chibi (client/chibi.js): reemplaza al dibujo anterior
+  window.ArcPixel = CM
+    ? { ready: pulReady, draw: CM.draw, frameOf: (school, look, vis, view, st, cast) => CM.frame(school, look, view === "up" ? "back" : view === "down" ? "front" : "side", st ? (st % 2 ? 1 : 2) : 0, cast), has, OPT: CM.OPT, DEF: CM.DEF, LEN, norm: CM.norm, random: CM.random, setEnabled, SCALE: 0.75, TOP: CM.TOP, get enabled() { return enabled; } }
+    : { ready: pulReady, draw, frameOf: (school, look, vis, view, st, cast, fl) => frame(school, norm(look), vis || {}, view, st, !!cast, fl || 0, 0), has, OPT, DEF, LEN, norm, random, setEnabled, SCALE, TOP, get enabled() { return enabled; } };
 })();

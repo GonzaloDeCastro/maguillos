@@ -2,7 +2,9 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>if (matchMedia("(pointer: coarse)").matches || /[?&]mobile=1/.test(location.search)) document.documentElement.classList.add("touch");</script>
 <title>Arcanos</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20rx=%2212%22%20fill=%22%23201436%22/%3E%3Cpath%20d=%22M32%205L36%2024L55%2026L40%2038L45%2057L32%2046L19%2057L24%2038L9%2026L28%2024Z%22%20fill=%22%23b36bff%22%20stroke=%22%23ffe27a%22%20stroke-width=%223%22%20stroke-linejoin=%22round%22/%3E%3Ccircle%20cx=%2232%22%20cy=%2232%22%20r=%225%22%20fill=%22%23ffe27a%22/%3E%3C/svg%3E">
 <meta name="theme-color" content="#120c1e">
@@ -37,9 +39,11 @@
   #hpF { background: linear-gradient(180deg, #e05050, #902020); } #mpF { background: linear-gradient(180deg, #5090e8, #204a98); } #xpF { background: linear-gradient(180deg, #e8c050, #98701a); } .bar.xp { height: 5px; }
   #mini { position: absolute; right: 8px; top: 8px; width: 192px; height: 144px; image-rendering: pixelated; border: 2px solid #5a4a7a; background: #000; }
   #safe { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(40,120,70,.85); border: 2px solid #9af0b0; padding: 3px 14px; border-radius: 12px; font-size: 13px; letter-spacing: 2px; }
-  #hotbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 8px; }
-  .slot { position: relative; width: 92px; height: 60px; background: rgba(16,10,30,.88); border: 2px solid var(--c); border-radius: 6px; padding: 4px 5px; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
-  .slot b { font-size: 12px; } .slot small { color: #9ac8ff; font-size: 11px; } .slot .k { position: absolute; right: 5px; top: 2px; color: var(--c); font-weight: bold; }
+  #hotbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 10px; }
+  .slot { position: relative; width: 166px; height: 62px; background: rgba(16,10,30,.88); border: 2px solid var(--c); border-radius: 6px; padding: 4px 5px; cursor: pointer; overflow: hidden; display: flex; flex-direction: row; align-items: center; gap: 7px; }
+  .slot .ic { width: 38px; height: 38px; flex: none; image-rendering: pixelated; border-radius: 4px; position: relative; z-index: 1; } .slot .tx { display: flex; flex-direction: column; flex: 1; min-width: 0; padding-right: 12px; position: relative; z-index: 1; } .slot b { line-height: 1.1; }
+  #stip .ic { width: 28px; height: 28px; image-rendering: pixelated; vertical-align: middle; margin-right: 6px; border-radius: 3px; }
+  .slot b { font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; } .slot small { color: #9ac8ff; font-size: 10px; } .slot .k { position: absolute; right: 5px; top: 2px; color: var(--c); font-weight: bold; }
   .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.65); height: 0; } .slot.nomana { filter: grayscale(.8) brightness(.7); }
   #feed { position: absolute; left: 8px; bottom: 80px; width: 340px; font-size: 12px; text-shadow: 1px 1px 2px #000; pointer-events: none !important; }
   #feed div { transition: opacity 2s; } #feed div.old { opacity: .35; }
@@ -96,6 +100,70 @@
   .sw { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #3a2a4a; cursor: pointer; display: inline-block; } .sw:hover { border-color: #fff; } .sw.sel { border-color: #ffe27a; box-shadow: 0 0 6px #ffe27a; }
   #schools { grid-template-columns: repeat(5, 1fr); }
   .chars .del { width: auto !important; left: auto !important; }
+  #tgt { position: absolute; right: 8px; top: 164px; width: 196px; background: rgba(16,10,30,.88); border: 2px solid #8a6ad0; border-radius: 6px; padding: 6px 8px; font-size: 12px; line-height: 1.45; pointer-events: none !important; }
+  #tgt .bar.tb { height: 14px; margin: 4px 0 5px; } #tgt .bar.tb i { background: linear-gradient(180deg, #e05050, #902020); } #tgt .bar.tb span { top: 0; font-size: 11px; } #tgt small { font-size: 11px; }
+  #stip { position: absolute; width: 270px; background: rgba(16,10,30,.97); border: 2px solid #ffe27a; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; pointer-events: none !important; z-index: 15; box-shadow: 0 0 14px #000; }
+  #stip b { color: #ffe27a; font-size: 14px; } #stip .stars { color: #ffd45a; letter-spacing: 1px; } #stip .foot { color: #9ac8ff; margin-top: 4px; } #stip .next { color: #7aff8a; margin-top: 3px; border-top: 1px solid #3a2a5a; padding-top: 3px; }
+  #talkBtn { position: absolute; right: 8px; bottom: 98px; padding: 8px 12px; background: rgba(16,10,30,.9); color: #ffb0ff; border: 2px solid #5a4a7a; border-radius: 6px; }
+  #talkBox { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); width: 440px; background: rgba(16,10,30,.96); border: 2px solid #b36bff; border-radius: 8px; padding: 10px; z-index: 12; box-shadow: 0 0 18px #000; }
+  #talkBox .th { display: flex; gap: 10px; align-items: center; position: relative; } #talkBox .th canvas { width: 40px; height: 60px; image-rendering: pixelated; flex: none; background: radial-gradient(circle at 50% 70%, #3a2c5a, #140e24); border-radius: 6px; }
+  #talkBox .tn b { color: #ffe27a; font-size: 16px; } #talkBox u { position: absolute; right: 2px; top: -2px; text-decoration: none; color: #ff8a8a; font-size: 22px; cursor: pointer; }
+  #talkLog { margin: 8px 0; max-height: 170px; min-height: 40px; overflow: auto; font-size: 13px; line-height: 1.4; } #talkLog .m { padding: 4px 8px; margin: 3px 0; border-radius: 6px; } #talkLog .m.me { background: #2a2050; text-align: right; color: #cfe0ff; } #talkLog .m.mage { background: #3a2250; border-left: 3px solid #ffe27a; }
+  #talkQ { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; } #talkQ button { padding: 3px 8px; font-size: 11px; background: #1a1230; color: #d8d0f0; border: 1px solid #5a4a7a; border-radius: 12px; } #talkQ button:hover { border-color: #ffe27a; color: #fff; }
+  #talkIn { width: 100%; padding: 7px; font-size: 13px; background: #1a1230; color: #fff; border: 2px solid #5a4a7a; border-radius: 4px; box-sizing: border-box; }
+
+  /* ---------- texturas de interfaz: grano de piedra, biseles y brillos (solo apariencia) ---------- */
+  :root { --noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96'><filter id='n' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .075 0'/></filter><rect width='96' height='96' filter='url(%23n)'/></svg>"); --lit: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,0) 38%, rgba(0,0,0,.28)); }
+  #hudL, #inv, #party, #score, #invBtn, #partyBtn, #chatIn, #hint, .slot, #mini, .it, .pm, .card, #endBox .endin { background-image: var(--noise), var(--lit); }
+  #hudL, #inv, #party, #score, #invBtn, #partyBtn, #hint, .slot { box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 -2px 0 rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.35), 0 3px 8px rgba(0,0,0,.55); }
+  .it, .pm { box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 -1px 0 rgba(0,0,0,.4); }
+  #stage { box-shadow: 0 0 40px rgba(0,0,0,.7), 0 0 0 2px #1a1230, inset 0 0 0 1px #8a6ad0; border-color: #6a5a90; }
+  #mini { box-shadow: inset 0 0 0 1px #000, 0 2px 6px rgba(0,0,0,.6); }
+  .card { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 -2px 0 rgba(0,0,0,.4); } .card.sel { box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 0 14px var(--c); }
+  .go { box-shadow: inset 0 2px 0 rgba(255,255,255,.38), inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 #1a0c33, 0 5px 8px rgba(0,0,0,.5); text-shadow: 0 1px 0 rgba(0,0,0,.6); }
+  .go:not(:disabled):active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(255,255,255,.2), inset 0 -2px 0 rgba(0,0,0,.35), 0 1px 0 #1a0c33; }
+  .ghost { box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 -2px 0 rgba(0,0,0,.35); }
+  .bar { box-shadow: inset 0 2px 3px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.12); }
+  .bar i { position: relative; }
+  .bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.4) 0 2px, rgba(255,255,255,0) 2px 45%, rgba(0,0,0,.28) 100%), repeating-linear-gradient(90deg, rgba(0,0,0,.16) 0 1px, transparent 1px 6px); pointer-events: none; }
+  .slot .ic, #stip .ic, .it img { box-shadow: 0 0 0 1px rgba(0,0,0,.6), inset 0 0 6px rgba(0,0,0,.5); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.14), rgba(0,0,0,.35)); }
+  .slot:hover { filter: brightness(1.18); }
+
+  /* ---------- modo celular / tablet (html.touch) ---------- */
+  #tzone, #joyBase, #rot, .tbtn { display: none; }
+  html.touch, html.touch body { overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  html.touch #stage { border-width: 0; box-shadow: none; }
+  html.touch #tzone { display: block; position: absolute; inset: 0; touch-action: none; }
+  html.touch #joyBase { display: block; position: absolute; width: 108px; height: 108px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); pointer-events: none; z-index: 6; }
+  html.touch #joyBase[hidden] { display: none !important; }
+  html.touch #joyKnob { position: absolute; left: 31px; top: 31px; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,226,122,.55); border: 2px solid rgba(255,255,255,.7); }
+  html.touch .tbtn { display: block; position: absolute; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #8a6ad0; background: rgba(16,10,30,.8); color: #ffe27a; font: bold 15px system-ui, sans-serif; padding: 0; z-index: 7; }
+  html.touch #tE { right: 12px; bottom: 150px; width: 48px; height: 48px; font-size: 18px; }
+  html.touch #tPause { right: 8px; top: 86px; width: 34px; height: 34px; font-size: 12px; }
+  html.touch #tChat { right: 48px; top: 86px; width: 34px; height: 34px; font-size: 14px; }
+  html.touch #hudL { width: 150px; padding: 4px 6px; left: 6px; top: 6px; } html.touch #hName { font-size: 12px; } html.touch #hInfo, html.touch #hGold { font-size: 10px; }
+  html.touch .bar { height: 10px; margin-top: 3px; } html.touch .bar span { font-size: 9px; }
+  html.touch #mini { width: 96px; height: 72px; right: 6px; top: 6px; }
+  html.touch #help, html.touch #hint { display: none; }
+  html.touch #safe { top: 4px; font-size: 10px; padding: 1px 8px; }
+  html.touch #score { top: 28px; min-width: 150px; font-size: 11px; padding: 2px 8px; }
+  html.touch #feed { left: 6px; bottom: 6px; width: 190px; font-size: 10px; }
+  html.touch #chatIn { left: 6px; bottom: 6px; width: 190px; font-size: 14px; z-index: 8; }
+  html.touch #hotbar { left: auto; right: 12px; bottom: 10px; transform: none; display: grid; grid-template-columns: repeat(2, 58px); gap: 8px; }
+  html.touch .slot { width: 58px; height: 58px; padding: 3px; justify-content: center; border-radius: 50%; }
+  html.touch .slot .tx { display: none; } html.touch .slot .ic { width: 42px; height: 42px; border-radius: 50%; } html.touch .slot .k { right: 7px; top: 1px; font-size: 10px; }
+  html.touch #invBtn, html.touch #partyBtn, html.touch #talkBtn { right: auto; left: 206px; bottom: auto; padding: 4px 8px; font-size: 11px; border-radius: 14px; }
+  html.touch #invBtn { top: 8px; } html.touch #talkBtn { top: 36px; } html.touch #partyBtn { top: 64px; }
+  html.touch #inv { right: 8px; left: 8px; bottom: 8px; top: 8px; width: auto; max-height: none; z-index: 9; }
+  html.touch #party { left: 8px; right: 8px; top: 8px; width: auto; max-height: 90%; z-index: 9; }
+  html.touch #tgt { top: 6px; }
+  html.touch #audioBtns { top: auto; bottom: 8px; right: auto; left: 50%; transform: translateX(-50%); z-index: 4; gap: 4px; } html.touch #audioBtns button { padding: 3px 6px; font-size: 10px; border-width: 1px; opacity: .8; }
+  html.touch #deadBox h2 { font-size: 22px; } html.touch #deadBox .dchoice { width: 240px; gap: 5px; margin-top: 6px; } html.touch #deadBox .dchoice button { font-size: 13px; padding: 6px; } html.touch #deadBox.stay { padding-bottom: 8px; }
+  html.touch #menuBody { width: 98%; padding: 6px; } html.touch #menuBody h1 { font-size: 22px; letter-spacing: 3px; }
+  html.touch #schools { grid-template-columns: repeat(5, 1fr); gap: 4px; } html.touch .card { padding: 4px 3px; font-size: 10px; } html.touch .card canvas { width: 40px; height: 60px; } html.touch .card b { font-size: 12px; }
+  html.touch #cwrap { flex-wrap: wrap; } html.touch #pvLook { width: 150px; height: 190px; }
+  html.touch #rot { display: none; }
+  @media (orientation: portrait) { html.touch #rot { display: flex; position: fixed; inset: 0; z-index: 100; background: #0c0814; color: #ffe27a; font-size: 20px; align-items: center; justify-content: center; text-align: center; line-height: 1.6; } html.touch #stage { visibility: hidden; } }
 </style>
 </head>
 <body>
@@ -114,7 +182,11 @@
     <div id="feed"></div>
     <input id="chatIn" maxlength="120" placeholder="Enter para chatear" autocomplete="off">
     <div id="hotbar"></div>
+    <div id="tgt" hidden></div>
+    <div id="stip" hidden></div>
     <button id="invBtn">Mochila (I)</button>
+    <button id="talkBtn">Hablar (T)</button>
+    <div id="talkBox" hidden><div class="th"><canvas id="talkFace" width="64" height="96"></canvas><div class="tn"><b id="talkName"></b><div class="dim" id="talkSub"></div><div class="dim" style="font-size:11px">Tu mago piensa por sí mismo: preguntale lo que quieras.</div></div><u id="talkX" title="Cerrar">×</u></div><div id="talkLog"></div><div id="talkQ"></div><input id="talkIn" maxlength="100" placeholder="Escribile a tu mago y apretá Enter…" autocomplete="off"></div>
     <button id="partyBtn">Grupo (G)</button>
     <div id="party" hidden><div id="partyBody"></div></div>
     <div id="inv" hidden><h3>Equipo</h3><div id="stats"></div><div id="eq"></div><h3 style="margin-top:10px">Mochila <span class="dim">(clic: equipar · × tirar)</span></h3><div id="bag"></div></div>
@@ -127,13 +199,19 @@
   <div id="menu"><div id="menuBody"></div></div>
   <div id="audioBtns"><button id="aMus" title="Música (M)">♪ Música</button><button id="aSfx" title="Sonido (N)">🔊 Sonido</button><button id="aStyle" title="Cambiar el estilo de dibujo de los magos">✦ Estilo</button></div>
 </div>
-<script src="shared/data.js?v=20261123i"></script>
-<script src="shared/sim.js?v=20261123i"></script>
-<script src="client/audio.js?v=20261123i"></script>
-<script src="client/mages.js?v=20261123i"></script>
-<script src="client/pixelmago.js?v=20261123i"></script>
-<script src="client/render.js?v=20261123i"></script>
-<script src="client/net.js?v=20261123i"></script>
-<script src="client/game.js?v=20261123i"></script>
+<script src="shared/data.js?v=20261123A"></script>
+<script src="shared/sim.js?v=20261123D"></script>
+<script src="client/audio.js?v=20261123A"></script>
+<script src="client/mages.js?v=20261123A"></script>
+<script src="client/chibi.js?v=20261123J"></script>
+<script src="client/pixelmago.js?v=20261123J"></script>
+<script src="client/itemart.js?v=20261123A"></script>
+<script src="client/render.js?v=20261123D"></script>
+<script src="client/monsters.js?v=20261123A"></script>
+<script src="client/icons.js?v=20261123A"></script>
+<script src="client/mago.js?v=20261123A"></script>
+<script src="client/net.js?v=20261123A"></script>
+<script src="client/game.js?v=20261123F"></script>
+<script src="client/touch.js?v=20261123A"></script>
 </body>
 </html>

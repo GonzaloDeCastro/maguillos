@@ -17,19 +17,133 @@
   function speckle(g, v, base, c1, c2, n) { R(g, base, 0, 0, 16, 16); for (let i = 0; i < n; i++) { const x = Math.floor(D.hash2(i, v, 5) * 15), y = Math.floor(D.hash2(i, v, 9) * 15); R(g, i % 2 ? c1 : c2, x, y, i % 3 ? 1 : 2, 1); } }
   function build() {
     if (tiles.grass) return tiles;
-    tiles.grass = [0, 1, 2].map(v => mk(16, 16, g => speckle(g, v, "#78b850", "#68a844", "#8cc860", 11)));
-    tiles.flower = [0, 1].map(v => mk(16, 16, g => { speckle(g, v + 7, "#78b850", "#68a844", "#8cc860", 8); [["#ffd84a", 4, 5], ["#ffffff", 10, 9], ["#f2a3b8", 6, 12]].forEach(([c, x, y], i) => { R(g, c, x + v * (i % 2), y, 2, 2); R(g, "#e08a20", x + 0 + v * (i % 2), y, 1, 1); }); }));
-    tiles.tree = mk(16, 16, g => { speckle(g, 3, "#78b850", "#68a844", "#8cc860", 6); R(g, "#5a3a20", 7, 10, 3, 6); R(g, "#7a5230", 7, 10, 1, 6); g.fillStyle = "#1f6a2a"; g.beginPath(); g.ellipse(8, 7, 7.5, 7, 0, 0, 7); g.fill(); g.fillStyle = "#2f8a38"; g.beginPath(); g.ellipse(7, 6, 6, 5.5, 0, 0, 7); g.fill(); g.fillStyle = "#4aa850"; g.beginPath(); g.ellipse(5.5, 4.5, 3, 2.6, 0, 0, 7); g.fill(); });
-    tiles.water = [0, 1].map(f => mk(16, 16, g => { R(g, "#3a78d0", 0, 0, 16, 16); R(g, "#2f66b8", 0, 12, 16, 4); for (let i = 0; i < 4; i++) { const x = (i * 5 + f * 3) % 14; R(g, "#7ab4f0", x, 3 + i * 3, 4, 1); } }));
-    tiles.path = mk(16, 16, g => { speckle(g, 4, "#c8a868", "#b69456", "#d8bc80", 12); });
-    tiles.floor = mk(16, 16, g => { R(g, "#c8c0b0", 0, 0, 16, 16); R(g, "#aaa294", 0, 7, 16, 1); R(g, "#aaa294", 7, 0, 1, 16); R(g, "#dcd4c4", 0, 0, 7, 1); R(g, "#dcd4c4", 8, 8, 8, 1); });
+    const H = (a, b, s) => D.hash2(a, b, s), PX = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w || 1, h || 1); };
+    // ---------- pasto: 4 tonos, parches, briznas con luz y sombra ----------
+    const GR = { d: "#2a5a22", m: "#3b6e2c", l: "#468036", h: "#5a9444" };       // pasto oscuro: asi los magos y los objetos resaltan
+    const grassBase = (g, v) => {
+      R(g, GR.m, 0, 0, 16, 16);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const n = H(x, y, v * 7 + 3), p = H(x >> 2, y >> 2, v + 11), p2 = H((x + 2) >> 2, (y + 1) >> 2, v + 29);
+        if (p > 0.5 && n > 0.22) PX(g, GR.d, x, y); else if (p2 < 0.42 && n > 0.4) PX(g, GR.l, x, y); else if (n > 0.93) PX(g, GR.d, x, y); else if (n < 0.06) PX(g, GR.h, x, y);
+      }
+      for (let i = 0; i < 6; i++) { const x = 1 + Math.floor(H(i, v, 41) * 13), y = 2 + Math.floor(H(i, v, 43) * 12); PX(g, GR.h, x, y, 1, 1); PX(g, GR.l, x, y + 1, 1, 1); PX(g, GR.d, x + 1, y + 1, 1, 1); }
+    };
+    tiles.grass = [0, 1, 2].map(v => mk(16, 16, g => grassBase(g, v)));
+    tiles.flower = [0, 1].map(v => mk(16, 16, g => { grassBase(g, v + 7); [["#ffd84a", 4, 5], ["#ffffff", 10, 9], ["#f2a3b8", 6, 12], ["#b8a0f0", 12, 3]].forEach(([c, x, y], i) => { const X = x + v * (i % 2); PX(g, c, X, y - 1); PX(g, c, X - 1, y); PX(g, c, X + 1, y); PX(g, c, X, y + 1); PX(g, "#e08a20", X, y); PX(g, "#3a7a2a", X, y + 2, 1, 1); }); }));
+    const base = (g, v) => grassBase(g, v);
+    const ball2 = (g, c, x, y, rx, ry) => { g.fillStyle = shade(c, -45); g.beginPath(); g.ellipse(x, y + 0.7, rx, ry, 0, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx - 0.5, ry - 0.5, 0, 0, 7); g.fill(); g.fillStyle = shade(c, 38); g.beginPath(); g.ellipse(x - rx * 0.35, y - ry * 0.4, rx * 0.4, ry * 0.35, 0, 0, 7); g.fill(); };
+    // copa con hojas: sombreado por pixel (luz arriba-izquierda) + ruido, contorno oscuro
+    const blob = (g, cx, cy, rx, ry, pal, s) => {
+      for (let y = Math.floor(cy - ry) - 1; y <= Math.ceil(cy + ry) + 1; y++) for (let x = Math.floor(cx - rx) - 1; x <= Math.ceil(cx + rx) + 1; x++) {
+        const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, r = dx * dx + dy * dy; if (r > 1.18) continue;
+        if (r > 1) { PX(g, pal[0], x, y); continue; }
+        const l = -0.55 * dx - 0.75 * dy + (H(x, y, s) - 0.5) * 0.9;
+        PX(g, l > 0.72 ? pal[4] : l > 0.18 ? pal[3] : l > -0.5 ? pal[2] : pal[1], x, y);
+      }
+    };
+    const LEAF = ["#143e1c", "#1d5a28", "#2a7a36", "#3f9a46", "#66b85c"], LEAF2 = ["#173f24", "#21602f", "#2f823d", "#47a24d", "#74c066"], BUSH = ["#1c4a22", "#2a6a30", "#3a8a3c", "#52a84c", "#7cc66a"];
+    const trunk = (g, x, y, h) => { PX(g, "#3a2412", x - 1, y, 4, h); PX(g, "#5a3a1e", x, y, 2, h); PX(g, "#7a5230", x, y, 1, h - 1); PX(g, "#2a180c", x + 2, y + 2, 1, h - 2); PX(g, "#3a2412", x - 2, y + h - 1, 6, 1); };
+    const shadowE = (g, cx, cy, rx, ry, a) => { g.fillStyle = "rgba(10,40,10," + a + ")"; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); };
+    tiles.tree = [
+      mk(16, 16, g => { base(g, 3); shadowE(g, 8, 14, 7, 2.4, 0.32); trunk(g, 7, 9, 6); blob(g, 8, 6.2, 7.2, 6, LEAF, 1); blob(g, 5.2, 5, 4.4, 3.8, LEAF2, 2); blob(g, 11, 6.4, 3.8, 3.4, LEAF, 3); PX(g, "#9ad88a", 4, 3, 2, 1); PX(g, "#9ad88a", 7, 2, 1, 1); }),
+      mk(16, 16, g => {
+        base(g, 5); shadowE(g, 8, 14.4, 6, 1.9, 0.32); trunk(g, 7, 12, 4);
+        for (let i = 0; i < 3; i++) {
+          const yb = 11 - i * 3.8, w = 7 - i * 1.7, top = yb - 5;
+          for (let y = Math.floor(top); y <= Math.ceil(yb); y++) {
+            const t = (y + 0.5 - top) / (yb - top); if (t < 0 || t > 1) continue; const hw = t * w;
+            for (let x = Math.floor(8 - hw) - 1; x <= Math.ceil(8 + hw); x++) {
+              const dx = (x + 0.5 - 8) / Math.max(hw, 0.5); if (Math.abs(dx) > 1.15) continue;
+              if (Math.abs(dx) > 1 || t > 0.94) { PX(g, "#0e3018", x, y); continue; }
+              const l = -0.7 * dx + (H(x, y, 20 + i) - 0.5) * 0.9 - t * 0.2;
+              PX(g, l > 0.35 ? "#4aa05a" : l > -0.15 ? "#2f7e44" : l > -0.6 ? "#226a38" : "#175028", x, y);
+            }
+          }
+        }
+      }),
+      mk(16, 16, g => { base(g, 7); shadowE(g, 8, 13.6, 7, 2.2, 0.3); blob(g, 5, 10, 4.6, 3.8, BUSH, 4); blob(g, 11, 9.4, 4.8, 4.2, BUSH, 5); blob(g, 8, 7, 4.8, 3.8, BUSH, 6); PX(g, "#e04a5a", 5, 9, 2, 2); PX(g, "#ff8a96", 5, 9); PX(g, "#e04a5a", 11, 10, 2, 2); PX(g, "#ff8a96", 11, 10); PX(g, "#ffd84a", 9, 6, 2, 2); PX(g, "#fff3a0", 9, 6); })
+    ];
+    const stone = (g, cx, cy, rx, ry, pal) => {      // roca facetada: luz arriba-izquierda, cara oscura abajo-derecha
+      for (let y = Math.floor(cy - ry) - 1; y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx) - 1; x <= Math.ceil(cx + rx); x++) {
+        const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, r = dx * dx + dy * dy; if (r > 1.2) continue; if (r > 1) { PX(g, pal[0], x, y); continue; }
+        const l = -0.6 * dx - 0.8 * dy + (H(x, y, 77) - 0.5) * 0.5; PX(g, l > 0.55 ? pal[4] : l > 0.1 ? pal[3] : l > -0.45 ? pal[2] : pal[1], x, y);
+      }
+    };
+    const ROCK = ["#3c3c46", "#6a6a74", "#8a8a94", "#a8a8b2", "#c8c8d0"];
+    tiles.deco = {                                           // adornos sobre el pasto (sin colision)
+      rock: mk(16, 16, g => { shadowE(g, 8, 12.6, 6, 1.8, 0.28); stone(g, 7, 10, 4.2, 3, ROCK); stone(g, 11.4, 11.2, 2.6, 1.9, ROCK); PX(g, "#4a4a54", 6, 10, 2, 1); PX(g, "#5a8a48", 3, 12, 2, 1); }),
+      mush: mk(16, 16, g => { shadowE(g, 8, 13, 5, 1.4, 0.25); PX(g, "#d8c8a8", 7, 10, 2, 3); PX(g, "#f0e4c8", 7, 10, 1, 3); g.fillStyle = "#b8302c"; g.beginPath(); g.ellipse(8, 10, 3.8, 2.8, 0, Math.PI, 0); g.fill(); g.fillStyle = "#e0483e"; g.beginPath(); g.ellipse(7.4, 9.6, 3, 2, 0, Math.PI, 0); g.fill(); PX(g, "#fff", 6, 8); PX(g, "#fff", 9, 9); PX(g, "#fff", 7, 9); PX(g, "#d8c8a8", 12, 12, 1, 2); g.fillStyle = "#c8782e"; g.beginPath(); g.ellipse(12, 11.6, 2.2, 1.4, 0, Math.PI, 0); g.fill(); PX(g, "#e89a4a", 11, 11); }),
+      tuft: [0, 1].map(v => mk(16, 16, g => { const c = ["#23561f", "#2f6e2a", "#3f8434", "#559a40"]; for (let i = 0; i < 7; i++) { const x = 2 + i * 1.9 + v, h = 3 + ((i * 7 + v * 3) % 4), ph = i % 2 ? 1 : -1; for (let t = 0; t < h; t++) { PX(g, c[Math.min(3, 1 + Math.floor(t * 3 / h))], Math.round(x + ph * (t > h - 2 ? 1 : 0)), 13 - t); } PX(g, c[0], Math.round(x) + 1, 13); } })),
+      bloom: mk(16, 16, g => { PX(g, "#2f7a2c", 4, 9, 1, 4); PX(g, "#2f7a2c", 10, 7, 1, 6); PX(g, "#4a9a3a", 3, 11, 1, 1); PX(g, "#4a9a3a", 11, 10, 1, 1); PX(g, "#fff", 3, 8, 3, 1); PX(g, "#fff", 4, 7, 1, 3); PX(g, "#ffd84a", 4, 8, 1, 1); PX(g, "#f2a3b8", 9, 6, 3, 1); PX(g, "#f2a3b8", 10, 5, 1, 3); PX(g, "#ffe27a", 10, 6, 1, 1); PX(g, "#c8c0e8", 7, 10); PX(g, "#fff", 6, 11); })
+    };
+    tiles.edge = {};                                         // bordes: espuma del agua y pasto sobre el camino
+    const mkEdge = (fn) => ({ up: mk(16, 16, g => fn(g, 0)), down: mk(16, 16, g => fn(g, 1)), left: mk(16, 16, g => fn(g, 2)), right: mk(16, 16, g => fn(g, 3)) });
+    const place = (g, side, x, y, w, h, c) => { g.fillStyle = c; const X = side === 2 ? y : side === 3 ? 15 - y - h + 1 : x, Y = side === 0 ? y : side === 1 ? 15 - y - h + 1 : x, WW = side > 1 ? h : w, HH = side > 1 ? w : h; g.fillRect(X, Y, WW, HH); };
+    tiles.edge.foam = mkEdge((g, s) => { for (let x = 0; x < 16; x++) { place(g, s, x, 0, 1, 2 + (D.hash2(x, s, 31) > 0.6 ? 1 : 0), "#e8f6ff"); place(g, s, x, 2, 1, 1, "#9ad0f4"); } for (let x = 0; x < 16; x += 4) place(g, s, x, 3, 2, 1, "#5a98e0"); });
+    tiles.edge.shore = mkEdge((g, s) => { for (let x = 0; x < 16; x++) place(g, s, x, 0, 1, 1 + (D.hash2(x, s, 33) > 0.5 ? 1 : 0), "#d8c890"); });
+    tiles.edge.grass = mkEdge((g, s) => { for (let x = 0; x < 16; x++) { const h = 1 + Math.floor(D.hash2(x, s, 35) * 3); place(g, s, x, 0, 1, h, "#468036"); if (h > 1) place(g, s, x, h - 1, 1, 1, "#356a2a"); } });
+    tiles.edge.wall = mk(16, 16, g => { R(g, "#14101c", 0, 0, 16, 3); R(g, "rgba(10,0,20,.5)", 0, 3, 16, 3); });
+    tiles.torch = [0, 1, 2].map(f => mk(16, 16, g => { R(g, "#5a4a3a", 7, 8, 2, 6); R(g, "#3a2a1a", 6, 7, 4, 2); g.fillStyle = "rgba(255,160,60,.25)"; g.beginPath(); g.arc(8, 6, 8, 0, 7); g.fill(); g.fillStyle = "#ff6a1a"; g.beginPath(); g.moveTo(5.5, 7); g.lineTo(8, 1 + (f === 1 ? 1 : 0)); g.lineTo(10.5, 7); g.fill(); g.fillStyle = "#ffb030"; g.beginPath(); g.moveTo(6.6, 7); g.lineTo(8, 3 + f % 2); g.lineTo(9.4, 7); g.fill(); R(g, "#fff3a0", 7.4, 5, 1.2, 2); }));
+    tiles.water = [0, 1].map(f => mk(16, 16, g => {           // olas que se repiten sin cortes entre tiles
+      const T2 = Math.PI * 2, ph = f * Math.PI;
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const w = Math.sin((x / 16 * 2 + y / 16) * T2 + ph) + 0.6 * Math.sin((x / 16 - y / 16 * 3) * T2 + ph * 0.5) + (H(x, y, 61) - 0.5) * 0.5;
+        PX(g, w < -1.0 ? "#2a58a6" : w < -0.2 ? "#336cc0" : w < 0.7 ? "#3f80d6" : w < 1.15 ? "#5a9ae8" : "#8ac4f8", x, y);
+      }
+      for (let i = 0; i < 3; i++) { const x = Math.floor(H(i, f, 63) * 13), y = Math.floor(H(i, f, 65) * 14); PX(g, "#e8f6ff", x, y, 2, 1); PX(g, "#bfe0fc", x + 2, y, 1, 1); }
+    }));
+    tiles.path = mk(16, 16, g => {
+      const P = ["#b0904f", "#bf9f5c", "#cdb06c", "#dec486"];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = H(x, y, 14), q = H(x >> 1, y >> 1, 15); PX(g, q > 0.8 ? P[0] : n > 0.86 ? P[0] : n < 0.12 ? P[3] : n < 0.4 ? P[2] : P[1], x, y); }
+      [[3, 4], [10, 3], [6, 10], [12, 11], [2, 12]].forEach(([x, y], i) => { PX(g, "#8a6c38", x, y + 1, 2, 1); PX(g, "#8a6c38", x + 2, y, 1, 1); PX(g, "#9a7c46", x, y, 2, 1); PX(g, "#e8d6a0", x, y, 1, 1); if (i % 2) PX(g, "#a89060", x + 1, y + 1); });
+    });
+    tiles.floor = [0, 1, 2].map(v => mk(16, 16, g => {        // losas 8x8 biseladas con juntas, cada una con su tono
+      const TN = ["#cfc7b6", "#c6beac", "#d4ccbc", "#c2baa8"];
+      for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
+        const t = TN[Math.floor(H(sx, sy, 80 + v) * 4)], x0 = sx * 8, y0 = sy * 8; R(g, t, x0, y0, 8, 8);
+        for (let k = 0; k < 6; k++) PX(g, H(x0 + k, y0, 90 + v) > 0.5 ? "#d9d1c1" : "#bfb7a5", x0 + 1 + Math.floor(H(k, sx + sy, 91 + v) * 6), y0 + 1 + Math.floor(H(k, sy, 92 + v) * 6));
+        R(g, "#e6dfd0", x0, y0, 8, 1); R(g, "#e6dfd0", x0, y0, 1, 8); R(g, "#a39b8a", x0 + 7, y0, 1, 8); R(g, "#a39b8a", x0, y0 + 7, 8, 1);
+      }
+      if (v === 1) { PX(g, "#7e9a62", 11, 2, 3, 1); PX(g, "#98b47c", 12, 3, 1, 1); PX(g, "#7e9a62", 2, 12, 2, 1); }
+      if (v === 2) { PX(g, "#8e8676", 4, 3, 1, 3); PX(g, "#8e8676", 5, 5, 2, 1); PX(g, "#7e9a62", 12, 11, 2, 1); }
+    }));
     tiles.fence = mk(16, 16, g => { R(g, "#c8c0b0", 0, 0, 16, 16); R(g, "#6a4a2a", 1, 3, 3, 13); R(g, "#6a4a2a", 12, 3, 3, 13); R(g, "#9a7a4a", 0, 6, 16, 3); R(g, "#b8965c", 0, 6, 16, 1); R(g, "#7a5a3a", 0, 11, 16, 2); R(g, "#c8a060", 1, 3, 1, 3); R(g, "#c8a060", 12, 3, 1, 3); });
     tiles.statue = mk(16, 16, g => { R(g, "#c8c0b0", 0, 0, 16, 16); R(g, "#8a8478", 3, 11, 10, 5); R(g, "#a8a296", 3, 11, 10, 1); R(g, "#6e6a60", 5, 5, 6, 7); R(g, "#8a8478", 6, 2, 4, 4); R(g, "#6e6a60", 5, 0, 6, 3); R(g, "#8ad8ff", 7, 8, 2, 2); R(g, "#c8f0ff", 7, 8, 1, 1); });
     // mazmorra
-    tiles.dfloor = [0, 1].map(v => mk(16, 16, g => { R(g, "#3a3446", 0, 0, 16, 16); R(g, "#2f2a3a", 0, 7, 16, 1); R(g, "#2f2a3a", 7, 0, 1, 16); for (let i = 0; i < 6; i++) R(g, i % 2 ? "#443d52" : "#2a2634", Math.floor(D.hash2(i, v, 21) * 15), Math.floor(D.hash2(i, v, 23) * 15), 2, 1); if (v) { R(g, "#241f2e", 3, 10, 4, 1); R(g, "#241f2e", 6, 11, 1, 3); } }));
-    tiles.dwall = mk(16, 16, g => { R(g, "#241c30", 0, 0, 16, 16); for (let r = 0; r < 4; r++) { R(g, "#3a2e4a", 0, r * 4, 16, 3); R(g, "#4e4064", 0, r * 4, 16, 1); const o = r % 2 ? 4 : 0; R(g, "#1a1424", o + 7, r * 4, 1, 3); R(g, "#1a1424", o + 15 - 8 * (o ? 1 : 0), r * 4, 1, 3); } });
+    tiles.dfloor = [0, 1].map(v => mk(16, 16, g => {
+      const TN = ["#3c3648", "#363040", "#42394e", "#322c3c"];
+      for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
+        const x0 = sx * 8, y0 = sy * 8; R(g, TN[Math.floor(H(sx, sy, 120 + v) * 4)], x0, y0, 8, 8);
+        for (let k = 0; k < 5; k++) PX(g, H(k, sx * 2 + sy, 121 + v) > 0.5 ? "#4a4258" : "#2a2534", x0 + 1 + Math.floor(H(k, sx, 122 + v) * 6), y0 + 1 + Math.floor(H(k, sy, 123 + v) * 6));
+        R(g, "#4e4660", x0, y0, 8, 1); R(g, "#4e4660", x0, y0, 1, 8); R(g, "#221e2c", x0 + 7, y0, 1, 8); R(g, "#221e2c", x0, y0 + 7, 8, 1);
+      }
+      if (v) { PX(g, "#241f2e", 3, 9, 3, 1); PX(g, "#241f2e", 5, 10, 1, 3); PX(g, "#3a5a48", 11, 4, 2, 1); }
+    }));
+    tiles.dwall = mk(16, 16, g => {
+      R(g, "#1a1424", 0, 0, 16, 16);
+      for (let r = 0; r < 4; r++) {
+        const o = r % 2 ? 4 : 0;
+        for (let b = -1; b < 2; b++) {
+          const x0 = o + b * 8, tone = ["#3a2e4a", "#342a44", "#40345a"][Math.floor(H(b + 3, r, 130) * 3)], xa = Math.max(0, x0), xb = Math.min(16, x0 + 7);
+          if (xb <= xa) continue;
+          R(g, tone, xa, r * 4, xb - xa, 3); R(g, "#54466e", xa, r * 4, xb - xa, 1); R(g, "#2a2036", xa, r * 4 + 2, xb - xa, 1);
+          if (H(b + 3, r, 131) > 0.7) PX(g, "#3e6a52", xa + 2, r * 4 + 1, 2, 1);
+        }
+      }
+    });
     tiles.portal = [0, 1, 2].map(f => mk(16, 16, g => { R(g, "#3a3446", 0, 0, 16, 16); g.fillStyle = "#1a1040"; g.beginPath(); g.ellipse(8, 8, 7, 7, 0, 0, 7); g.fill(); for (let r = 0; r < 3; r++) { g.strokeStyle = ["#b36bff", "#6ab4ff", "#ffffff"][r]; g.globalAlpha = 0.9 - r * 0.2; g.lineWidth = 1; g.beginPath(); g.arc(8, 8, 6 - r * 1.8, f * 1.1 + r, f * 1.1 + r + 4.2); g.stroke(); } g.globalAlpha = 1; R(g, "#fff", 7 + (f === 1 ? 1 : 0), 7, 2, 2); R(g, "#b36bff", 0, 0, 2, 2); R(g, "#b36bff", 14, 14, 2, 2); }));
     tiles.crystal = mk(16, 16, g => { R(g, "#3a3446", 0, 0, 16, 16); g.fillStyle = "#6a3aa8"; g.beginPath(); g.moveTo(8, 0); g.lineTo(13, 6); g.lineTo(11, 15); g.lineTo(5, 15); g.lineTo(3, 6); g.closePath(); g.fill(); g.fillStyle = "#b36bff"; g.beginPath(); g.moveTo(8, 1); g.lineTo(10, 6); g.lineTo(8, 14); g.lineTo(6, 6); g.closePath(); g.fill(); R(g, "#f0d8ff", 7, 3, 1, 4); });
+    // ---------- Tierras Malditas ----------
+    const ashBase = (g, v) => { R(g, "#5c525a", 0, 0, 16, 16); for (let i = 0; i < 12; i++) { const x = Math.floor(D.hash2(i, v, 51) * 15), y = Math.floor(D.hash2(i, v, 53) * 15); R(g, i % 3 ? "#4a424c" : "#6e646e", x, y, i % 2 ? 2 : 1, 1); } if (v === 1) { R(g, "#3a3440", 3, 9, 5, 1); R(g, "#3a3440", 7, 10, 1, 3); } if (v === 2) R(g, "#ff6a1a", 11, 4, 1, 1); };
+    tiles.ash = [0, 1, 2].map(v => mk(16, 16, g => ashBase(g, v)));
+    tiles.deadtree = mk(16, 16, g => { ashBase(g, 4); g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(8, 14, 6, 1.8, 0, 0, 7); g.fill(); R(g, "#3a3036", 7, 7, 3, 9); R(g, "#564a52", 7, 7, 1, 9); R(g, "#3a3036", 4, 5, 3, 1); R(g, "#3a3036", 3, 3, 1, 3); R(g, "#3a3036", 9, 4, 4, 1); R(g, "#3a3036", 12, 2, 1, 3); R(g, "#3a3036", 6, 2, 1, 4); R(g, "#3a3036", 8, 0, 1, 3); R(g, "#564a52", 6, 2, 1, 1); R(g, "#2a2228", 8, 11, 1, 3); });
+    tiles.lava = [0, 1].map(f => mk(16, 16, g => { R(g, "#b82a0a", 0, 0, 16, 16); R(g, "#d84a10", 0, 3, 16, 5); R(g, "#ff7a1a", 2 + f * 2, 4, 5, 2); R(g, "#ff7a1a", 9 - f * 3, 9, 5, 2); R(g, "#ffd24a", 4 + f * 2, 5, 2, 1); R(g, "#ffd24a", 10 - f * 3, 10, 2, 1); R(g, "#6a1406", 0, 13, 16, 3); R(g, "#6a1406", 11, 1, 3, 2); if (f) R(g, "#fff3a0", 5, 5, 1, 1); else R(g, "#fff3a0", 11, 10, 1, 1); }));
+    tiles.boulder = mk(16, 16, g => { ashBase(g, 5); g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(8, 14, 7, 2, 0, 0, 7); g.fill(); g.fillStyle = "#34303a"; g.beginPath(); g.ellipse(8, 9, 7.4, 6.6, 0, 0, 7); g.fill(); g.fillStyle = "#6a6470"; g.beginPath(); g.ellipse(7.4, 8.2, 6, 5.4, 0, 0, 7); g.fill(); g.fillStyle = "#8a8494"; g.beginPath(); g.ellipse(5.8, 6, 3.2, 2.4, 0, 0, 7); g.fill(); R(g, "#34303a", 8, 7, 1, 5); R(g, "#34303a", 5, 10, 4, 1); });
+    tiles.ashDeco = [
+      mk(16, 16, g => { R(g, "#e8e0c8", 3, 11, 4, 1); R(g, "#e8e0c8", 2, 10, 1, 1); R(g, "#e8e0c8", 7, 10, 1, 1); R(g, "#c8c0a8", 9, 12, 5, 1); R(g, "#e8e0c8", 12, 11, 1, 1); }),
+      mk(16, 16, g => { g.fillStyle = "#e8e0c8"; g.beginPath(); g.ellipse(8, 10, 3.4, 3, 0, 0, 7); g.fill(); R(g, "#e8e0c8", 6, 12, 4, 2); R(g, "#241c2c", 6, 9, 1.4, 1.6); R(g, "#241c2c", 9, 9, 1.4, 1.6); R(g, "#241c2c", 8, 11.4, 1, 1); R(g, "#b8b098", 6.6, 13.2, 1, 0.8); R(g, "#b8b098", 8.6, 13.2, 1, 0.8); }),
+      mk(16, 16, g => { R(g, "#3a3440", 4, 11, 6, 1); R(g, "#ff6a1a", 5, 10, 1, 1); R(g, "#ffd24a", 8, 9, 1, 1); R(g, "#ff6a1a", 11, 12, 1, 1); R(g, "#ffd24a", 3, 13, 1, 1); })
+    ];
     return tiles;
   }
 
@@ -176,61 +290,49 @@
   }
 
   // ---------- monstruos ----------
-  function mob(type, fr) {
+  // el jefe se dibuja aca; el resto de los monstruos, los esbirros y las formas del druida estan en client/monsters.js (ArcMon)
+  function mob(type, fr, atk) {
+    if (type !== "boss") return ArcMon.mob(type, fr, atk);
     const key = "m" + type + fr;
-    return cache[key] || (cache[key] = finish(scaled(type === "boss" ? mk(32, 36, g => {
+    return cache[key] || (cache[key] = finish(scaled(mk(32, 36, g => {
       const c = "#c040ff"; g.fillStyle = "rgba(180,64,255,.18)"; g.beginPath(); g.ellipse(16, 20, 15, 16, 0, 0, 7); g.fill();
       R(g, "#2a1040", 8, 14, 16, 20); R(g, "#3a1858", 7, 22, 18, 12); R(g, "#1a0a2a", 6, 31, 20, 4); for (let x = 6; x < 26; x += 3) R(g, "#1a0a2a", x, 35, 2, 1);
       R(g, "#4a2070", 11, 15, 4, 14); R(g, "#5a2c88", 7, 15, 3, 10); R(g, "#5a2c88", 22, 15, 3, 10); R(g, "#cfa890", 6, 24, 2, 2); R(g, "#cfa890", 24, 24, 2, 2);
       R(g, "#3a1858", 10, 5, 12, 10); R(g, "#0c0614", 12, 8, 8, 5); R(g, "#ff40ff", 13 + fr, 10, 2, 1); R(g, "#ff40ff", 18 - fr, 10, 2, 1);
       R(g, "#2a1040", 9, 3, 14, 3); R(g, "#6a2a98", 9, 3, 14, 1); R(g, "#c8c0a0", 8, 0, 2, 5); R(g, "#c8c0a0", 22, 0, 2, 5); R(g, "#c8c0a0", 7, 0, 1, 2); R(g, "#c8c0a0", 24, 0, 1, 2);
       R(g, "#6a4a2a", 27, 8, 2, 26); g.fillStyle = c; g.beginPath(); g.arc(28, 6, 3.4, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(27, 5, 1.2, 0, 7); g.fill();
-    }) : mk(20, 22, g => {
-      const c = D.MOBS[type].color;
-      if (type === "slime") { const sq = fr ? 1 : 0; g.fillStyle = shade(c, -50); g.beginPath(); g.ellipse(10, 18, 8 + sq, 5 - sq, 0, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.ellipse(10, 17 - sq, 7 + sq, 5, 0, 0, 7); g.fill(); g.fillStyle = shade(c, 50); g.beginPath(); g.ellipse(7.5, 15 - sq, 2.4, 1.6, 0, 0, 7); g.fill(); R(g, "#1a2a1a", 7, 17 - sq, 2, 2); R(g, "#1a2a1a", 12, 17 - sq, 2, 2); }
-      else if (type === "lobo") { R(g, shade(c, -45), 3, 12, 14, 7); R(g, c, 3, 11, 14, 6); R(g, shade(c, 40), 4, 11, 8, 1); R(g, c, 14, 8, 6, 6); R(g, shade(c, -45), 14, 6, 2, 3); R(g, shade(c, -45), 18, 6, 2, 3); R(g, "#e8d878", 17, 10, 1, 1); R(g, "#1a1a1a", 19, 12, 1, 1); R(g, shade(c, -60), fr ? 4 : 5, 18, 2, 4); R(g, shade(c, -60), fr ? 12 : 11, 18, 2, 4); R(g, shade(c, -45), 0, 10, 4, 2); }
-      else if (type === "esqueleto") { R(g, "#d8d4c0", 7, 7, 6, 6); R(g, "#1a1a1a", 8, 9, 1, 2); R(g, "#1a1a1a", 11, 9, 1, 2); R(g, "#d8d4c0", 9, 13, 2, 1); R(g, "#f0ecd8", 6, 14, 8, 1); R(g, "#d8d4c0", 6, 16, 8, 1); R(g, "#d8d4c0", 6, 18, 8, 1); R(g, "#b8b4a0", 9, 14, 2, 6); R(g, "#d8d4c0", 5, 14, 1, 5); R(g, "#d8d4c0", 14, 14, 1, 5); R(g, "#b8b4a0", fr ? 6 : 7, 20, 2, 2); R(g, "#b8b4a0", fr ? 12 : 11, 20, 2, 2); R(g, "#7a5a3a", 15, 8, 1, 12); R(g, "#c8c8d0", 15, 6, 1, 3); }
-      else if (type === "fuegoel") { g.fillStyle = "#8a1a08"; g.beginPath(); g.ellipse(10, 15, 7, 7, 0, 0, 7); g.fill(); g.fillStyle = "#ff5a1a"; g.beginPath(); g.moveTo(3, 18); g.lineTo(5, 7 - fr * 2); g.lineTo(8, 12); g.lineTo(10, 2 + fr * 2); g.lineTo(13, 12); g.lineTo(15, 6 - fr * 2); g.lineTo(17, 18); g.closePath(); g.fill(); g.fillStyle = "#ffb030"; g.beginPath(); g.ellipse(10, 15, 4.5, 5, 0, 0, 7); g.fill(); g.fillStyle = "#fff3a0"; g.beginPath(); g.ellipse(10, 16, 2.4, 3, 0, 0, 7); g.fill(); R(g, "#3a0a00", 7, 13, 2, 2); R(g, "#3a0a00", 12, 13, 2, 2); }
-      else if (type === "hieloel") { const o = fr; g.fillStyle = "#3a78c8"; g.beginPath(); g.moveTo(10, 1); g.lineTo(17, 8); g.lineTo(14, 20); g.lineTo(6, 20); g.lineTo(3, 8); g.closePath(); g.fill(); g.fillStyle = "#7fd8ff"; g.beginPath(); g.moveTo(10, 2); g.lineTo(13, 8); g.lineTo(10, 19); g.lineTo(7, 8); g.closePath(); g.fill(); g.fillStyle = "#cfefff"; g.beginPath(); g.moveTo(10, 3); g.lineTo(11, 8); g.lineTo(10, 12); g.lineTo(9, 8); g.closePath(); g.fill(); R(g, "#1a3a78", 7, 11, 2, 2); R(g, "#1a3a78", 11, 11, 2, 2); R(g, "#cfefff", 2 + o, 14, 2, 2); R(g, "#cfefff", 16 - o, 5, 1, 2); }
-      else if (type === "sombra") { g.fillStyle = "#2a1848"; g.beginPath(); g.moveTo(10, 1); g.lineTo(16, 7); g.lineTo(17, 21); for (let x = 17; x > 3; x -= 3) { g.lineTo(x - 1.5, 17 + ((x + fr) % 2) * 3); g.lineTo(x - 3, 21); } g.lineTo(3, 7); g.closePath(); g.fill(); g.fillStyle = "#4a2a78"; g.beginPath(); g.moveTo(10, 2); g.lineTo(14, 8); g.lineTo(13, 18); g.lineTo(7, 18); g.lineTo(6, 8); g.closePath(); g.fill(); R(g, "#0c0614", 6, 7, 8, 5); R(g, "#e0b0ff", 7 + fr, 9, 2, 1); R(g, "#e0b0ff", 11 - fr, 9, 2, 1); }
-      else if (type === "esbirro") { R(g, "#b89ae8", 7, 7, 6, 6); R(g, "#6aff8a", 8, 9, 1, 2); R(g, "#6aff8a", 11, 9, 1, 2); R(g, "#b89ae8", 9, 13, 2, 1); R(g, "#d8c8f8", 6, 14, 8, 1); R(g, "#b89ae8", 6, 16, 8, 1); R(g, "#b89ae8", 6, 18, 8, 1); R(g, "#8a6ac0", 9, 14, 2, 6); R(g, "#b89ae8", 5, 14, 1, 5); R(g, "#b89ae8", 14, 14, 1, 5); R(g, "#8a6ac0", fr ? 6 : 7, 20, 2, 2); R(g, "#8a6ac0", fr ? 12 : 11, 20, 2, 2); g.fillStyle = "rgba(106,255,138,.25)"; g.beginPath(); g.ellipse(10, 12, 9, 11, 0, 0, 7); g.fill(); }
-      else if (type === "raiz") { R(g, "#4a3418", 6, 10, 8, 10); R(g, "#6a4a22", 7, 10, 3, 10); for (const [x, y, w, h] of [[2, 12, 5, 2], [13, 12, 5, 2], [3, 17, 4, 2], [13, 17, 4, 2], [4, 20, 3, 1], [13, 20, 3, 1]]) R(g, "#5a3e1c", x, y, w, h); g.fillStyle = "#4aa040"; g.beginPath(); g.ellipse(10, 7, 7, 5.5, 0, 0, 7); g.fill(); g.fillStyle = "#74d44e"; g.beginPath(); g.ellipse(8, 5.5, 3.5, 2.5, 0, 0, 7); g.fill(); R(g, "#3a2a10", 7, 11, 2, 2); R(g, "#3a2a10", 11, 11, 2, 2); R(g, "#ffe27a", 7 + fr, 11, 1, 1); R(g, "#ffe27a", 11 + fr, 11, 1, 1); R(g, "#2a6a28", 3 + fr, 8, 2, 1); R(g, "#2a6a28", 15 - fr, 6, 2, 1); }
     }), 1.25), "#180c1c", true));
   }
-
-
-  // ---------- formas animales del druida (se dibujan mirando a la derecha) ----------
-  const BEAST = [null, { w: 14, h: 12, c: "#e8b878", s: "#b8864a" }, { w: 18, h: 14, c: "#a89070", s: "#5a4a32" }, { w: 22, h: 16, c: "#f09030", s: "#2a1604" }, { w: 26, h: 18, c: "#eef4ff", s: "#6a3ab8", glow: 1 }];
-  function beast(form, fr) {
-    const B = BEAST[form], key = "b" + form + fr, c = B.c, st = B.s;
-    return cache[key] || (cache[key] = finish(scaled(mk(B.w + 2, B.h + 2, g => {
-      const W = B.w, H = B.h, bh = Math.round(H * 0.45), by = H - 4 - bh, bx = 3, bw = W - bx - Math.round(W * 0.3), hs = Math.round(H * 0.5), hx = bx + bw - 1, hy = by - Math.round(hs * 0.3);
-      if (B.glow) { g.fillStyle = "rgba(180,120,255,.25)"; g.beginPath(); g.ellipse(W / 2 + 1, H / 2 + 1, W / 2 + 1, H / 2, 0, 0, 7); g.fill(); }
-      R(g, shade(c, -40), 0, by - 1 + fr, 3, 2); R(g, st, 0, by - 1 + fr, 1, 2);                      // cola
-      R(g, shade(c, -40), bx, by + 1, bw, bh); R(g, c, bx, by, bw, bh - 1);
-      for (let x = bx + 2; x < bx + bw - 1; x += 3) R(g, st, x, by, 1, bh - 1);                         // rayas
-      R(g, shade(c, -60), bx + 1, H - 4, 2, 4 - fr); R(g, shade(c, -60), bx + bw - 3, H - 4, 2, 3 + fr); R(g, shade(c, -60), bx + 4, H - 4, 2, 3 + fr); R(g, shade(c, -60), bx + bw - 6, H - 4, 2, 4 - fr);
-      R(g, c, hx, hy, hs, hs); R(g, shade(c, -40), hx, hy + hs - 1, hs, 1); R(g, c, hx, hy - 2, 2, 2); R(g, c, hx + hs - 3, hy - 2, 2, 2); R(g, st, hx + 1, hy + 1, 1, 2); R(g, st, hx + 3, hy, 1, 2);
-      R(g, B.glow ? "#e0a0ff" : "#ffe27a", hx + hs - 3, hy + 2, 1, 1); R(g, "#f0a0a0", hx + hs - 1, hy + hs - 3, 1, 1);
-    }), 1.5), "#180c1c", true));
-  }
+  function beast(form, fr) { return ArcMon.beast(form, fr); }
 
   // ---------- iconos de objetos: se distingue sombrero, tunica, baculo y anillo ----------
-  function itemIcon(slot, color, rarC) {
-    const key = "i" + slot + color + rarC, dk = shade(color, -55), lt = shade(color, 55);
-    return cache[key] || (cache[key] = finish(mk(14, 14, g => {
-      if (slot === "head") {                                  // sombrero de mago con ala y cinta
-        R(g, dk, 1, 10, 12, 2); R(g, color, 2, 9, 10, 1); R(g, color, 4, 6, 6, 3); R(g, color, 5, 3, 4, 3); R(g, color, 6, 1, 2, 2); R(g, lt, 5, 3, 1, 5); R(g, "#ffd84a", 4, 8, 6, 1); R(g, dk, 8, 4, 1, 4);
-      } else if (slot === "body") {                           // tunica con mangas
-        R(g, color, 4, 1, 6, 2); R(g, lt, 5, 1, 2, 1); R(g, color, 3, 3, 8, 9); R(g, color, 1, 4, 2, 6); R(g, color, 11, 4, 2, 6); R(g, dk, 3, 11, 8, 2); R(g, dk, 6, 3, 2, 3); R(g, lt, 4, 4, 1, 6); R(g, "#ffd84a", 3, 8, 8, 1); R(g, "#f0c8a0", 1, 10, 2, 1); R(g, "#f0c8a0", 11, 10, 2, 1);
-      } else if (slot === "weapon") {                         // baculo en diagonal con orbe
-        for (let i = 0; i < 10; i++) R(g, i % 3 ? "#7a5230" : "#a07040", 2 + i, 12 - i, 1, 2); R(g, dk, 9, 3, 2, 2);
-        g.fillStyle = color; g.beginPath(); g.arc(10, 3, 3, 0, 7); g.fill(); g.fillStyle = lt; g.beginPath(); g.arc(9, 2, 1.2, 0, 7); g.fill(); R(g, "#fff", 9, 2, 1, 1);
-      } else {                                                // anillo con gema
-        g.strokeStyle = "#ffd84a"; g.lineWidth = 2; g.beginPath(); g.arc(7, 8, 4, 0, 7); g.stroke(); g.strokeStyle = "#a07a1a"; g.lineWidth = 1; g.beginPath(); g.arc(7, 8.5, 4.6, 0.2, 2.9); g.stroke();
-        R(g, dk, 5, 1, 4, 4); R(g, color, 5, 2, 4, 2); R(g, color, 6, 1, 2, 4); R(g, lt, 6, 2, 1, 1); R(g, "#fff", 6, 2, 1, 1);
-      }
-    }), rarC || "#150c22", false));
+  // ---------- objetos: hoja assets/items.png (4 x 4 celdas de 64 px). Cada escuela ve siempre su propia ropa; el brillo es el color de la rareza ----------
+  let itemSheet = null;
+  const loadItems = () => new Promise(res => { const im = new Image(); im.onload = () => { itemSheet = im; res(); }; im.onerror = () => res(); im.src = "assets/items.png?v=" + Date.now(); });
+  const ITEM_BB = [[[14, 11, 50, 52], [14, 13, 50, 52], [14, 11, 50, 52], [14, 12, 50, 52]], [[7, 1, 57, 60], [7, 3, 57, 61], [7, 3, 57, 60], [7, 3, 57, 60]],
+    [[4, 3, 60, 61], [5, 3, 59, 61], [4, 3, 59, 62], [4, 3, 61, 61]], [[12, 8, 52, 56], [9, 3, 55, 58], [7, 2, 57, 62], [3, 2, 61, 62]]];   // recuadro de cada objeto en la hoja [x0, y0, x1, y1]
+  const ITEM_SPR = {                                           // [columna, fila] de la hoja; varios = variantes. head: no hay en la hoja (lo dibuja itemart.js)
+    fuego: { body: [[2, 1]], weapon: [[1, 2]], ring: [[1, 3], [0, 0]] },
+    hielo: { body: [[0, 1]], weapon: [[3, 3], [0, 2]], ring: [[0, 3], [1, 0]] },
+    oscuridad: { body: [[3, 1]], weapon: [[3, 2]], ring: [[3, 0]] },
+    luz: { body: [[2, 3]], weapon: [[1, 2]], ring: [[0, 0], [1, 0]] },
+    druida: { body: [[1, 1]], weapon: [[2, 2]], ring: [[2, 0]] }
+  };
+  function itemIcon(slot, color, rarC, school, ci) {
+    const rar = rarC === "#d070ff" ? 2 : rarC === "#6ec8ff" ? 1 : 0, alts = ITEM_SPR[school] && ITEM_SPR[school][slot], v = alts ? ((ci | 0) % alts.length + alts.length) % alts.length : 0;
+    const key = ["i3", slot, school, v, color, rar, itemSheet ? 1 : 0].join("|");
+    if (cache[key]) return cache[key];
+    const N = 36, FIT = 24, glow = [3, 6, 10][rar], gc = rar === 2 ? "#d070ff" : rar === 1 ? "#6ec8ff" : "#e8e8e8";
+    let src, sx = 0, sy = 0, sw = 16, sh = 16, smooth = false;
+    if (alts && itemSheet) { const [cx, cy] = alts[v], bb = ITEM_BB[cy][cx]; src = itemSheet; sx = cx * 64 + bb[0]; sy = cy * 64 + bb[1]; sw = bb[2] - bb[0]; sh = bb[3] - bb[1]; smooth = true; }
+    else src = mk(16, 16, g => ItemArt.paint(g, slot, color, rar, rarC));
+    const k = FIT / Math.max(sw, sh), dw = Math.round(sw * k), dh = Math.round(sh * k), dx = Math.round((N - dw) / 2), dy = Math.round((N - dh) / 2) + 1;
+    const c = mk(N, N, g => {
+      g.imageSmoothingEnabled = smooth; g.imageSmoothingQuality = "high";
+      g.shadowColor = gc; g.shadowBlur = glow; for (let i = 0; i < 1 + rar; i++) g.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);   // brillo del color de la rareza
+      g.shadowBlur = 0; g.shadowColor = "transparent"; g.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
+    });
+    return (cache[key] = c);
   }
   // ---------- cursor: reticulo arcano del color de tu escuela ----------
   function cursorUrl(school) {
@@ -244,5 +346,5 @@
     g.fillStyle = S.color; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill();
     return c.toDataURL();
   }
-  window.ArcRender = { build, tiles, wizard, mob, beast, shade, cursorUrl, itemIcon, loadSheets: () => Promise.all([loadSheets(), loadLayers()]) };
+  window.ArcRender = { build, tiles, wizard, mob, beast, shade, finish, mk, cursorUrl, itemIcon, loadSheets: () => Promise.all([loadSheets(), loadLayers(), loadItems(), window.ArcMon ? ArcMon.load() : null]) };
 })();

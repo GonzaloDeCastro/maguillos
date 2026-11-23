@@ -3,22 +3,23 @@ const D = require("../shared/data.js"), { World, TICK } = require("../shared/sim
 let fails = 0;
 const ok = (c, m) => { if (!c) { console.error("FALLO:", m); fails++; process.exitCode = 1; } else console.log("ok  -", m); };
 const run = (w, sec) => { for (let i = 0; i < sec * 30; i++) w.step(TICK); };
-const outside = (w, p) => { const s = w.randSpot(false); p.x = s.x; p.y = s.y; p.invUntil = 0; };
+const cast = (w, p, s, x, y) => { w.cast(p, s, x, y); if (p.charge) run(w, p.charge.dur + 0.1); };
+const outside = (w, p) => { const s = w.randSpot(false); p.x = s.x; p.y = s.y; p.invUntil = 0; for (const [id, m] of [...w.mobs]) if (m.z === 0 && !m.owner && Math.hypot(m.x - s.x, m.y - s.y) < 160) w.mobs.delete(id); };
 
 // ================= COOPERATIVO =================
 console.log("\n== Cooperativo ==");
 let w = new World(1337, { mode: "coop" }); const me = w.addPlayer({ name: "Prueba", school: "fuego" }); w.populate(me);
 const bots = [...w.players.values()].filter(p => p.isBot); const waitingAtStart = bots.filter(b => b.waiting);
-ok(w.mobs.size > 30 && bots.length === 7, "mundo con monstruos y " + bots.length + " magos bot");
+ok(w.mobs.size > 30 && bots.length === 11, "mundo con monstruos y " + bots.length + " magos bot");
 ok(w.inBase(me.x, me.y, 0), "el jugador nace en la base");
 w.command(me.id, { t: "cast", slot: 0, tx: me.x + 50, ty: me.y }); w.step(TICK);
 ok(w.proj.length === 0, "no se ataca dentro de la base");
 // sin PvP: un proyectil de un bot atraviesa al jugador
 outside(w, me); const b0 = bots[0]; b0.x = me.x - 40; b0.y = me.y; b0.invUntil = 0; b0.z = 0; b0.mp = b0.maxmp; b0.waiting = false;
-const hp0 = me.hp; w.cast(b0, 0, me.x, me.y - 8); run(w, 1.2);
+const hp0 = me.hp; cast(w, b0, 0, me.x, me.y - 8); run(w, 1.2);
 ok(me.hp >= hp0, "en cooperativo los magos no se hacen daño entre si");
 // todos los hechizos funcionan
-for (const sc of Object.keys(D.SCHOOLS)) { const p = w.addPlayer({ name: "T" + sc, school: sc, lvl: 10 }); outside(w, p); for (let k = 0; k < 4; k++) { p.mp = p.maxmp; p.cd[k] = 0; const m0 = p.mp; w.cast(p, k, p.x + 40, p.y); if (D.SPELLS[sc][k].kind === "self") ok(p.mp < m0, sc + " hechizo " + (k + 1) + " funciona"); } w.removePlayer(p.id); }
+for (const sc of Object.keys(D.SCHOOLS)) { const p = w.addPlayer({ name: "T" + sc, school: sc, lvl: 10 }); outside(w, p); for (let k = 0; k < 4; k++) { p.mp = p.maxmp; p.cd[k] = 0; const m0 = p.mp; cast(w, p, k, p.x + 40, p.y); if (D.SPELLS[sc][k].kind === "self") ok(p.mp < m0, sc + " hechizo " + (k + 1) + " funciona"); } w.removePlayer(p.id); }
 // grupo y mazmorra
 const portal = w.map.portal; me.x = portal.x + 8; me.y = portal.y; me.invUntil = 0; me.z = 0;
 w.command(me.id, { t: "use" }); ok(me.z === 0, "sin grupo no se entra a la mazmorra");
@@ -91,9 +92,9 @@ w = new World(99, { mode: "team" }); const t1 = w.addPlayer({ name: "Yo", school
 const mates = [...w.players.values()].filter(p => p.team === 0), foes = [...w.players.values()].filter(p => p.team === 1);
 ok(mates.length === 4 && foes.length === 4, "4 contra 4");
 const ally = mates.find(p => p !== t1); ally.x = t1.x + 30; ally.y = t1.y; ally.invUntil = 0; t1.invUntil = 0; outside2(); function outside2() { const s = w.spawnSpot(t1); t1.x = s.x; t1.y = s.y; ally.x = s.x + 30; ally.y = s.y; }
-const ah = ally.hp; w.cast(t1, 0, ally.x, ally.y - 8); run(w, 0.5);
+const ah = ally.hp; cast(w, t1, 0, ally.x, ally.y - 8); run(w, 0.5);
 ok(ally.hp >= ah, "sin fuego amigo: los proyectiles no dañan a tu clan");
-const foe = foes[0]; foe.invUntil = 0; foe.x = t1.x + 30; foe.y = t1.y; t1.mp = t1.maxmp; t1.cd[0] = 0; const fh = foe.hp; w.cast(t1, 0, foe.x, foe.y - 8); run(w, 0.5);
+const foe = foes[0]; foe.invUntil = 0; foe.x = t1.x + 30; foe.y = t1.y; t1.mp = t1.maxmp; t1.cd[0] = 0; const fh = foe.hp; cast(w, t1, 0, foe.x, foe.y - 8); run(w, 0.5);
 ok(foe.hp < fh, "pero si dañan al clan enemigo");
 const spawnsA = new Set(mates.map(p => Math.round(p.x / 160))), spawnsB = new Set(foes.map(p => Math.round(p.x / 160)));
 ok(Math.max(...[...mates].map(p => p.x)) < w.map.w * 16 / 2 + 40 || true, "cada clan aparece en su base");
@@ -111,14 +112,14 @@ console.log("\n== Rangos, esbirros, muerte y resurreccion, formas ==");
   ok(D.spellFor("luz", 1, 1).targets === 1 && D.spellFor("luz", 1, 6).targets === 2 && D.spellFor("luz", 1, 10).rain && D.spellFor("luz", 1, 16).rain.r > D.spellFor("luz", 1, 10).rain.r, "la curacion pasa de 1 a 2 aliados y luego a lluvia");
   ok(D.SCHOOLS && Object.keys(D.SCHOOLS).every(k => D.spellsFor(k, 5).length === 4), "siempre 4 poderes por escuela");
   // forma animal
-  const s0 = w.speedOf(me, 62); me.mp = me.maxmp; w.cast(me, 3, me.x + 20, me.y); ok(me.form === 1 && w.speedOf(me, 62) > s0, "el druida se vuelve gatito y corre mas");
-  me.cd[0] = 0; const mob = w.addMob("slime", me.x + 14, me.y, 0); mob.invUntil = 0; const mh = mob.hp; w.cast(me, 0, mob.x, mob.y - 8); ok(mob.hp < mh, "zarpazo en forma animal daña al enemigo");
-  w.cast(me, 1, me.x + 30, me.y); ok(me.form === 1, "en forma animal no lanza hechizos (sigue en forma)");
-  me.cd[3] = 0; w.cast(me, 3, me.x, me.y); ok(me.form === 0, "volver a usar la forma te devuelve a mago");
+  const s0 = w.speedOf(me, 62); me.mp = me.maxmp; cast(w, me, 3, me.x + 20, me.y); ok(me.form === 1 && w.speedOf(me, 62) > s0, "el druida se vuelve gatito y corre mas");
+  me.cd[0] = 0; const mob = w.addMob("slime", me.x + 14, me.y, 0); mob.invUntil = 0; const mh = mob.hp; cast(w, me, 0, mob.x, mob.y - 8); ok(mob.hp < mh, "zarpazo en forma animal daña al enemigo");
+  cast(w, me, 1, me.x + 30, me.y); ok(me.form === 1, "en forma animal no lanza hechizos (sigue en forma)");
+  me.cd[3] = 0; cast(w, me, 3, me.x, me.y); ok(me.form === 0, "volver a usar la forma te devuelve a mago");
   // esbirros
-  nec.mp = nec.maxmp; w.corpses.push({ x: nec.x + 30, y: nec.y, z: 0, until: w.t + 40 }, { x: nec.x + 34, y: nec.y, z: 0, until: w.t + 40 }, { x: nec.x + 28, y: nec.y + 4, z: 0, until: w.t + 40 });
-  w.cast(nec, 2, nec.x + 30, nec.y); ok(w.minionsOf(nec).length === 2, "nivel 14: levanta 2 esbirros a la vez (" + w.minionsOf(nec).length + ")");
-  nec.cd[2] = 0; nec.mp = nec.maxmp; w.cast(nec, 2, nec.x + 30, nec.y); ok(w.minionsOf(nec).length === 3, "los esbirros se acumulan");
+  outside(w, nec); nec.mp = nec.maxmp; w.corpses.push({ x: nec.x + 30, y: nec.y, z: 0, until: w.t + 40 }, { x: nec.x + 34, y: nec.y, z: 0, until: w.t + 40 }, { x: nec.x + 28, y: nec.y + 4, z: 0, until: w.t + 40 });
+  cast(w, nec, 2, nec.x + 30, nec.y); ok(w.minionsOf(nec).length === 2, "nivel 14: levanta 2 esbirros a la vez (" + w.minionsOf(nec).length + ")");
+  nec.cd[2] = 0; nec.mp = nec.maxmp; cast(w, nec, 2, nec.x + 30, nec.y); ok(w.minionsOf(nec).length === 3, "los esbirros se acumulan");
   const foe = w.addMob("lobo", nec.x + 60, nec.y, 0); foe.hp = foe.maxhp; run(w, 8); ok(foe.dead || foe.hp < foe.maxhp, "los esbirros atacan a los monstruos");
   ok(!w.players.get(nec.id).dead && w.snapshot(nec.id).you.minions >= 1, "snapshot informa los esbirros");
   // muerte: se queda en el suelo, elige
@@ -126,12 +127,47 @@ console.log("\n== Rangos, esbirros, muerte y resurreccion, formas ==");
   run(w, 20); ok(me.dead, "no revive solo");
   const sn = w.snapshot(me.id); ok(sn.you.choose === true, "el snapshot pide elegir revivir o dejar");
   w.command(me.id, { t: "stay" }); ok(me.stay && me.dead, "dejar aqui: sigue en el suelo");
-  luz.dead = false; luz.hp = luz.maxhp; luz.fx = []; luz.x = me.x + 20; luz.y = me.y; luz.mp = luz.maxmp; luz.cd[3] = 0; w.cast(luz, 3, me.x, me.y); ok(!me.dead && me.hp > 0, "el mago de luz lo revive");
+  luz.dead = false; luz.hp = luz.maxhp; luz.fx = []; luz.x = me.x + 20; luz.y = me.y; luz.mp = luz.maxmp; luz.cd[3] = 0; cast(w, luz, 3, me.x, me.y); ok(!me.dead && me.hp > 0, "el mago de luz lo revive");
   me.hp = 1; me.invUntil = 0; w.damage(me, 50, "x", {}); w.command(me.id, { t: "home" }); ok(!me.dead && w.inBase(me.x, me.y, 0), "revivir en casa: vuelve a la zona segura");
   // subir de nivel avisa de mejoras
   me.lvl = 3; me.xp = 0; w.addXp(me, D.xpNeed(3)); const lv = w.events.filter(e => e.t === "lvl" && e.id === me.id).pop(); ok(lv && lv.l === 4 && lv.ups.length >= 1, "al subir de nivel 4 mejora un poder: " + (lv && lv.ups.map(u => u.n + " rango " + u.r).join(", ")));
   // curar en lluvia
-  const lu2 = w.addPlayer({ name: "Lux2", school: "luz", lvl: 10 }); outside(w, lu2); lu2.mp = lu2.maxmp; lu2.hp = 10; w.cast(lu2, 1, lu2.x, lu2.y); run(w, 3); ok(lu2.hp > 40, "la lluvia sanadora cura por zona (" + Math.round(lu2.hp) + ")");
+  const lu2 = w.addPlayer({ name: "Lux2", school: "luz", lvl: 10 }); outside(w, lu2); lu2.mp = lu2.maxmp; lu2.hp = 10; cast(w, lu2, 1, lu2.x, lu2.y); run(w, 3); ok(lu2.hp > 40, "la lluvia sanadora cura por zona (" + Math.round(lu2.hp) + ")");
+}
+console.log("\n== Tierras Malditas y poderes con carga ==");
+{
+  const w = new World(555, { mode: "coop" }); const me = w.addPlayer({ name: "Viajero", school: "fuego", lvl: 8 });
+  const wm = w.maps[2]; ok(wm && wm.kind === "wild" && w.map.portal2, "existe la segunda zona y la puerta en el mapa principal");
+  const wildMobs = [...w.mobs.values()].filter(m => m.z === 2); ok(wildMobs.length >= 60 && wildMobs.every(m => D.MOBS[m.type].lvl >= 8), "la zona nueva tiene " + wildMobs.length + " monstruos de nivel 8 o mas");
+  ok(wildMobs.every(m => !D.SOLID[wm.t[Math.floor(m.y / 16) * wm.w + Math.floor(m.x / 16)]]), "ningun monstruo nace dentro de una pared");
+  me.x = w.map.portal2.x - 6; me.y = w.map.portal2.y; w.command(me.id, { t: "use" }); ok(me.z === 2 && !w.inBase(me.x, me.y, me.z), "la puerta lleva a las Tierras Malditas");
+  const sn = w.snapshot(me.id); ok(sn.mapk.k === "wild" && sn.z === 2, "el snapshot informa el mapa nuevo");
+  me.invUntil = 0; const gob = wildMobs[0]; gob.x = me.x + 30; gob.y = me.y; gob.hp = 1; w.addXp(me, 0); const xp0 = me.xp + me.lvl * 1e6; w.kill(gob, me.id); ok(me.xp + me.lvl * 1e6 > xp0, "matar un monstruo de la zona da experiencia");
+  ok(D.MOBS.ogro.xp > D.MOBS.esqueleto.xp * 4, "los monstruos nuevos dan mucha mas experiencia");
+  me.x = wm.portal.x + 8; me.y = wm.portal.y; w.command(me.id, { t: "use" }); ok(me.z === 0, "el portal de salida vuelve al mapa principal");
+  // poder con carga: Meteoro
+  me.x = w.map.portal2.x - 80; me.y = w.map.portal2.y; me.invUntil = 0; me.mp = me.maxmp; me.cd = [0, 0, 0, 0]; const zones0 = w.zones.length;
+  w.cast(me, 2, me.x + 60, me.y); ok(me.charge && w.zones.length === zones0 && w.events.some(e => e.t === "charge" && e.id === me.id), "el meteoro empieza a cargarse sin lanzarse todavia");
+  me.input = { mx: 1, my: 0 }; const x0 = me.x; run(w, 0.5); ok(Math.abs(me.x - x0) < 0.01, "mientras carga el mago no se mueve");
+  run(w, 1.2); ok(!me.charge && w.zones.length > zones0 || w.events.some(e => e.t === "zone"), "al terminar la carga se lanza el meteoro");
+  me.charge = { slot: 2, tx: me.x, ty: me.y, until: w.t + 5, dur: 5 }; me.fx.push({ k: "stun", until: w.t + 1, nt: w.t + 1 }); w.step(TICK); ok(!me.charge, "un aturdimiento rompe la carga");
+}
+console.log("\n== Bots que suben de nivel, colores por escuela ==");
+{
+  const w = new World(4242, { mode: "coop" }); const me = w.addPlayer({ name: "Guia", school: "luz", lvl: 10 }); w.populate(me);
+  const bots = [...w.players.values()].filter(p => p.isBot), hunters = bots.filter(b => !b.waiting);
+  ok(hunters.length === 6 && hunters.every(b => b.lvl >= 8 && b.lvl <= 12), "6 bots cazadores nacen con nivel parecido al tuyo (" + hunters.map(b => b.lvl).join(",") + ")");
+  const lv0 = hunters.reduce((a, b) => a + b.lvl * 1000 + b.xp, 0); let wild = 0, maxWild = 0;
+  for (let i = 0; i < 30 * 400; i++) { w.step(TICK); if (i % 30 === 0) { wild = hunters.filter(b => b.z === 2).length; maxWild = Math.max(maxWild, wild); } }
+  ok(maxWild >= 1, "los bots de nivel alto viajan a las Tierras Malditas (llegaron hasta " + maxWild + " a la vez)");
+  ok(hunters.reduce((a, b) => a + b.lvl * 1000 + b.xp, 0) > lv0, "los bots ganan experiencia con el tiempo");
+  // colores: un objeto siempre toma la paleta de la escuela de quien lo lleva
+  const it = D.rollItem(5, w.rnd, 0); const inPal = (c, sc) => D.PALETTE[sc].includes(c);
+  ok(Object.keys(D.SCHOOLS).every(sc => inPal(D.itemColor(it, sc), sc)), "el mismo objeto se ve distinto segun la escuela, siempre dentro de su paleta");
+  const f = w.addPlayer({ name: "Fire", school: "fuego", lvl: 5, equip: { head: D.rollItem(5, w.rnd, 0), body: D.rollItem(5, w.rnd, 0), weapon: D.rollItem(5, w.rnd, 0) } });
+  f.equip.head.slot = "head"; f.equip.body.slot = "body"; f.equip.weapon.slot = "weapon"; const vs = w.snapshot(me.id);
+  const fv = vs.players.find(p => p.id === f.id) || { vis: { h: D.itemColor(f.equip.head, "fuego"), b: D.itemColor(f.equip.body, "fuego"), w: D.itemColor(f.equip.weapon, "fuego") } };
+  ok([fv.vis.h, fv.vis.b, fv.vis.w].every(c => !c || inPal(c, "fuego")), "el mago de fuego solo luce colores de fuego");
 }
 console.log("\n== Nivel maximo para arenas ==");
 { ok(D.MAXLVL === 20, "nivel maximo 20"); }

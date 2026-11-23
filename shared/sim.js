@@ -18,13 +18,13 @@
       this.players = new Map(); this.mobs = new Map(); this.proj = []; this.zones = []; this.drops = []; this.events = [];
       this.parties = new Map(); this.dun = null; this.dunN = 0; this.rains = []; this.corpses = [];
       this.rnd = D.mulberry32(this.seed ^ 0x9e3779b9);
-      this.maps = [this.mode === "coop" ? D.genMap(this.seed) : D.genArena(this.seed, this.mode), null]; this.map = this.maps[0];
+      this.maps = [this.mode === "coop" ? D.genMap(this.seed) : D.genArena(this.seed, this.mode), null, this.mode === "coop" ? D.genWild(this.seed) : null]; this.map = this.maps[0];
       this.match = this.mode === "coop" ? null : { limit: this.mode === "dm" ? 15 : 20, dur: 300, over: false, winner: null, scores: [0, 0] };
-      if (this.mode === "coop") for (const s of D.mobSpawns(this.map, this.rnd, 44)) this.addMob(s.type, s.x, s.y, 0);
+      if (this.mode === "coop") { for (const s of D.mobSpawns(this.map, this.rnd, 44)) this.addMob(s.type, s.x, s.y, 0); for (const s of D.wildSpawns(this.maps[2], this.rnd, 70)) this.addMob(s.type, s.x, s.y, 2); }
     }
     ev(e) { e.seq = ++this.evSeq; this.events.push(e); }
     mapOf(z) { return this.maps[z || 0]; }
-    inBase(x, y, z) { if (z === 1) return false; const m = this.maps[0]; return m.base ? D.inBaseTile(m, Math.floor(x / TS), Math.floor(y / TS)) : false; }
+    inBase(x, y, z) { if (z) return false; const m = this.maps[0]; return m.base ? D.inBaseTile(m, Math.floor(x / TS), Math.floor(y / TS)) : false; }
     solidPx(x, y, z) { const m = this.mapOf(z), tx = Math.floor(x / TS), ty = Math.floor(y / TS); if (!m || tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return true; return D.SOLID[m.t[ty * m.w + tx]]; }
     blocked(x, y, z) { return this.solidPx(x - 5, y - 4, z) || this.solidPx(x + 5, y - 4, z) || this.solidPx(x - 5, y + 2, z) || this.solidPx(x + 5, y + 2, z); }
     move(e, dx, dy, mob) {
@@ -40,6 +40,7 @@
       return { x: this.map.base.x * TS + 40, y: this.map.base.y * TS + 40 };
     }
     spawnSpot(p) {
+      if (p.z === 2 && this.maps[2]) { const e = this.maps[2].entrance; return { x: e.x + (this.rnd() - 0.5) * 24, y: e.y + (this.rnd() - 0.5) * 24 }; }
       if (p.z === 1 && this.maps[1]) { const e = this.maps[1].entrance; return { x: e.x + (this.rnd() - 0.5) * 30, y: e.y + (this.rnd() - 0.5) * 30 }; }
       if (this.mode === "coop") return this.randSpot(true);
       const list = this.mode === "team" ? this.map.spawns[p.team || 0] : this.map.dmSpawns;
@@ -56,16 +57,17 @@
       opts = opts || {}; profile = profile || {}; const arena = this.mode !== "coop";
       const p = { id: "p" + this.idc++, name: String(profile.name || "Mago").slice(0, 14), look: profile.look ? Object.assign({}, profile.look) : null, school: SCHOOL_KEYS.includes(profile.school) ? profile.school : "fuego",
         lvl: arena ? D.MAXLVL : clamp(profile.lvl | 0 || 1, 1, D.MAXLVL), xp: profile.xp | 0, gold: profile.gold | 0, kills: profile.kills | 0, deaths: profile.deaths | 0, mk: 0, md: 0,
-        inv: (profile.inv || []).slice(0, MAXINV), equip: Object.assign({}, profile.equip || {}), isBot: !!opts.bot, team: opts.team === undefined ? null : opts.team, z: 0, party: null, waiting: !!opts.waiting,
+        inv: (profile.inv || []).slice(0, MAXINV).map(D.migrateItem), equip: Object.assign({}, profile.equip || {}), isBot: !!opts.bot, team: opts.team === undefined ? null : opts.team, z: 0, party: null, waiting: !!opts.waiting,
         x: 0, y: 0, dir: "down", cd: [0, 0, 0, 0], fx: [], shield: 0, shieldUntil: 0, dead: false, respawnAt: 0, stay: false, form: 0, formUntil: 0, invUntil: this.t + 3, input: { mx: 0, my: 0 }, lastHurt: -99, castT: -9, moving: false, evCur: this.evSeq, msgT: -9 };
-      this.recalc(p); p.hp = p.maxhp; p.mp = p.maxmp;
+      for (const k in p.equip) D.migrateItem(p.equip[k]); this.recalc(p); p.hp = p.maxhp; p.mp = p.maxmp;
       const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; this.players.set(p.id, p); return p;
     }
     removePlayer(id) { const p = this.players.get(id); if (p) this.leave(p); this.players.delete(id); }
     populate(me) {                                         // otros magos controlados por bots, segun el modo
       let n = 0; const rl = () => { const r = this.rnd; const o = { s: Math.floor(r() * 6), f: Math.floor(r() * 3), e: Math.floor(r() * 6), hs: Math.floor(r() * 6), hc: Math.floor(r() * 8), b: Math.floor(r() * 3), h: Math.floor(r() * 3), x: r() < 0.6 ? 0 : Math.floor(r() * 5) }; o.g = (o.s + o.hs + o.hc) % 2; return o; };
-      const add = (school, team, waiting) => this.addPlayer({ name: BOT_NAMES[n++ % BOT_NAMES.length], school, lvl: 1, look: rl() }, { bot: true, team, waiting });
-      if (this.mode === "coop") { for (let i = 0; i < 5; i++) add(SCHOOL_KEYS[(i + 1) % 5], null, true); for (let i = 0; i < 2; i++) add(SCHOOL_KEYS[(i * 2) % 5], null, false); }
+      const L0 = me ? me.lvl : 1, near = () => clamp(L0 + Math.floor(this.rnd() * 5) - 2, 1, D.MAXLVL);
+      const add = (school, team, waiting, lvl) => this.addPlayer({ name: BOT_NAMES[n++ % BOT_NAMES.length], school, lvl: lvl || 1, look: rl() }, { bot: true, team, waiting });
+      if (this.mode === "coop") { for (let i = 0; i < 5; i++) add(SCHOOL_KEYS[(i + 1) % 5], null, true, L0); for (let i = 0; i < 2; i++) add(SCHOOL_KEYS[(i * 2) % 5], null, false, near()); for (let i = 0; i < 4; i++) add(SCHOOL_KEYS[(i * 2 + 1) % 5], null, false, near()); }
       else if (this.mode === "dm") for (let i = 0; i < 7; i++) add(SCHOOL_KEYS[i % 5], null, false);
       else { const mine = me ? me.team : 0; for (let i = 0; i < 3; i++) add(SCHOOL_KEYS[(i + 1) % 5], mine, false); for (let i = 0; i < 4; i++) add(SCHOOL_KEYS[(i + 3) % 5], 1 - mine, false); }
     }
@@ -77,7 +79,7 @@
       p.hp = Math.min(p.hp === undefined ? p.maxhp : p.hp, p.maxhp); p.mp = Math.min(p.mp === undefined ? p.maxmp : p.mp, p.maxmp);
     }
     respawn(p) {
-      if (p.z === 1 && !(this.dun && !this.dun.fail)) p.z = 0;
+      if (p.z === 2 || (p.z === 1 && !(this.dun && !this.dun.fail))) p.z = 0;
       const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.dead = false; p.stay = false; p.form = 0; p.hp = p.maxhp; p.mp = p.maxmp; p.invUntil = this.t + 3; p.fx = []; p.shield = 0; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: p.z });
     }
 
@@ -142,12 +144,19 @@
       if (pt.members.length < 2) { for (const i of pt.members) { const o = this.players.get(i); if (o) { o.party = null; if (o.isBot) o.waiting = true; } } this.parties.delete(pt.id); }
       if ((p.z || 0) === 1) this.leaveDungeon(p);
     }
-    nearPortal(p) {
-      const m = this.mapOf(p.z); if (!m || !m.portal) return false;
-      return Math.hypot(p.x - m.portal.x, p.y - m.portal.y) < 26;
+    portalKind(p) {                                          // 0 ninguno, 1 portal principal (mazmorra / volver), 2 puerta a las Tierras Malditas
+      const m = this.mapOf(p.z); if (!m) return 0;
+      if (m.portal && Math.hypot(p.x - m.portal.x, p.y - m.portal.y) < 26) return 1;
+      if (m.portal2 && Math.hypot(p.x - m.portal2.x, p.y - m.portal2.y) < 26) return 2;
+      return 0;
     }
+    nearPortal(p) { return this.portalKind(p) > 0; }
+    enterWild(p) { p.z = 2; const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.invUntil = this.t + 2; p.input = { mx: 0, my: 0 }; p.charge = null; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: 2 }); this.sys(p, "Tierras Malditas: monstruos de nivel 8 a 15. ¡Cuidado!"); }
+    leaveWild(p) { const g = this.maps[0].portal2; p.z = 0; p.x = g.x - 22; p.y = g.y; p.invUntil = this.t + 2; p.input = { mx: 0, my: 0 }; p.charge = null; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: 0 }); }
     use(p) {
-      if (p.dead || this.mode !== "coop" || !this.nearPortal(p)) return;
+      const kind = this.portalKind(p); if (p.dead || this.mode !== "coop" || !kind) return;
+      if (p.z === 2) { this.leaveWild(p); return; }
+      if (kind === 2) { this.enterWild(p); return; }
       if (p.z === 1) { this.leaveDungeon(p); return; }
       const pt = this.partyOf(p);
       if (!pt) { this.sys(p, "Necesitás un grupo de 3 magos de escuelas distintas (tecla G)"); return; }
@@ -184,22 +193,27 @@
       return this.corpses.filter(c => c.z === (p.z || 0) && this.t < c.until && Math.hypot(c.x - cx, c.y - cy) <= r).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)).slice(0, n);
     }
     minionsOf(p) { return [...this.mobs.values()].filter(m => m.owner === p.id); }
-    cast(p, slot, tx, ty) {
+    cast(p, slot, tx, ty, fin) {                             // fin = true cuando termina la carga de un poder y se libera el efecto
       if (!p || p.dead || this.fxv(p, "stun") || (this.match && this.match.over)) return;
-      const sp = D.spellFor(p.school, slot, p.lvl), t = this.t; if (!sp || p.cd[slot] > t) return;
+      const sp = D.spellFor(p.school, slot, p.lvl), t = this.t; if (!sp || (!fin && (p.cd[slot] > t || p.charge))) return;
       const inBase = this.inBase(p.x, p.y, p.z), pacific = sp.kind === "self" || sp.kind === "heal" || sp.kind === "revive" || sp.kind === "form";
       if (p.form && slot === 0) { this.claw(p, tx, ty); return; }
       if (p.form && !pacific) { this.sys(p, "No podés lanzar hechizos en forma animal (usá el zarpazo)"); return; }
-      if (sp.kind === "form" && p.form) { p.form = 0; p.cd[slot] = t + 2; this.ev({ t: "shape", id: p.id, x: p.x, y: p.y - 8, z: p.z }); return; }
-      if (p.mp < sp.mana) { this.sys(p, "No tenés maná suficiente"); return; }
+      if (sp.kind === "form" && p.form && !fin) { p.form = 0; p.cd[slot] = t + 2; this.ev({ t: "shape", id: p.id, x: p.x, y: p.y - 8, z: p.z }); return; }
+      if (!fin && p.mp < sp.mana) { this.sys(p, "No tenés maná suficiente"); return; }
       if (!pacific && inBase) { this.sys(p, "No se puede atacar dentro de la base"); return; }
       let dx = tx - p.x, dy = ty - (p.y - 8), d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
       const reach = Math.min(d, sp.range || 0), cx = p.x + dx * reach, cy = p.y + dy * reach;       // punto apuntado (limitado al alcance)
       let victims = null, bodies = null;
       if (sp.kind === "revive") { victims = this.deadAllies(p, cx, cy, sp.radius + 10, sp.count); if (!victims.length) { this.sys(p, "No hay aliados caídos cerca del punto"); return; } }
       if (sp.kind === "raise") { bodies = this.corpsesNear(p, cx, cy, 60, sp.count); if (!bodies.length) { this.sys(p, "No hay cadáveres cerca del punto"); return; } }
-      p.mp -= sp.mana; p.cd[slot] = t + sp.cd; p.dir = facing(dx, dy); p.castT = t; p.invUntil = Math.min(p.invUntil, t);
-      this.ev({ t: "cast", id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx, ty, z: p.z });
+      if (sp.charge && !fin) {                                // poder con tiempo de carga: el mago queda quieto y concentrándose
+        p.mp -= sp.mana; p.cd[slot] = t + sp.cd + sp.charge; p.dir = facing(dx, dy); p.invUntil = Math.min(p.invUntil, t);
+        p.charge = { slot, tx, ty, until: t + sp.charge, dur: sp.charge }; p.input = { mx: 0, my: 0 };
+        this.ev({ t: "charge", id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx: cx, ty: cy, dur: sp.charge, r: sp.r || sp.radius || 30, aim: sp.kind === "aoe_t" ? 1 : 0, z: p.z }); return;
+      }
+      if (!fin) { p.mp -= sp.mana; p.cd[slot] = t + sp.cd; } p.dir = facing(dx, dy); p.castT = t; p.invUntil = Math.min(p.invUntil, t);
+      this.ev({ t: "cast", fin: fin ? 1 : 0, id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx, ty, z: p.z });
       const mkProj = (ang) => { const c = Math.cos(ang), s2 = Math.sin(ang); this.proj.push({ id: this.idc++, o: p.id, z: p.z, x: p.x, y: p.y - 8, vx: (dx * c - dy * s2) * sp.speed, vy: (dx * s2 + dy * c) * sp.speed, r: sp.r, dmg: sp.dmg, fx: sp.fx, steal: sp.steal, splash: sp.splash, s: p.school, sl: slot, life: sp.range / sp.speed }); };
       if (sp.kind === "proj") { const n = sp.shots || 1; for (let i = 0; i < n; i++) mkProj(n === 1 ? 0 : (i - (n - 1) / 2) * 0.2); }
       else if (sp.kind === "aoe_t") {
@@ -296,7 +310,7 @@
     }
     dropItem(x, y, z, item) { item.id = "i" + this.idc++; this.drops.push({ id: item.id, x, y, z, item, until: this.t + 90 }); }
     kill(tg, srcId) {
-      tg.dead = true; tg.hp = 0; tg.fx = []; tg.shield = 0; tg.form = 0;
+      tg.dead = true; tg.hp = 0; tg.fx = []; tg.shield = 0; tg.form = 0; tg.charge = null;
       if (tg.owner) { this.mobs.delete(tg.id); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z }); return; }
       const killer = this.players.get(srcId) || this.players.get((this.mobs.get(srcId) || {}).owner);
       if (tg.type) {
@@ -310,7 +324,7 @@
         if (d.boss) {
           this.dun.done = true; this.ev({ t: "msg", text: "¡El Archimago corrupto cayó! La mazmorra fue completada.", k: 0 });
           for (let i = 0; i < 4; i++) this.dropItem(tg.x + (i - 1.5) * 12, tg.y + 8, 1, D.rollItem(12, this.rnd, i === 0 ? 2 : 1));
-        } else if (this.rnd() < d.drop && this.mode === "coop") this.dropItem(tg.x, tg.y, tg.z, D.rollItem(d.lvl, this.rnd, d.weak ? 1 : 0));
+        } else if (this.rnd() < d.drop && this.mode === "coop") this.dropItem(tg.x, tg.y, tg.z, D.rollItem(d.lvl, this.rnd, 0, d.luck !== undefined ? d.luck : (d.weak ? 0.12 : 0)));
       } else {
         tg.deaths++; tg.md++; tg.input = { mx: 0, my: 0 }; tg.stay = false;
         if (this.mode !== "coop") { tg.respawnAt = this.t + 5; this.corpses.push({ x: tg.x, y: tg.y, z: tg.z, until: this.t + 30 }); }
@@ -335,7 +349,8 @@
         if (p.dead) { if (t >= p.respawnAt) { if (this.mode === "coop") this.home(p); else this.respawn(p); } continue; }
         if (p.form && t > p.formUntil) { p.form = 0; this.ev({ t: "shape", id: p.id, x: p.x, y: p.y - 8, z: p.z }); }
         this.tickFx(p); if (p.dead) continue;
-        const spd = this.speedOf(p, 62), len = Math.hypot(p.input.mx, p.input.my);
+        if (p.charge) { if (this.fxv(p, "stun")) { p.charge = null; this.ev({ t: "sys", to: p.id, text: "¡Tu concentración se rompió!" }); } else if (t >= p.charge.until) { const c = p.charge; p.charge = null; this.cast(p, c.slot, c.tx, c.ty, true); } }
+        const spd = p.charge ? 0 : this.speedOf(p, 62), len = Math.hypot(p.input.mx, p.input.my);
         p.moving = false;
         if (len > 0 && spd > 0) { const mx = p.input.mx / len, my = p.input.my / len; this.move(p, mx * spd * dt, my * spd * dt, false); p.dir = facing(mx, my); p.moving = true; }
         p.mp = Math.min(p.maxmp, p.mp + (2.5 + p.lvl * 0.25) * dt);
@@ -392,7 +407,7 @@
       let gx = null, gy = null, sp = spd;
       if (tg) {
         const dx = tg.x - m.x, dy = tg.y - m.y, dist = Math.hypot(dx, dy);
-        if (dist > d.reach) { gx = tg.x; gy = tg.y; } else if (t >= m.atk) { m.atk = t + d.atkcd; this.damage(tg, d.dmg, m.id, {}); m.dir = facing(dx, dy); }
+        if (dist > d.reach) { gx = tg.x; gy = tg.y; } else if (t >= m.atk) { m.atk = t + d.atkcd; this.damage(tg, d.dmg, m.id, {}); m.dir = facing(dx, dy); m.lastAtk = t; }
       } else if (Math.hypot(m.x - m.sx, m.y - m.sy) > 40) { gx = m.sx; gy = m.sy; }
       else { if (t > m.wt) { m.wt = t + 2 + this.rnd() * 4; m.wx = m.sx + (this.rnd() - 0.5) * 50; m.wy = m.sy + (this.rnd() - 0.5) * 50; } if (Math.hypot(m.wx - m.x, m.wy - m.y) > 3) { gx = m.wx; gy = m.wy; sp = spd * 0.5; } }
       if (gx !== null) { const dx = gx - m.x, dy = gy - m.y, dist = Math.hypot(dx, dy) || 1; this.move(m, dx / dist * sp * dt, dy / dist * sp * dt, true); m.dir = facing(dx, dy); m.moving = true; }
@@ -457,14 +472,28 @@
       if (leader && leader !== b && leader.z === b.z && !leader.dead) {   // sigue al lider del grupo
         const dx = leader.x - b.x, dy = leader.y - b.y, d = Math.hypot(dx, dy); if (d > 48) b.input = { mx: dx / d, my: dy / d }; return;
       }
+      if (!arena && !b.waiting && !pt && b.z === 0 && b.lvl >= 8 && b.hp > b.maxhp * 0.6 && this.maps[0].portal2) {   // los cazadores fuertes viajan a las Tierras Malditas
+        const gt = this.maps[0].portal2; ai.trav = ai.trav || t;
+        if (Math.hypot(b.x - gt.x, b.y - gt.y) < 24 || t - ai.trav > 80) { this.enterWild(b); ai.trav = 0; return; }
+        b.input = this.steer(b, gt.x, gt.y); return;
+      }
       let goal = null;
       if (arena) {                                                        // en las arenas busca al enemigo mas cercano
         let nd = 1e9; for (const p of this.players.values()) if (p !== b && !p.dead && this.hostile(b, p)) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < nd) { nd = d; goal = p; } }
       }
       if (goal) { const dx = goal.x - b.x, dy = goal.y - b.y, d = Math.hypot(dx, dy) || 1; b.input = { mx: dx / d, my: dy / d }; if (t - ai.lt > 1) { if (Math.hypot(b.x - ai.lx, b.y - ai.ly) < 2) { ai.wt = 0; const s = this.arenaWander(); b.input = { mx: s.x - b.x, my: s.y - b.y }; } ai.lx = b.x; ai.ly = b.y; ai.lt = t; } return; }
-      if (t > ai.wt || Math.hypot(ai.wx - b.x, ai.wy - b.y) < 6 || (t - ai.lt > 1 && Math.hypot(b.x - ai.lx, b.y - ai.ly) < 2)) { const s = this.randSpot(false); ai.wx = s.x; ai.wy = s.y; ai.wt = t + 5 + this.rnd() * 6; }
+      if (t > ai.wt || Math.hypot(ai.wx - b.x, ai.wy - b.y) < 6 || (t - ai.lt > 1 && Math.hypot(b.x - ai.lx, b.y - ai.ly) < 2)) { const s = this.wanderSpot(b); ai.wx = s.x; ai.wy = s.y; ai.wt = t + 5 + this.rnd() * 6; }
       if (t - ai.lt > 1) { ai.lx = b.x; ai.ly = b.y; ai.lt = t; }
-      const dx = ai.wx - b.x, dy = ai.wy - b.y, d = Math.hypot(dx, dy) || 1; b.input = { mx: dx / d, my: dy / d };
+      b.input = this.steer(b, ai.wx, ai.wy);
+    }
+    steer(b, gx, gy) {                                       // camina hacia un punto esquivando arboles y paredes cercanas
+      const dx = gx - b.x, dy = gy - b.y, d = Math.hypot(dx, dy) || 1, base = Math.atan2(dy, dx);
+      for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) { const a = base + off, ux = Math.cos(a), uy = Math.sin(a); if (!this.blocked(b.x + ux * 12, b.y + uy * 12, b.z) && !this.blocked(b.x + ux * 6, b.y + uy * 6, b.z)) return { mx: ux, my: uy }; }
+      return { mx: dx / d, my: dy / d };
+    }
+    wanderSpot(b) {
+      if (b.z === 2 && this.maps[2]) { const m = this.maps[2]; for (let i = 0; i < 60; i++) { const tx = 6 + Math.floor(this.rnd() * (m.w - 10)), ty = 3 + Math.floor(this.rnd() * (m.h - 6)); if (!D.SOLID[m.t[ty * m.w + tx]]) return { x: (tx + 0.5) * TS, y: (ty + 0.5) * TS }; } return { x: m.entrance.x, y: m.entrance.y }; }
+      return this.randSpot(false);
     }
     arenaWander() { return { x: (3 + this.rnd() * (this.map.w - 6)) * TS, y: (3 + this.rnd() * (this.map.h - 6)) * TS }; }
 
@@ -476,22 +505,22 @@
     snapshot(id) {
       const me = this.players.get(id); if (!me) return null;
       const z = me.z || 0, R = 280, near = e => (e.z || 0) === z && Math.abs(e.x - me.x) < R && Math.abs(e.y - me.y) < R, t = this.t, r1 = v => Math.round(v * 10) / 10;
-      const vis = p => ({ h: p.equip.head ? p.equip.head.color : null, b: p.equip.body ? p.equip.body.color : null, w: p.equip.weapon ? p.equip.weapon.color : null });
+      const vis = p => ({ h: p.equip.head ? D.itemColor(p.equip.head, p.school) : null, b: p.equip.body ? D.itemColor(p.equip.body, p.school) : null, w: p.equip.weapon ? D.itemColor(p.equip.weapon, p.school) : null });
       const fxs = e => e.fx.filter(f => f.until > t).map(f => f.k);
       const ev = this.events.filter(e => e.seq > me.evCur && (e.to ? e.to === id : (e.t === "msg" || e.t === "lvl" || e.t === "chat" ? true : (e.z || 0) === z && near(e)))); me.evCur = this.evSeq;
       const pt = this.partyOf(me), map = this.mapOf(z);
       const rel = o => this.mode === "coop" ? (pt && pt.members.includes(o.id) ? 1 : 0) : (this.friendly(me, o) ? 1 : -1);
       const out = {
-        t: r1(t), seed: this.seed, mode: this.mode, mapk: { k: z === 1 ? "dun" : (this.mode === "coop" ? "over" : this.mode), s: z === 1 ? map.seed : this.seed }, z,
+        t: r1(t), seed: this.seed, mode: this.mode, mapk: { k: z === 1 ? "dun" : z === 2 ? "wild" : (this.mode === "coop" ? "over" : this.mode), s: z === 1 ? map.seed : this.seed }, z,
         you: { id: me.id, name: me.name, look: me.look, school: me.school, team: me.team, x: r1(me.x), y: r1(me.y), dir: me.dir, hp: Math.round(me.hp), maxhp: me.maxhp, mp: Math.round(me.mp), maxmp: me.maxmp, lvl: me.lvl, xp: me.xp, need: D.xpNeed(me.lvl), gold: me.gold, kills: me.kills, deaths: me.deaths,
           inv: me.inv, equip: me.equip, gear: me.gear, cd: me.cd.map(c => Math.max(0, r1(c - t))), dead: me.dead, respIn: me.dead && me.respawnAt < 1e8 ? Math.max(0, r1(me.respawnAt - t)) : 0, invl: Math.max(0, r1(me.invUntil - t)), pow: r1(me.pow), def: r1(me.def), fx: fxs(me), sh: Math.round(me.shield), moving: me.moving, form: me.form, formLeft: me.form ? Math.max(0, r1(me.formUntil - t)) : 0, stay: me.stay, choose: me.dead && this.mode === "coop" && me.respawnAt > 1e8, minions: this.minionsOf(me).length,
-          sp: this.spellsOf(me).map(x => ({ n: x.n, k: x.kind, mana: x.mana, cd: x.cd, rank: x.rank, desc: x.desc, nl: x.nl })), vis: vis(me), inBase: this.inBase(me.x, me.y, z), cast: t - me.castT < 0.3 ? 1 : 0, nearPortal: this.nearPortal(me) },
-        players: [...this.players.values()].filter(p => p !== me && near(p)).map(p => ({ id: p.id, name: p.name, look: p.look, school: p.school, team: p.team, rel: rel(p), x: r1(p.x), y: r1(p.y), dir: p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, form: p.form, cast: t - p.castT < 0.3 ? 1 : 0, inv: p.invUntil > t ? 1 : 0, wait: p.waiting && !p.party ? 1 : 0 })),
-        mobs: [...this.mobs.values()].filter(m => !m.dead && near(m)).map(m => ({ id: m.id, type: m.type, x: r1(m.x), y: r1(m.y), dir: m.dir, hp: Math.round(m.hp), maxhp: m.maxhp, moving: m.moving, fx: fxs(m), own: m.owner || null })),
+          sp: this.spellsOf(me).map(x => ({ n: x.n, k: x.kind, mana: x.mana, cd: x.cd, ch: x.charge || 0, rank: x.rank, desc: x.desc, nl: x.nl })), vis: vis(me), inBase: this.inBase(me.x, me.y, z), cast: t - me.castT < 0.3 ? 1 : 0, nearPortal: this.portalKind(me), chg: me.charge ? { l: Math.max(0, r1(me.charge.until - t)), d: me.charge.dur, sl: me.charge.slot } : null },
+        players: [...this.players.values()].filter(p => p !== me && near(p)).map(p => ({ id: p.id, name: p.name, look: p.look, school: p.school, team: p.team, rel: rel(p), x: r1(p.x), y: r1(p.y), dir: p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, form: p.form, cast: t - p.castT < 0.3 ? 1 : 0, ch: p.charge ? 1 : 0, inv: p.invUntil > t ? 1 : 0, wait: p.waiting && !p.party ? 1 : 0 })),
+        mobs: [...this.mobs.values()].filter(m => !m.dead && near(m)).map(m => ({ id: m.id, type: m.type, x: r1(m.x), y: r1(m.y), dir: m.dir, hp: Math.round(m.hp), maxhp: m.maxhp, moving: m.moving, fx: fxs(m), own: m.owner || null, ak: m.lastAtk !== undefined && t - m.lastAtk < 0.4 ? 1 : 0 })),
         proj: this.proj.filter(near).map(q => ({ id: q.id, x: r1(q.x), y: r1(q.y), r: q.r, s: q.s, sl: q.sl })),
         zones: this.zones.filter(near).map(zz => ({ x: r1(zz.x), y: r1(zz.y), r: zz.r, s: zz.s, left: r1(zz.at - t), total: r1(zz.at - zz.t0) })),
         rains: this.rains.filter(near).map(r => ({ x: r.x, y: r.y, r: r.r, s: r.s })), corpses: this.corpses.filter(c => near(c) && t < c.until).map(c => ({ x: r1(c.x), y: r1(c.y), k: c.k || null })),
-        drops: this.drops.filter(near).map(d => ({ id: d.id, x: r1(d.x), y: r1(d.y), rar: d.item.rar, color: d.item.color, slot: d.item.slot })),
+        drops: this.drops.filter(near).map(d => ({ id: d.id, x: r1(d.x), y: r1(d.y), rar: d.item.rar, color: d.item.color, ci: d.item.ci, slot: d.item.slot, name: d.item.name })),
         ev
       };
       if (this.mode === "coop") {

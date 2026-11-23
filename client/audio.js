@@ -41,6 +41,8 @@
   // ---------- efectos ----------
   const SFX = {
     click: t => tone(660, t, 0.04, "triangle", 0.18, sfxG, { rel: 0.06 }),
+    charge: t => { tone(180, t, 1.3, "sawtooth", 0.07, sfxG, { to: 900, att: 0.7, rel: 0.2 }); tone(360, t, 1.3, "sine", 0.1, sfxG, { to: 1900, vib: 9, rel: 0.2 }); noise(t, 1.3, 0.1, "bandpass", 300, 3200, sfxG, 2); },
+    release: t => { tone(110, t, 0.5, "sine", 0.4, sfxG, { to: 38, rel: 0.3 }); noise(t, 0.5, 0.4, "lowpass", 2600, 150, sfxG); tone(880, t, 0.25, "triangle", 0.12, sfxG, { to: 1760, rel: 0.4, send: 0.4 }); },
     cast_fuego: t => { noise(t, 0.35, 0.35, "bandpass", 500, 2200, sfxG, 0.8); tone(180, t, 0.25, "sawtooth", 0.12, sfxG, { to: 90 }); },
     cast_hielo: t => { tone(1400, t, 0.18, "sine", 0.2, sfxG, { to: 2400, rel: 0.2 }); tone(2100, t + 0.04, 0.14, "sine", 0.12, sfxG, { to: 3200 }); noise(t, 0.12, 0.08, "highpass", 4000, 6000, sfxG); },
     cast_oscuridad: t => { tone(150, t, 0.35, "sine", 0.3, sfxG, { to: 70, vib: 18, rel: 0.2 }); tone(300, t, 0.3, "triangle", 0.08, sfxG, { to: 120 }); },

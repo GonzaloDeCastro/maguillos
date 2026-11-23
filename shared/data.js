@@ -27,7 +27,7 @@
       { n: "Nova ígnea", kind: "aoe_s", mana: 18, cd: 4, delay: 0.15, ranks: [
         { r: 36, dmg: 16, fx: { burn: { dps: 3, dur: 1 } } }, { r: 44, dmg: 20, fx: { burn: { dps: 3, dur: 2 } } }, { r: 52, dmg: 25, fx: { burn: { dps: 4, dur: 3 } } }, { r: 62, dmg: 32, fx: { burn: { dps: 5, dur: 4 } } }],
         d: ["Explosión de fuego alrededor tuyo", "Explosión más grande que quema 2 s", "Gran explosión que quema 3 s", "Explosión enorme que quema 4 s"] },
-      { n: "Meteoro", kind: "aoe_t", mana: 30, cd: 9, range: 150, delay: 0.9, ranks: [
+      { n: "Meteoro", kind: "aoe_t", mana: 30, cd: 9, charge: 1.3, range: 150, delay: 0.9, ranks: [
         { r: 34, dmg: 42, meteors: 1, fx: { burn: { dps: 4, dur: 3 } } }, { r: 34, dmg: 46, meteors: 2, spread: 28, fx: { burn: { dps: 4, dur: 3 } } }, { r: 36, dmg: 50, meteors: 3, spread: 38, fx: { burn: { dps: 4, dur: 3 } } }, { r: 36, dmg: 56, meteors: 5, spread: 52, fx: { burn: { dps: 5, dur: 4 } } }],
         d: ["Un meteoro cae donde apuntás", "Dos meteoros", "Tres meteoros", "Lluvia de cinco meteoros"] },
       { n: "Armadura de brasas", kind: "self", mana: 20, cd: 14, ranks: [
@@ -38,7 +38,7 @@
       { n: "Lanza de hielo", kind: "proj", mana: 7, cd: 0.5, speed: 190, r: 4, range: 175, ranks: [
         { dmg: 14, shots: 1, fx: { slow: { m: 0.6, dur: 2 } } }, { dmg: 16, shots: 2, fx: { slow: { m: 0.5, dur: 2.5 } } }, { dmg: 18, shots: 3, fx: { slow: { m: 0.45, dur: 3 } } }, { dmg: 20, shots: 3, fx: { slow: { m: 0.4, dur: 3 }, root: { dur: 0.6 } } }],
         d: ["Una lanza que ralentiza", "Dos lanzas", "Tres lanzas en abanico", "Tres lanzas que además congelan"] },
-      { n: "Escarcha", kind: "aoe_t", mana: 16, cd: 5, range: 130, delay: 0.5, ranks: [
+      { n: "Escarcha", kind: "aoe_t", mana: 16, cd: 5, charge: 1, range: 130, delay: 0.5, ranks: [
         { r: 38, dmg: 10, fx: { slow: { m: 0.5, dur: 3 } } }, { r: 46, dmg: 14, fx: { slow: { m: 0.4, dur: 4 } } }, { r: 54, dmg: 18, fx: { slow: { m: 0.3, dur: 5 } } }, { r: 62, dmg: 24, fx: { slow: { m: 0.3, dur: 5 }, root: { dur: 1 } } }],
         d: ["Zona de hielo que ralentiza", "Zona más grande y lenta", "Ralentiza muchísimo durante 5 s", "Congela a todos los que pisan la zona"] },
       { n: "Prisión de hielo", kind: "proj", mana: 20, cd: 9, speed: 150, r: 5, range: 150, ranks: [
@@ -58,7 +58,7 @@
       { n: "Levantar muertos", kind: "raise", mana: 24, cd: 6, range: 110, ranks: [
         { count: 1, cap: 2, power: 0.6 }, { count: 1, cap: 3, power: 0.75 }, { count: 2, cap: 4, power: 0.9 }, { count: 3, cap: 6, power: 1.1 }],
         d: ["Levanta 1 cadáver como esbirro (máx. 2)", "Esbirros más fuertes (máx. 3)", "Levanta 2 a la vez (máx. 4)", "Levanta 3 a la vez (máx. 6)"] },
-      { n: "Drenar almas", kind: "aoe_s", mana: 24, cd: 8, delay: 0.2, ranks: [
+      { n: "Drenar almas", kind: "aoe_s", mana: 24, cd: 8, charge: 1, delay: 0.2, ranks: [
         { r: 46, dmg: 12, heal: 0.5 }, { r: 54, dmg: 16, heal: 0.6 }, { r: 62, dmg: 20, heal: 0.7 }, { r: 72, dmg: 26, heal: 0.8 }],
         d: ["Daña alrededor y te cura 50 %", "Área mayor, cura 60 %", "Área grande, cura 70 %", "Área enorme, cura 80 %"] }
     ],
@@ -72,7 +72,7 @@
       { n: "Destello", kind: "aoe_s", mana: 24, cd: 10, delay: 0.2, ranks: [
         { r: 52, dmg: 8, fx: { stun: { dur: 0.9 } } }, { r: 60, dmg: 12, fx: { stun: { dur: 1.2 } } }, { r: 68, dmg: 16, fx: { stun: { dur: 1.6 } } }, { r: 76, dmg: 22, fx: { stun: { dur: 2 } } }],
         d: ["Aturde 0,9 segundos", "Aturde 1,2 s en un área mayor", "Aturde 1,6 s", "Aturde 2 s en un área enorme"] },
-      { n: "Resurrección", kind: "revive", mana: 40, cd: 25, range: 110, ranks: [
+      { n: "Resurrección", kind: "revive", mana: 40, cd: 25, charge: 1.5, range: 110, ranks: [
         { count: 1, hp: 0.4, radius: 40 }, { count: 1, hp: 0.6, radius: 50 }, { count: 2, hp: 0.7, radius: 70 }, { count: 5, hp: 0.8, radius: 100 }],
         d: ["Revive a 1 aliado caído con 40 % de vida", "Lo revive con 60 % de vida", "Revive a 2 aliados caídos", "Revive a todo el grupo cercano (hasta 5)"] }
     ],
@@ -86,7 +86,7 @@
       { n: "Regeneración", kind: "self", mana: 18, cd: 12, ranks: [
         { hot: { hps: 8, dur: 6 } }, { hot: { hps: 10, dur: 7 } }, { hot: { hps: 14, dur: 8 } }, { hot: { hps: 20, dur: 10 } }],
         d: ["Recuperás vida con el tiempo", "Más vida por segundo", "Cura potente (también a aliados)", "Cura enorme durante 10 s"] },
-      { n: "Forma animal", kind: "form", mana: 10, cd: 8, ranks: [{ form: 1 }, { form: 2 }, { form: 3 }, { form: 4 }],
+      { n: "Forma animal", kind: "form", mana: 10, cd: 8, charge: 0.9, ranks: [{ form: 1 }, { form: 2 }, { form: 3 }, { form: 4 }],
         d: ["Te convertís en un gatito ágil", "Gato montés: más grande y fuerte", "Tigre: veloz y muy resistente", "Tigre alfa: la forma definitiva"] }
     ]
   };
@@ -103,7 +103,7 @@
   const spellsFor = (school, lvl) => [0, 1, 2, 3].map(i => spellFor(school, i, lvl));
 
   const MOBS = {
-    slime:     { n: "Slime",     lvl: 1, hp: 34,  dmg: 5,  spd: 26, aggro: 60, reach: 12, atkcd: 1.1, xp: 10, gold: [1, 4],  drop: 0.30, color: "#5ad05a" },
+    slime:     { n: "Slime",     lvl: 1, hp: 34,  dmg: 5,  spd: 26, aggro: 60, reach: 12, atkcd: 1.1, xp: 10, gold: [1, 4],  drop: 0.30, color: "#ff9ec0" },
     lobo:      { n: "Lobo",      lvl: 3, hp: 70,  dmg: 10, spd: 48, aggro: 80, reach: 13, atkcd: 0.9, xp: 26, gold: [3, 8],  drop: 0.36, color: "#8a8a94" },
     esqueleto: { n: "Esqueleto", lvl: 5, hp: 110, dmg: 15, spd: 36, aggro: 90, reach: 13, atkcd: 1.0, xp: 50, gold: [6, 14], drop: 0.45, color: "#e8e4d0" },
     // mazmorra: cada uno sufre mas daño de una escuela y resiste a otra (conviene ir con magos distintos)
@@ -111,12 +111,18 @@
     hieloel:   { n: "Elemental de hielo",  lvl: 6, hp: 140, dmg: 17, spd: 34, aggro: 90, reach: 14, atkcd: 1.0, xp: 60, gold: [8, 16], drop: 0.5, color: "#7fd8ff", weak: { fuego: 1.7 }, resist: { hielo: 0.2 } },
     sombra:    { n: "Sombra",              lvl: 7, hp: 130, dmg: 18, spd: 44, aggro: 95, reach: 13, atkcd: 0.9, xp: 66, gold: [8, 18], drop: 0.5, color: "#8a5ac8", weak: { luz: 1.7 }, resist: { oscuridad: 0.2 } },
     raiz:      { n: "Espíritu de raíz",    lvl: 7, hp: 160, dmg: 16, spd: 30, aggro: 85, reach: 14, atkcd: 1.1, xp: 66, gold: [8, 18], drop: 0.5, color: "#6a9a3a", weak: { fuego: 1.6 }, resist: { druida: 0.2 } },
+    // Tierras Malditas (segunda zona): monstruos de nivel 8 a 15 para llegar al nivel maximo
+    zombi:     { n: "Zombi",              lvl: 8,  hp: 240, dmg: 24, spd: 30, aggro: 90,  reach: 14, atkcd: 1.2, xp: 130, gold: [12, 24], drop: 0.5, luck: 0.08, color: "#8aa870", weak: { luz: 1.6, fuego: 1.25 }, resist: { oscuridad: 0.3 } },
+    arana:     { n: "Araña gigante",      lvl: 9,  hp: 220, dmg: 27, spd: 58, aggro: 100, reach: 13, atkcd: 0.9, xp: 160, gold: [14, 28], drop: 0.5, luck: 0.08, color: "#3a2a44", weak: { fuego: 1.4 }, resist: { druida: 0.7 } },
+    gargola:   { n: "Gárgola",            lvl: 11, hp: 380, dmg: 34, spd: 46, aggro: 100, reach: 15, atkcd: 1.0, xp: 240, gold: [20, 38], drop: 0.55, luck: 0.1, color: "#8a8a9a", weak: { druida: 1.4 }, resist: { fuego: 0.6 } },
+    ogro:      { n: "Ogro",               lvl: 13, hp: 700, dmg: 46, spd: 34, aggro: 95,  reach: 19, atkcd: 1.5, xp: 380, gold: [30, 55], drop: 0.6, luck: 0.1, color: "#7a9a50" },
+    caballero: { n: "Caballero maldito",  lvl: 15, hp: 900, dmg: 52, spd: 40, aggro: 110, reach: 16, atkcd: 1.1, xp: 520, gold: [40, 70], drop: 0.65, luck: 0.12, color: "#50505c", weak: { luz: 1.6 }, resist: { oscuridad: 0.3 } },
     esbirro:   { n: "Esbirro", lvl: 1, hp: 40, dmg: 8, spd: 40, aggro: 110, reach: 13, atkcd: 1.0, xp: 0, gold: [0, 0], drop: 0, color: "#9a6ae0" },
     boss:      { n: "Archimago corrupto",  lvl: 10, hp: 1100, dmg: 0, spd: 26, aggro: 240, reach: 0, atkcd: 0, xp: 500, gold: [90, 140], drop: 1, color: "#c040ff", boss: true }
   };
 
   // tiles: 0 pasto, 1 arbol, 2 agua, 3 camino, 4 piso de la base, 5 cerca, 6 flores, 7 estatua
-  const SOLID = { 0: false, 1: true, 2: true, 3: false, 4: false, 5: true, 6: false, 7: true, 8: false, 9: true, 10: false, 11: true };
+  const SOLID = { 0: false, 1: true, 2: true, 3: false, 4: false, 5: true, 6: false, 7: true, 8: false, 9: true, 10: false, 11: true, 12: false, 13: true, 14: true, 15: true };
 
   function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function hash2(x, y, s) { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 2147483647)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
@@ -151,7 +157,8 @@
     for (let k = 5; k <= 7; k++) { t[(base.y + k) * MW + base.x + base.w - 1] = 4; t[base.y * MW + base.x + k + 1] = 4; t[(base.y + base.h - 1) * MW + base.x + k + 1] = 4; }   // portones
     t[(base.y + 6) * MW + base.x + 7] = 7;
     t[(base.y + 6) * MW + base.x + 3] = 10;                                            // portal de la mazmorra
-    return { w: MW, h: MH, t, base, seed, kind: "over", portal: { x: (base.x + 3.5) * TS, y: (base.y + 6.5) * TS } };
+    const gx = MW - 4, gy = pathY[gx]; t[gy * MW + gx] = 10;                           // puerta hacia las Tierras Malditas (extremo este del camino)
+    return { w: MW, h: MH, t, base, seed, kind: "over", portal: { x: (base.x + 3.5) * TS, y: (base.y + 6.5) * TS }, portal2: { x: (gx + 0.5) * TS, y: (gy + 0.5) * TS } };
   }
   const inBaseTile = (m, tx, ty) => !!m.base && tx >= m.base.x && tx < m.base.x + m.base.w && ty >= m.base.y && ty < m.base.y + m.base.h;
 
@@ -201,14 +208,41 @@
     });
     return out;
   }
-  function genMapFor(k, seed) { return k === "dun" ? genDungeon(seed) : k === "over" ? genMap(seed) : genArena(seed, k); }
+  // ---------- Tierras Malditas: zona abierta de monstruos dificiles (tierra de ceniza, arboles muertos, lava) ----------
+  function genWild(seed) {
+    const w = 84, h = 56, t = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const f = vnoise(x / 5, y / 5, seed + 21) * 0.65 + vnoise(x / 2.2, y / 2.2, seed + 23) * 0.35, lv = vnoise(x / 8 + 70, y / 8, seed + 27);
+      let v = 12; if (lv > 0.7) v = 14; else if (f > 0.66) v = 13; else if (hash2(x, y, seed + 29) > 0.955) v = 15;
+      if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) v = 15; t[y * w + x] = v;
+    }
+    const y0 = Math.floor(h / 2), carve = (x0, y0b, x1, y1) => { for (let y = y0b; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x > 1 && y > 1 && x < w - 2 && y < h - 2) t[y * w + x] = 12; };
+    carve(3, y0 - 4, 10, y0 + 4);
+    const pathY = new Array(w).fill(y0); let py = y0;
+    for (let x = 10; x < w - 3; x++) { py += hash2(x, 0, seed + 31) > 0.78 ? 1 : hash2(x, 1, seed + 31) > 0.78 ? -1 : 0; py = clamp(py, 7, h - 8); pathY[x] = py; carve(x, py - 1, x, py + 1); }
+    for (const bx of [24, 40, 56, 70]) { const dir = bx % 16 === 8 ? 1 : -1; for (let k = 0; k < 18; k++) { const yy = clamp(pathY[bx] + dir * k, 4, h - 5); carve(bx, yy, bx + 1, yy); } }
+    for (const [cx, cy] of [[30, 14], [48, 40], [62, 16], [74, 38]]) carve(cx - 4, cy - 3, cx + 4, cy + 3);          // claros de combate
+    t[y0 * w + 4] = 10;
+    return { w, h, t, kind: "wild", seed, base: null, portal: { x: 4.5 * TS, y: (y0 + 0.5) * TS }, entrance: { x: 8 * TS, y: (y0 + 0.5) * TS } };
+  }
+  function wildSpawns(map, rnd, n) {
+    const out = []; let guard = 0;
+    while (out.length < n && guard++ < 6000) {
+      const tx = 12 + Math.floor(rnd() * (map.w - 16)), ty = 3 + Math.floor(rnd() * (map.h - 6));
+      if (SOLID[map.t[ty * map.w + tx]] || map.t[ty * map.w + tx] === 10) continue;
+      const r = rnd(), type = tx < 28 ? (r < 0.6 ? "zombi" : "arana") : tx < 46 ? (r < 0.35 ? "zombi" : r < 0.7 ? "arana" : "gargola") : tx < 64 ? (r < 0.4 ? "gargola" : r < 0.75 ? "ogro" : "zombi") : (r < 0.45 ? "caballero" : r < 0.8 ? "ogro" : "gargola");
+      out.push({ type, x: (tx + 0.5) * TS, y: (ty + 0.5) * TS });
+    }
+    return out;
+  }
+  function genMapFor(k, seed) { return k === "dun" ? genDungeon(seed) : k === "over" ? genMap(seed) : k === "wild" ? genWild(seed) : genArena(seed, k); }
 
   function mobSpawns(map, rnd, n) {
     const out = [], cx = map.base.x + map.base.w / 2, cy = map.base.y + map.base.h / 2;
     let guard = 0;
     while (out.length < n && guard++ < 4000) {
       const tx = 3 + Math.floor(rnd() * (MW - 6)), ty = 3 + Math.floor(rnd() * (MH - 6)), v = map.t[ty * MW + tx];
-      if (SOLID[v] || tx > map.base.x - 4 && tx < map.base.x + map.base.w + 4 && ty > map.base.y - 4 && ty < map.base.y + map.base.h + 4) continue;
+      if (SOLID[v] || tx > MW - 10 || tx > map.base.x - 4 && tx < map.base.x + map.base.w + 4 && ty > map.base.y - 4 && ty < map.base.y + map.base.h + 4) continue;
       const d = Math.hypot(tx - cx, ty - cy), r = rnd();
       const type = d < 22 ? "slime" : d < 38 ? (r < 0.6 ? "lobo" : "slime") : (r < 0.6 ? "esqueleto" : "lobo");
       out.push({ type, x: (tx + 0.5) * TS, y: (ty + 0.5) * TS });
@@ -224,18 +258,33 @@
   const STAT_U = { pow: "%", hp: "", mp: "", def: "%", spd: "%" };
   const SUFFIX = { pow: "del Sabio", hp: "del Oso", mp: "del Erudito", def: "del Guardián", spd: "del Viento" };
   const PREF = { head: ["mp", "pow", "def"], body: ["hp", "def", "mp"], weapon: ["pow", "pow", "spd"], ring: ["spd", "pow", "mp", "hp"] };
-  const RARITY = [{ n: "Común", c: "#d8d8d8", m: 1 }, { n: "Mágico", c: "#6ec8ff", m: 1.5 }, { n: "Raro", c: "#ffd24a", m: 2.1 }, { n: "Épico", c: "#d070ff", m: 3 }];
+  const RARITY = [{ n: "Común", c: "#d8d8d8", m: 1 }, { n: "Raro", c: "#6ec8ff", m: 1.9 }, { n: "Épico", c: "#d070ff", m: 3 }];
+  // el color de cada objeto sale de la paleta de la escuela de quien lo lleva: de lejos se sabe que tipo de mago es
+  const PALETTE = {
+    fuego:     ["#b8321f", "#d9481c", "#ff6a1a", "#ff8a2a", "#ffb030", "#e8a020", "#8a1a10", "#ff4a30", "#c86a10", "#ffd24a"],
+    hielo:     ["#3a78c8", "#5ab0e8", "#8fd8ff", "#2a5aa8", "#bfeaff", "#e8f6ff", "#4a98d8", "#7fc8f0", "#244f96", "#a0d8f8"],
+    oscuridad: ["#3a2058", "#5a2c88", "#7a40b0", "#221036", "#9a5ad0", "#4a2a78", "#b36bff", "#2a1848", "#6a3aa8", "#1a0c2a"],
+    luz:       ["#e8e0c8", "#fff6d8", "#ffe27a", "#f0d070", "#ffffff", "#c9a43c", "#fff0a0", "#e8c25a", "#fffbe0", "#d8c890"],
+    druida:    ["#3f7a32", "#4aa040", "#74d44e", "#2a5a22", "#6a8a3a", "#8a6a3a", "#5a8a30", "#a0d060", "#4a3418", "#2f8a30"]
+  };
+  const itemColor = (it, school) => {
+    const pal = PALETTE[school]; if (!it) return null; if (!pal) return it.color;
+    let ci = it.ci; if (ci === undefined) { ci = COLORS.indexOf(it.color); if (ci < 0) ci = 0; }
+    return pal[((ci % pal.length) + pal.length) % pal.length];
+  };
+  const migrateItem = it => { if (it && it.v !== 2) { it.rar = [0, 0, 1, 2][it.rar | 0] | 0; it.v = 2; } return it; };      // objetos guardados con las 4 rarezas viejas
   const COLORS = ["#c0392b", "#2c58b8", "#3f9a4a", "#8a4ac8", "#d9a02a", "#2aa8a0", "#d8d8d8", "#3a3a44", "#c86a2a", "#e0609a"];
   const VAL = { pow: b => Math.round(b * 1.6), hp: b => Math.round(b * 5), mp: b => Math.round(b * 3.5), def: b => Math.round(b * 1.2), spd: b => Math.round(b * 0.9) };
-  function rollItem(lvl, rnd, minRar) {
-    const slot = SLOTS[Math.floor(rnd() * 4)], rr = rnd(), rar = Math.max(minRar || 0, rr < 0.70 ? 0 : rr < 0.92 ? 1 : rr < 0.99 ? 2 : 3);
+  function rollItem(lvl, rnd, minRar, luck) {
+    const slot = SLOTS[Math.floor(rnd() * 4)], rr = Math.min(0.999, rnd() + (luck || 0)), rar = Math.max(minRar || 0, rr < 0.74 ? 0 : rr < 0.95 ? 1 : 2);
     const budget = (1 + lvl * 0.7) * RARITY[rar].m, prefs = PREF[slot], stats = {};
     const main = prefs[Math.floor(rnd() * prefs.length)];
     stats[main] = Math.max(1, VAL[main](budget));
-    if (rar >= 2) { let s2 = main, tries = 0; while (s2 === main && tries++ < 8) s2 = prefs[Math.floor(rnd() * prefs.length)]; if (s2 !== main) stats[s2] = Math.max(1, VAL[s2](budget * 0.6)); }
-    return { slot, rar, lvl, stats, color: COLORS[Math.floor(rnd() * COLORS.length)], name: BASES[slot][Math.floor(rnd() * 3)] + " " + SUFFIX[main] };
+    for (let k = 1; k <= rar; k++) { let s2 = main, tries = 0; while (stats[s2] && tries++ < 12) s2 = prefs[Math.floor(rnd() * prefs.length)]; if (!stats[s2]) stats[s2] = Math.max(1, VAL[s2](budget * (k === 1 ? 0.6 : 0.4))); }   // raro: 2 atributos, epico: hasta 3
+    const ci = Math.floor(rnd() * COLORS.length);
+    return { slot, rar, v: 2, lvl, stats, ci, color: COLORS[ci], name: BASES[slot][Math.floor(rnd() * 3)] + " " + SUFFIX[main] };
   }
   const xpNeed = l => Math.round(30 * Math.pow(l, 1.6));
 
-  return { TS, MW, MH, SCHOOLS, SPELLS, FORMS, RANK_LVLS, rankOf, spellFor, spellsFor, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 20 };
+  return { TS, MW, MH, SCHOOLS, SPELLS, FORMS, RANK_LVLS, rankOf, spellFor, spellsFor, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, migrateItem, itemColor, PALETTE, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, genWild, wildSpawns, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 20 };
 });

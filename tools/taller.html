@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Taller de magos</title>
+<style>
+  body { background:#1b1626; color:#e8e0f0; font:14px system-ui, sans-serif; margin:16px; }
+  h1 { font-size:18px; margin:0 0 8px; } .bar { display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin:8px 0 14px; }
+  button, select, input[type=file] { background:#2d2442; color:#e8e0f0; border:1px solid #6a5a9a; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .wrap { display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; } .box { background:#2a2a38; padding:10px; border-radius:8px; }
+  .box h2 { font-size:13px; margin:0 0 6px; color:#b9a8e8; font-weight:600; } canvas { image-rendering:pixelated; background:#7a9a5a; display:block; }
+  small { color:#9a90b0; } ol { color:#bdb2d4; line-height:1.5; margin:6px 0 0 18px; padding:0; }
+</style></head><body>
+<h1>Taller de magos <small>(filas: frente · 3/4 frontal · 3/4 trasero · espalda — columnas: quieto · paso 1 · paso 2 · lanzar; izquierda = espejo de derecha)</small></h1>
+<div class="bar">
+  Escuela <select id="sc"><option>fuego</option><option>hielo</option><option>oscuridad</option><option>luz</option><option>druida</option></select>
+  Zoom <input id="zm" type="range" min="3" max="12" value="7"> <span id="zv">7x</span>
+  <label><input id="gr" type="checkbox" checked> grilla de píxeles</label>
+  <button id="dl">⬇ Descargar hoja para editar (PNG)</button>
+  <label>Ver mi hoja editada: <input id="up" type="file" accept="image/png"></label>
+</div>
+<div class="wrap">
+  <div class="box"><h2>Dibujo actual (código)</h2><canvas id="cv"></canvas></div>
+  <div class="box" id="mine" hidden><h2>Tu hoja editada</h2><canvas id="cv2"></canvas></div>
+  <div class="box" style="max-width:340px"><h2>Cómo trabajar juntos</h2><ol>
+    <li>Descargá la hoja (botón de arriba). Mide 168 × 264 px: cada cuadro es 42 × 66.</li>
+    <li>Editala en Aseprite, Piskel (web), GIMP, etc. Mantené el tamaño y la grilla.</li>
+    <li>Guardala como <b>assets/sprites/pulido/&lt;escuela&gt;.png</b> (ej. <code>fuego.png</code>). El juego la usa en lugar de mi dibujo al refrescar.</li>
+    <li>Para mostrarme qué cambiar, pasame esa hoja o una captura marcada con flechas.</li></ol></div>
+</div>
+<script src="../client/pixelmago.js"></script>
+<script>
+  const VIEWS = ["down", "right", "ur", "up"], POSES = [[0, 0], [1, 0], [2, 0], [0, 1]], FW = 42, FH = 66;
+  const $ = id => document.getElementById(id), look = { g: 0, s: 1, e: 0, hs: 0, hc: 4, x: 0 };
+  function sheetCanvas() {                                   // la hoja a tamano real (la que se edita)
+    const c = document.createElement("canvas"); c.width = FW * 4; c.height = FH * 4; const g = c.getContext("2d");
+    VIEWS.forEach((v, r) => POSES.forEach(([st, cast], i) => { const fr = ArcPixel.frameOf($("sc").value, look, {}, v, st, cast, 0); g.drawImage(fr, i * FW, r * FH); }));
+    return c;
+  }
+  function show(src, cv) {
+    const z = +$("zm").value, c = cv, g = c.getContext("2d"); c.width = FW * 4 * z; c.height = FH * 4 * z; g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, c.width, c.height);
+    if ($("gr").checked) { g.strokeStyle = "rgba(0,0,0,.22)"; g.lineWidth = 1; g.beginPath(); for (let x = 0; x <= FW * 4; x++) { g.moveTo(x * z + .5, 0); g.lineTo(x * z + .5, c.height); } for (let y = 0; y <= FH * 4; y++) { g.moveTo(0, y * z + .5); g.lineTo(c.width, y * z + .5); } g.stroke(); }
+    g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 2; g.beginPath(); for (let i = 1; i < 4; i++) { g.moveTo(i * FW * z, 0); g.lineTo(i * FW * z, c.height); g.moveTo(0, i * FH * z); g.lineTo(c.width, i * FH * z); } g.stroke();
+  }
+  let mine = null;
+  function render() { $("zv").textContent = $("zm").value + "x"; show(sheetCanvas(), $("cv")); if (mine) show(mine, $("cv2")); }
+  ["sc", "zm", "gr"].forEach(i => $(i).oninput = render);
+  $("dl").onclick = () => sheetCanvas().toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = $("sc").value + ".png"; a.click(); });
+  $("up").onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { mine = im; $("mine").hidden = false; render(); }; im.src = URL.createObjectURL(f); };
+  render();
+</script></body></html>
