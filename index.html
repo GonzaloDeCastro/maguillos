@@ -88,6 +88,14 @@
   #audioBtns { position: fixed; right: 10px; top: 10px; z-index: 30; display: flex; gap: 6px; }
   #audioBtns button { background: rgba(16,10,30,.9); color: #ffe27a; border: 2px solid #5a4a7a; border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
   #audioBtns button.off { color: #8a7a9a; text-decoration: line-through; border-color: #3a2a4a; }
+  #cwrap { display: grid; grid-template-columns: 250px 1fr; gap: 18px; text-align: left; align-items: start; margin: 8px 0; }
+  #cleft { display: flex; flex-direction: column; gap: 8px; align-items: center; } #pvLook { width: 240px; height: 300px; border: 2px solid #4a3a6a; border-radius: 8px; cursor: pointer; background: radial-gradient(circle at 50% 70%, #3a2c5a, #140e24); }
+  #cright h3 { margin: 10px 0 4px; color: #ffe27a; font-size: 14px; } #cright #nm { width: 100%; box-sizing: border-box; }
+  .opt { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 6px; margin: 3px 0; font-size: 12px; } .opt > span { color: #b8a8d8; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; } .chip { padding: 3px 8px; border: 1px solid #4a3a6a; border-radius: 12px; cursor: pointer; font-weight: normal; font-size: 12px; background: #1a1230; color: #d8d0f0; } .chip:hover { border-color: #ffe27a; } .chip.sel { background: #5a3aa0; border-color: #ffe27a; color: #fff; }
+  .sw { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #3a2a4a; cursor: pointer; display: inline-block; } .sw:hover { border-color: #fff; } .sw.sel { border-color: #ffe27a; box-shadow: 0 0 6px #ffe27a; }
+  #schools { grid-template-columns: repeat(5, 1fr); }
+  .chars .del { width: auto !important; left: auto !important; }
 </style>
 </head>
 <body>
@@ -117,14 +125,15 @@
     <div id="lvlB" hidden></div>
   </div>
   <div id="menu"><div id="menuBody"></div></div>
-  <div id="audioBtns"><button id="aMus" title="Música (M)">♪ Música</button><button id="aSfx" title="Sonido (N)">🔊 Sonido</button></div>
+  <div id="audioBtns"><button id="aMus" title="Música (M)">♪ Música</button><button id="aSfx" title="Sonido (N)">🔊 Sonido</button><button id="aStyle" title="Cambiar el estilo de dibujo de los magos">✦ Estilo</button></div>
 </div>
-<script src="shared/data.js?v=20261123d"></script>
-<script src="shared/sim.js?v=20261123d"></script>
-<script src="client/audio.js?v=20261123d"></script>
-<script src="client/mages.js?v=20261123d"></script>
-<script src="client/render.js?v=20261123d"></script>
-<script src="client/net.js?v=20261123d"></script>
-<script src="client/game.js?v=20261123d"></script>
+<script src="shared/data.js?v=20261123i"></script>
+<script src="shared/sim.js?v=20261123i"></script>
+<script src="client/audio.js?v=20261123i"></script>
+<script src="client/mages.js?v=20261123i"></script>
+<script src="client/pixelmago.js?v=20261123i"></script>
+<script src="client/render.js?v=20261123i"></script>
+<script src="client/net.js?v=20261123i"></script>
+<script src="client/game.js?v=20261123i"></script>
 </body>
 </html>

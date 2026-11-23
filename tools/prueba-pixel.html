@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8"><title>Prueba magos pixel</title>
+<style>body{background:#1b1430;color:#ffe27a;font:12px system-ui;margin:8px}canvas{background:#78b850;border-radius:4px;margin:2px;image-rendering:pixelated}.r{display:flex;align-items:flex-end;flex-wrap:nowrap}</style>
+<div id="o"></div>
+<script src="../client/pixelmago.js"></script>
+<script>
+const SC=["fuego","hielo","oscuridad","luz","druida"], q=new URLSearchParams(location.search), K=+(q.get("k")||4), HS=+(q.get("hs")||0), X=+(q.get("x")||0);
+const o=document.getElementById("o");
+for (const gnd of [1,0]) for (const s of SC) {
+  const row=document.createElement("div"); row.className="r"; o.appendChild(row);
+  const look={g:gnd,s:1,e:gnd?5:1,hs:HS,hc:gnd?4:2,x:X};
+  for (const [dir,mv,cast] of [["down",0,0],["down",1,0],["right",0,0],["right",1,0],["up",0,0],["down",0,1],["left",0,0]]) {
+    const c=document.createElement("canvas"); c.width=34*K; c.height=58*K; row.appendChild(c); const g=c.getContext("2d");
+    ArcPixel.draw(g,s,look,{},{x:17*K,y:53*K,dir,t:mv?150:0,moving:!!mv,cast:!!cast,scale:K});
+  }
+  const c=document.createElement("canvas"); c.width=60; c.height=60; row.appendChild(c); ArcPixel.draw(c.getContext("2d"),s,look,{},{x:30,y:56,dir:"down",t:0,scale:0.75});
+}
+</script>

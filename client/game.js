@@ -18,6 +18,9 @@
   const saveProf = () => { if (net && mode === "coop" && curProf) { const p = net.exportProfile(); if (p) { const d = loadAll(), i = d.list.findIndex(x => x.id === curProf.id); if (i >= 0) { Object.assign(d.list[i], p); Object.assign(curProf, p); writeAll(d); } } } };
 
   // ---------- menu: tus magos, crear uno nuevo, y elegir modo ----------
+  const styleBtn = () => { const b = $("aStyle"); if (b) b.textContent = ArcPixel.enabled ? "✦ Estilo: nuevo" : "✦ Estilo: clásico"; };
+  $("aStyle").onclick = () => { ArcPixel.setEnabled(!ArcPixel.enabled); styleBtn(); if (!$("pvLook") && $("menu").hidden === false) showMenu(); };
+  styleBtn();
   document.addEventListener("click", e => { if (e.target.closest("button, .card")) ArcAudio.sfx("click"); });
   function showMenu(creating) {
     ArcAudio.music("world");
@@ -25,25 +28,46 @@
     if (d.list.length && !creating) {
       box.innerHTML = `<h2>Tus magos</h2><p class="dim">Elegí con cuál jugar. Cada uno tiene su escuela, su nivel y su equipo.</p><div class="chars">${d.list.map(p => { const s = D.SCHOOLS[p.school]; return `<div class="card big" data-id="${p.id}" style="--c:${s.color};border-color:${s.color}"><canvas width="64" height="96"></canvas><div><b class="pn" style="color:#fff"></b><br>${s.title} · Nivel ${p.lvl}${p.lvl >= D.MAXLVL ? " ★" : ""}<br><span class="dim">${p.kills || 0} derrotas · ${p.gold || 0} de oro</span></div><button class="ghost del" data-del="${p.id}">${delArmed === p.id ? "¿Seguro? Se borra" : "Borrar"}</button></div>`; }).join("")}</div>
         ${d.list.length < MAXCHARS ? `<button id="newc" class="go">Crear otro mago</button>` : `<p class="dim">Llegaste al máximo de ${MAXCHARS} magos. Borrá uno para crear otro.</p>`}`;
-      box.querySelectorAll(".chars .card").forEach((c, i) => { c.querySelector(".pn").textContent = d.list[i].name; preview(c.querySelector("canvas"), d.list[i].school); });
+      box.querySelectorAll(".chars .card").forEach((c, i) => { c.querySelector(".pn").textContent = d.list[i].name; preview(c.querySelector("canvas"), d.list[i].school, d.list[i].look); });
       box.querySelectorAll(".chars .card").forEach(c => c.onclick = e => {
         const del = e.target.closest("[data-del]"); if (del) { e.stopPropagation(); if (delArmed !== del.dataset.del) { delArmed = del.dataset.del; showMenu(); } else { d.list = d.list.filter(x => x.id !== delArmed); writeAll(d); delArmed = null; showMenu(); } return; }
         delArmed = null; showModes(d.list.find(x => x.id === c.dataset.id));
       });
       if ($("newc")) $("newc").onclick = () => { delArmed = null; showMenu(true); };
     } else {
-      box.innerHTML = `<h2>Crea tu mago</h2><p class="dim">Tu escuela de magia es para siempre: elegila con cuidado.</p><input id="nm" maxlength="14" placeholder="Nombre de tu mago" autocomplete="off">
+      const O = ArcPixel.OPT, opt = (label, key, items, sw) => `<div class="opt"><span>${label}</span><div class="chips" data-k="${key}">${items.map((it, i) => sw ? `<i class="sw" data-i="${i}" style="background:${it}"></i>` : `<b class="chip" data-i="${i}">${it}</b>`).join("")}</div></div>`;
+      curLook = Object.assign({}, ArcPixel.DEF); pvDir = "down";
+      box.innerHTML = `<h2>Crea tu mago</h2><div id="cwrap"><div id="cleft"><canvas id="pvLook" width="240" height="300"></canvas><span class="dim" style="font-size:11px">Clic en el mago para girarlo</span><button id="rndLook" class="ghost">Aspecto aleatorio</button></div><div id="cright"><input id="nm" maxlength="14" placeholder="Nombre de tu mago" autocomplete="off"><h3>Escuela <span class="dim" style="font-weight:normal">(es para siempre)</span></h3>
         <div id="schools">${Object.keys(D.SCHOOLS).map(k => `<div class="card sc" data-s="${k}" style="--c:${D.SCHOOLS[k].color}"><canvas width="64" height="96"></canvas><b>${D.SCHOOLS[k].name}</b><span class="dim">${D.SCHOOLS[k].desc}</span><span class="sp">${D.SPELLS[k].map(x => x.n).join(" · ")}</span></div>`).join("")}</div>
+        <h3>Aspecto</h3>${opt("Género", "g", O.gender)}${opt("Piel", "s", O.skin, 1)}${opt("Ojos", "e", O.eyes, 1)}${opt("Peinado", "hs", O.hairS)}${opt("Color de pelo", "hc", O.hairC, 1)}${opt("Adorno", "x", O.extra)}</div></div>
         <button id="enter" class="go" disabled>Crear mago</button>${d.list.length ? `<button id="cancel" class="ghost">Volver a mis magos</button>` : ""}`;
       chosen = null;
-      box.querySelectorAll(".sc").forEach(c => { preview(c.querySelector("canvas"), c.dataset.s); c.onclick = () => { chosen = c.dataset.s; box.querySelectorAll(".sc").forEach(x => x.classList.toggle("sel", x === c)); upd(); }; });
+      const syncOpts = () => box.querySelectorAll(".chips").forEach(ch => ch.querySelectorAll("[data-i]").forEach(el => el.classList.toggle("sel", +el.dataset.i === curLook[ch.dataset.k])));
+      box.querySelectorAll(".chips").forEach(ch => ch.onclick = e => { const el = e.target.closest("[data-i]"); if (el) { curLook[ch.dataset.k] = +el.dataset.i; syncOpts(); } });
+      $("rndLook").onclick = () => { curLook = ArcPixel.random(Math.random); syncOpts(); };
+      $("pvLook").onclick = () => { pvDir = { down: "right", right: "up", up: "left", left: "down" }[pvDir]; };
+      syncOpts(); startPreview($("pvLook"));
+      box.querySelectorAll(".sc").forEach(c => { preview(c.querySelector("canvas"), c.dataset.s, null); c.onclick = () => { chosen = c.dataset.s; box.querySelectorAll(".sc").forEach(x => x.classList.toggle("sel", x === c)); upd(); }; });
       const upd = () => { $("enter").disabled = !(chosen && $("nm").value.trim().length >= 2); };
       $("nm").oninput = upd; $("nm").onkeydown = e => { if (e.key === "Enter" && !$("enter").disabled) $("enter").click(); };
-      $("enter").onclick = () => { const p2 = { id: uid(), name: $("nm").value.trim(), school: chosen, lvl: 1 }; d.list.push(p2); writeAll(d); showModes(p2); };
+      $("enter").onclick = () => { const p2 = { id: uid(), name: $("nm").value.trim(), school: chosen, lvl: 1, look: Object.assign({}, curLook) }; d.list.push(p2); writeAll(d); showModes(p2); };
       if ($("cancel")) $("cancel").onclick = () => showMenu();
     }
   }
-  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); const im = ArcRender.wizard(school, {}, "down", 0, 0), k = Math.min(64 / (im.gw || im.width), 96 / (im.gh || im.height)), w = (im.gw || im.width) * k, h = (im.gh || im.height) * k; x.imageSmoothingEnabled = !!im.gw; x.drawImage(im, (64 - w) / 2, 96 - h, w, h); }
+  function preview(c, school, look) {
+    if (ArcPixel.has(school)) { const x = c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); ArcPixel.draw(x, school, look, {}, { x: c.width / 2, y: c.height - 4, dir: "down", t: 0, scale: c.height / 60 }); return; }
+    const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); const im = ArcRender.wizard(school, {}, "down", 0, 0), k = Math.min(64 / (im.gw || im.width), 96 / (im.gh || im.height)), w = (im.gw || im.width) * k, h = (im.gh || im.height) * k; x.imageSmoothingEnabled = !!im.gw; x.drawImage(im, (64 - w) / 2, 96 - h, w, h); }
+  let curLook = null, pvDir = "down", pvRaf = 0;
+  function startPreview(cv) {                               // vista previa animada del aspecto
+    cancelAnimationFrame(pvRaf); const x = cv.getContext("2d");
+    const loop = () => {
+      if (!cv.isConnected) return; const t = performance.now(), school = chosen || "fuego";
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height);
+      if (ArcPixel.has(school)) ArcPixel.draw(x, school, curLook, {}, { x: cv.width / 2, y: cv.height - 22, dir: pvDir, t, moving: Math.floor(t / 4000) % 2 === 1, cast: false, scale: 4.6 });
+      else { const im = ArcRender.wizard(school, {}, pvDir, 0, 0), k = 5.4, iw = im.gw || im.width, ih = im.gh || im.height; x.imageSmoothingEnabled = false; x.drawImage(im, cv.width / 2 - iw * k / 2, cv.height - 26 - ih * k, iw * k, ih * k); }
+      pvRaf = requestAnimationFrame(loop);
+    }; loop();
+  }
   function showModes(profile) {
     const box = $("menuBody"), s = D.SCHOOLS[profile.school], maxed = profile.lvl >= D.MAXLVL; $("menu").hidden = false; $("ui").hidden = true;
     const lock = `<span class="need">Requiere nivel máximo (${D.MAXLVL}). Tu nivel: ${profile.lvl}. Subí de nivel en la campaña.</span>`;
@@ -281,6 +305,8 @@
         bar(px - (boss ? 14 : 8), py - H2 - 4, boss ? 28 : 16, e.hp / e.maxhp, boss ? "#c040ff" : minion ? "#5ad05a" : "#d04040"); label(minion ? (mineM ? "Tu esbirro" : "Esbirro") : D.MOBS[e.type].n, px, py - H2 - 8, boss ? "#f0c0ff" : minion ? "#b8f0b8" : "#e8c0a0"); fxIcons(e.fx, px, py - H2 - 14);
       } else {
         const s = D.SCHOOLS[e.school], dim = o.k === "me" ? y.invl > 0 : !!e.inv;
+        const pup = ArcPixel.has(e.school) && !e.form;
+        if (e.dead && pup) { ArcPixel.draw(g, e.school, e.look, e.vis, { x: px, y: py - 2, dir: e.dir, t, dead: true, }); g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 18 + Math.round(Math.sin(t / 300) * 2), 2, 2); label(e.name + " (caído)", px, py - 20, "#d8b0ff"); continue; }
         if (e.dead) {                                                           // el mago caido queda tendido en el suelo
           g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; { const im = ArcRender.wizard(e.school, e.vis, "down", 0, 0), iw = im.gw || im.width, ih = im.gh || im.height; g.drawImage(im, -iw / 2, -ih / 2, iw, ih); } g.restore();
           g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 14 + Math.round(Math.sin(t / 300) * 2), 2, 2);
@@ -288,10 +314,11 @@
         }
         g.save(); if (dim) g.globalAlpha = 0.55 + 0.25 * Math.sin(t / 80);
         if (e.form) { const im = ArcRender.beast(e.form, fr); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -im.width / 2, py - im.height + 1); } else g.drawImage(im, px - im.width / 2, py - im.height + 1); }
+        else if (pup) { ArcPixel.draw(g, e.school, e.look, e.vis, { x: px, y: py, dir: e.dir, t, moving: e.moving, cast: e.cast }); if (e.cast && (o.k === "me")) { /* brillo de lanzamiento lo da el baston */ } }
         else { const bobY = e.moving || e.cast ? 0 : (Math.floor(t / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1); { const im = ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving); g.drawImage(im, px - (im.ax || 13), py - (im.ay || 41) + (im.ax ? 0 : bobY), im.gw || im.width, im.gh || im.height); } ambient(e, px, py, dt); } g.restore();
         if (e.sh) { g.save(); g.strokeStyle = s.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
         const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp, ally = o.k === "me" || mode === "coop" || (mode === "team" && e.team === y.team);
-        const wimg = e.form ? null : ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving), top = e.form ? 24 + e.form * 3 : (wimg.gh ? wimg.gh - 3 : 46); bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
+        const wimg = e.form || pup ? null : ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving), top = e.form ? 24 + e.form * 3 : pup ? ArcPixel.TOP : (wimg.gh ? wimg.gh - 3 : 46); bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
       }
     }
     for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }

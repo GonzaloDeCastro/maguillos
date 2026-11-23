@@ -114,12 +114,32 @@
     while (cur.width / 2 >= tw && cur.height / 2 >= th) { const c = cur; cur = mk(Math.round(c.width / 2), Math.round(c.height / 2), g => { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, c.width, c.height, 0, 0, Math.round(c.width / 2), Math.round(c.height / 2)); }); }
     return mk(tw, th, g => { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(cur, 0, 0, cur.width, cur.height, 0, 0, tw, th); });
   }
-  function sheetFrame(school, dir, fr, cast, mv) {
-    const im = sheets[school], cw = Math.floor(im.width / 4), rows = (im.height / 3) / cw > 1.75 ? 4 : 3, ch = Math.floor(im.height / rows);
-    const row = dir === "up" ? 2 : dir === "down" ? 0 : 1, col = cast ? 3 : mv ? (fr ? 2 : 1) : 0, flip = dir === "left";
-    const key = "S" + school + row + col + (flip ? "f" : ""); if (cache[key]) return cache[key];
+  // ---------- capas (assets/sprites/magos/capas/<escuela>_{cuerpo,tunica,cabeza,gorro,baculo}.png): el equipo cambia el color de tunica y sombrero ----------
+  const layers = {}, PARTS = ["cuerpo", "tunica", "cabeza", "gorro", "baculo"];
+  function loadLayers() {
+    return Promise.all(Object.keys(D.SCHOOLS).map(k => Promise.all(PARTS.map(pt => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = "assets/sprites/magos/capas/" + k + "_" + pt + ".png"; }))).then(list => {
+      if (list[0] && list[1] && list[3]) layers[k] = list;
+    })));
+  }
+  function tintReds(c, hex) {                              // gira el matiz de los rojos (tela) hacia el color del objeto, sin tocar dorados ni piel
+    try {
+      const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g2 = ((n >> 8) & 255) / 255, b2 = (n & 255) / 255, mx = Math.max(r, g2, b2), mn = Math.min(r, g2, b2), d = mx - mn;
+      let th = 0; if (d) th = mx === r ? ((g2 - b2) / d + 6) % 6 : mx === g2 ? (b2 - r) / d + 2 : (r - g2) / d + 4; th *= 60;
+      const ts = mx ? d / mx : 0, ctx = c.getContext("2d"), id = ctx.getImageData(0, 0, c.width, c.height), q = id.data;
+      for (let i = 0; i < q.length; i += 4) {
+        if (!q[i + 3]) continue; const R0 = q[i] / 255, G0 = q[i + 1] / 255, B0 = q[i + 2] / 255, M = Math.max(R0, G0, B0), m = Math.min(R0, G0, B0), dd = M - m; if (!dd || dd / M < 0.3) continue;
+        let h = M === R0 ? ((G0 - B0) / dd + 6) % 6 : M === G0 ? (B0 - R0) / dd + 2 : (R0 - G0) / dd + 4; h *= 60; if (h > 22 && h < 338) continue;     // solo rojos
+        const sat = Math.min(1, dd / M * Math.max(0.5, Math.min(1.25, ts / 0.65))), hh = ((th + (h > 180 ? h - 360 : h)) % 360 + 360) % 360 / 60, ch = M * sat, x = ch * (1 - Math.abs(hh % 2 - 1)), mm = M - ch;
+        const [rr, gg, bb] = hh < 1 ? [ch, x, 0] : hh < 2 ? [x, ch, 0] : hh < 3 ? [0, ch, x] : hh < 4 ? [0, x, ch] : hh < 5 ? [x, 0, ch] : [ch, 0, x];
+        q[i] = (rr + mm) * 255; q[i + 1] = (gg + mm) * 255; q[i + 2] = (bb + mm) * 255;
+      }
+      ctx.putImageData(id, 0, 0);
+    } catch (e) {}
+    return c;
+  }
+  function frameFrom(key, cw, ch, flip, drawCell) {
     const RES = 2, tw = Math.round(cw * SHEET_CELL / ch), th = SHEET_CELL;                 // se guarda al doble de resolucion; el juego lo dibuja a tamano normal
-    const cell = mk(cw, ch, g => g.drawImage(im, col * cw, row * ch, cw, ch, 0, 0, cw, ch));
+    const cell = mk(cw, ch, drawCell);
     try { const d = cell.getContext("2d"), id = d.getImageData(0, 0, cw, ch), q = id.data; for (let i = 3; i < q.length; i += 4) q[i] = q[i] < 110 ? 0 : 255; d.putImageData(id, 0, 0); } catch (e) {}      // limpia los pixeles semitransparentes del borde
     const small = shrink(cell, tw * RES, th * RES);
     try {                                                   // al achicar quedan bordes tenues: los solidifico y avivo un poco el color
@@ -130,7 +150,26 @@
     const out = flip ? mk(tw * RES, th * RES, g => { g.translate(tw * RES, 0); g.scale(-1, 1); g.drawImage(small, 0, 0); }) : small;
     out.gw = tw; out.gh = th; out.ax = Math.round(tw / 2); out.ay = th - 1; return (cache[key] = out);
   }
+  function sheetFrame(school, dir, fr, cast, mv) {
+    const im = sheets[school], cw = Math.floor(im.width / 4), rows = (im.height / 3) / cw > 1.75 ? 4 : 3, ch = Math.floor(im.height / rows);
+    const row = dir === "up" ? 2 : dir === "down" ? 0 : 1, col = cast ? 3 : mv ? (fr ? 2 : 1) : 0, flip = dir === "left";
+    const key = "S" + school + row + col + (flip ? "f" : ""); if (cache[key]) return cache[key];
+    return frameFrom(key, cw, ch, flip, g => g.drawImage(im, col * cw, row * ch, cw, ch, 0, 0, cw, ch));
+  }
+  function layerFrame(school, vis, dir, fr, cast, mv) {
+    const L = layers[school], cw = Math.floor(L[0].width / 4), ch = Math.floor(L[0].height / 3), v = vis || {};
+    const row = dir === "up" ? 2 : dir === "down" ? 0 : 1, col = cast ? 3 : mv ? (fr ? 2 : 1) : 0, flip = dir === "left";
+    const key = "L" + school + row + col + (flip ? "f" : "") + "|" + (v.b || "") + "|" + (v.h || ""); if (cache[key]) return cache[key];
+    return frameFrom(key, cw, ch, flip, g => {
+      L.forEach((im, i) => {
+        if (!im) return; const tint = i === 1 ? v.b : i === 3 ? v.h : null;
+        if (!tint) { g.drawImage(im, col * cw, row * ch, cw, ch, 0, 0, cw, ch); return; }
+        const t = mk(cw, ch, tg => tg.drawImage(im, col * cw, row * ch, cw, ch, 0, 0, cw, ch)); g.drawImage(tintReds(t, tint), 0, 0);
+      });
+    });
+  }
   function wizard(school, vis, dir, fr, cast, mv) {
+    if (layers[school]) return layerFrame(school, vis, dir, fr, cast, mv);
     if (sheets[school]) return sheetFrame(school, dir, fr, cast, mv);
     const key = school + "|" + (vis.h || "") + "|" + (vis.b || "") + "|" + (vis.w || "") + "|" + dir + "|" + fr + "|" + (cast ? 1 : 0);
     return cache[key] || (cache[key] = finish(mk(24, 40, g => ArcMages.draw(g, school, vis || {}, dir, fr, cast)), "#150c22", true));
@@ -205,5 +244,5 @@
     g.fillStyle = S.color; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill();
     return c.toDataURL();
   }
-  window.ArcRender = { build, tiles, wizard, mob, beast, shade, cursorUrl, itemIcon, loadSheets };
+  window.ArcRender = { build, tiles, wizard, mob, beast, shade, cursorUrl, itemIcon, loadSheets: () => Promise.all([loadSheets(), loadLayers()]) };
 })();

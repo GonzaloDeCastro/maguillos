@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Arcanos - propuestas de estilo pixel</title>
+<style>
+  body { background: #1b1430; color: #eee; font: 14px system-ui, sans-serif; margin: 16px; }
+  h1 { font-size: 18px; margin: 0 0 4px; } p { color: #b8a8d8; margin: 2px 0 12px; max-width: 900px; }
+  table { border-collapse: collapse; } td, th { padding: 6px 10px; text-align: center; vertical-align: bottom; }
+  th { color: #ffe27a; font-size: 13px; max-width: 240px; vertical-align: top; } th small { display: block; color: #b8a8d8; font-weight: normal; margin-top: 2px; }
+  td.n { color: #ffe27a; text-align: right; } canvas { background: #78b850; border-radius: 6px; image-rendering: pixelated; }
+  .row2 { display: flex; gap: 4px; align-items: flex-end; }
+</style>
+<h1>Arcanos · propuestas para mejorar el estilo pixel</h1>
+<p>A es el estilo actual. E a I cambian proporciones, color y contorno (las B, C y D de antes eran retoques menores y quedaron descartadas). Cada una: de frente, de costado y en tamaño real de juego (a la derecha).</p>
+<table id="t"></table>
+<script src="../shared/data.js"></script>
+<script src="../client/mages.js"></script>
+<script>
+(function () {
+  const W = 24, H = 40, K = 6;
+  const mk = (w, h, f) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; f(g); return c; };
+  const src = (school, dir, fr, cast) => mk(W, H, g => ArcMages.draw(g, school, {}, dir, fr, cast));
+  const px = c => c.getContext("2d").getImageData(0, 0, c.width, c.height);
+  const hex = (r, g, b) => "#" + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+
+  // A: estilo actual
+  function A(c) {
+    const w = c.width, h = c.height;
+    const lit = mk(w, h, g => { g.drawImage(c, 0, 0); g.globalCompositeOperation = "source-atop"; const gr = g.createLinearGradient(0, 0, w * 0.35, h); gr.addColorStop(0, "rgba(255,255,255,.16)"); gr.addColorStop(0.5, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(0,0,30,.28)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    const sil = mk(w, h, g => { g.drawImage(c, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#150c22"; g.fillRect(0, 0, w, h); });
+    return mk(w + 2, h + 2, g => { for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(sil, dx, dy); g.drawImage(lit, 1, 1); });
+  }
+
+  // contorno "de tinta": cada pixel del borde toma el color oscuro de lo que rodea (en vez de un negro uniforme)
+  function inkOutline(c, darken, ink) {
+    const w = c.width, h = c.height, id = px(c), d = id.data, W2 = w + 2, H2 = h + 2, out = new ImageData(W2, H2), o = out.data;
+    const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : d[(y * w + x) * 4 + 3];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] < 128) continue; const j = ((y + 1) * W2 + x + 1) * 4; o[j] = d[i]; o[j + 1] = d[i + 1]; o[j + 2] = d[i + 2]; o[j + 3] = 255; }
+    for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+      if (at(x, y) >= 128) continue; let best = -1;
+      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { if (at(x + dx, y + dy) >= 128) { best = ((y + dy) * w + x + dx) * 4; if (dy === -1 || dx === -1) break; } }
+      if (best < 0) continue; const j = ((y + 1) * W2 + x + 1) * 4;
+      o[j] = d[best] * darken + ink[0]; o[j + 1] = d[best + 1] * darken + ink[1]; o[j + 2] = d[best + 2] * darken + ink[2]; o[j + 3] = 255;
+    }
+    return mk(W2, H2, g => g.putImageData(out, 0, 0));
+  }
+  // luz desde arriba a la izquierda, con bordes duros, mas un reborde de luz a la derecha
+  function bands(c, hi, lo) {
+    const id = px(c), d = id.data, w = c.width, h = c.height; let x0 = 99, x1 = 0, y0 = 99, y1 = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4; if (d[i + 3] < 128) continue;
+      const u = (x - x0) / Math.max(1, x1 - x0), v = (y - y0) / Math.max(1, y1 - y0), s = u * 0.55 + v * 0.45;
+      const k = s < 0.28 ? hi : s > 0.74 ? -lo : s > 0.58 ? -lo * 0.45 : 0;
+      const edgeR = (x + 1 >= w || d[i + 7] < 128) && u > 0.5; const e = edgeR ? 22 : 0;
+      for (let q = 0; q < 3; q++) d[i + q] = Math.max(0, Math.min(255, d[i + q] + k + e));
+    }
+    const t = document.createElement("canvas"); t.width = w; t.height = h; t.getContext("2d").putImageData(id, 0, 0); return t;
+  }
+  function groundShadow(c, wide) {
+    return mk(c.width, c.height + 2, g => { g.fillStyle = "rgba(0,0,20,.32)"; g.beginPath(); g.ellipse(c.width / 2, c.height - 1, wide, 2.2, 0, 0, 7); g.fill(); g.drawImage(c, 0, 0); });
+  }
+  // B: contorno de tinta de color + brillos
+  const B = c => groundShadow(inkOutline(bands(c, 10, 14), 0.42, [10, 4, 26]), 7);
+  // C: sombreado por bandas marcado + contorno oscuro fuerte
+  function Cf(c) { const l = bands(c, 22, 34), w = l.width, h = l.height; const sil = mk(w, h, g => { g.drawImage(l, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#0e0618"; g.fillRect(0, 0, w, h); }); return groundShadow(mk(w + 2, h + 2, g => { for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 0], [0, 2], [2, 2]]) g.drawImage(sil, dx, dy); g.drawImage(l, 1, 1); }), 7); }
+  // D: cabeza mas grande (se ve mejor la cara) + contorno de tinta
+  function Dd(c) {
+    const big = mk(W, H + 6, g => {
+      g.drawImage(c, 0, 14, W, H - 14, 0, 14 + 6, W, H - 14);                      // cuerpo, un poco mas abajo
+      const k = 1.3, hw = 16, hh = 17;                                            // cabeza + sombrero agrandados
+      g.drawImage(c, 4, 0, hw, hh, 12 - hw * k / 2, 21 - hh * k, hw * k, hh * k + 0);
+    });
+    return groundShadow(inkOutline(bands(big, 10, 14), 0.42, [10, 4, 26]), 7);
+  }
+
+  // ---- propuestas con cambios de fondo ----
+  const sc = (c, w, h) => mk(w, h, g => { g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, c.width, c.height, 0, 0, w, h); });
+  // E: chibi de verdad: cabeza enorme, cuerpo corto (se parece a un muñeco coleccionable)
+  function E(c) {
+    const head = 17, bh = H - head, hw = Math.round(W * 1.7), hh = Math.round(head * 1.7), bw = Math.round(W * 0.95), bhh = Math.round(bh * 0.62);
+    const big = mk(hw + 4, hh + bhh, g => {
+      g.imageSmoothingEnabled = false;
+      g.drawImage(c, 0, head, W, bh, (hw + 4 - bw) / 2, hh - 4, bw, bhh);
+      g.drawImage(c, 0, 0, W, head, 2, 0, hw, hh);
+    });
+    return groundShadow(inkOutline(bands(big, 10, 14), 0.42, [10, 4, 26]), 9);
+  }
+  // F: sin contorno, colores "con sentimiento": sombras hacia violeta, luces hacia amarillo (estilo ilustrado)
+  function Fv(c) {
+    const l = bands(c, 0, 0), id = px(c), d = id.data, w = c.width, h = c.height; let y0 = 99, y1 = 0, x0 = 99, x1 = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4; if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
+      const u = (x - x0) / Math.max(1, x1 - x0), v = (y - y0) / Math.max(1, y1 - y0), s = u * 0.6 + v * 0.4, lum = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+      const sat = 1.18; const m = (d[i] + d[i + 1] + d[i + 2]) / 3; for (let q = 0; q < 3; q++) d[i + q] = m + (d[i + q] - m) * sat;
+      if (s > 0.62 || lum < 0.28) { d[i] = d[i] * 0.72 + 8; d[i + 1] = d[i + 1] * 0.62; d[i + 2] = d[i + 2] * 0.92 + 26; }
+      else if (s < 0.3 && lum > 0.4) { d[i] = d[i] + 26; d[i + 1] = d[i + 1] + 18; d[i + 2] = d[i + 2] - 8; }
+    }
+    const t = mk(w, h, g => g.putImageData(id, 0, 0));
+    return mk(w + 2, h + 4, g => { g.fillStyle = "rgba(40,10,70,.30)"; g.beginPath(); g.ellipse(w / 2 + 1, h + 1, 8, 2.4, 0, 0, 7); g.fill(); g.drawImage(t, 1, 1); });
+  }
+  // G: retro de consola: pocos colores por canal + contorno negro (se ve mas "juego antiguo")
+  function Gg(c) {
+    const id = px(c), d = id.data, w = c.width, h = c.height, L = 4;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) { d[i + 3] = 0; continue; } for (let q = 0; q < 3; q++) d[i + q] = Math.round(d[i + q] / 255 * (L - 1)) / (L - 1) * 255; const m = (d[i] + d[i + 1] + d[i + 2]) / 3; for (let q = 0; q < 3; q++) d[i + q] = Math.max(0, Math.min(255, m + (d[i + q] - m) * 1.35)); }
+    const t = mk(w, h, g => g.putImageData(id, 0, 0)), sil = mk(w, h, g => { g.drawImage(t, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#000"; g.fillRect(0, 0, w, h); });
+    return mk(w + 2, h + 2, g => { for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(sil, dx, dy); g.drawImage(t, 1, 1); });
+  }
+  // H: robusto/imponente: mas ancho y un poco mas bajo (hombros grandes), contorno de tinta
+  function Hh(c) { const w = Math.round(W * 1.32), h = Math.round(H * 0.9); return groundShadow(inkOutline(bands(sc(c, w, h), 10, 14), 0.42, [10, 4, 26]), 9); }
+  // I: esbelto/elegante: mas alto y fino (siluetas largas, estilo "mago de cuento")
+  function Ii(c) { const w = Math.round(W * 0.86), h = Math.round(H * 1.18); return groundShadow(inkOutline(bands(sc(c, w, h), 10, 14), 0.42, [10, 4, 26]), 6); }
+  const VAR = [
+    ["A · Actual", "Estilo del último commit", A],
+    ["E · Chibi", "Cabeza enorme y cuerpo corto: muñeco coleccionable, muy expresivo", E],
+    ["F · Ilustrado sin contorno", "Sin línea negra; sombras violetas y luces cálidas, colores más intensos", Fv],
+    ["G · Retro de consola", "Pocos colores y contorno negro: aspecto de juego antiguo", Gg],
+    ["H · Robusto", "Más ancho y compacto: hombros grandes, aire de guerrero-mago", Hh],
+    ["I · Esbelto", "Más alto y fino: silueta elegante de mago de cuento", Ii]
+  ];
+  const SCH = ["fuego", "hielo", "oscuridad", "luz", "druida"], NAME = { fuego: "Fuego", hielo: "Hielo", oscuridad: "Oscuridad", luz: "Luz", druida: "Druida" };
+  const t = document.getElementById("t");
+  t.insertAdjacentHTML("beforeend", "<tr><th></th>" + VAR.map(v => `<th>${v[0]}<small>${v[1]}</small></th>`).join("") + "</tr>");
+  const K2 = 4;
+  for (const s of SCH) {
+    const tr = document.createElement("tr"); tr.innerHTML = `<td class="n">${NAME[s]}</td>`; t.appendChild(tr);
+    for (const v of VAR) {
+      const td = document.createElement("td"), box = document.createElement("div"); box.className = "row2"; td.appendChild(box); tr.appendChild(td);
+      for (const [dir, fr, cast] of [["down", 0, 0], ["right", 1, 0]]) {
+        const im = v[2](src(s, dir, fr, cast)), cv = document.createElement("canvas"); cv.width = im.width * K2; cv.height = im.height * K2; const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, cv.width, cv.height); box.appendChild(cv);
+      }
+      const im = v[2](src(s, "down", 0, 0)), cv = document.createElement("canvas"); cv.width = im.width * 2; cv.height = im.height * 2; const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, cv.width, cv.height); box.appendChild(cv);
+    }
+  }
+})();
+</script>

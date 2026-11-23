@@ -1,0 +1,3 @@
+Archivos de sprites apartados temporalmente (el juego NO los carga desde aca).
+Para volver a usarlos: mover fuego.png a ../magos/ y la carpeta capas/ a ../magos/capas/.
+Tus hojas originales (mago_fuego_*.png) siguen en ../magos/ sin tocar.

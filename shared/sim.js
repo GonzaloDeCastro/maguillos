@@ -54,7 +54,7 @@
     }
     addPlayer(profile, opts) {
       opts = opts || {}; profile = profile || {}; const arena = this.mode !== "coop";
-      const p = { id: "p" + this.idc++, name: String(profile.name || "Mago").slice(0, 14), school: SCHOOL_KEYS.includes(profile.school) ? profile.school : "fuego",
+      const p = { id: "p" + this.idc++, name: String(profile.name || "Mago").slice(0, 14), look: profile.look ? Object.assign({}, profile.look) : null, school: SCHOOL_KEYS.includes(profile.school) ? profile.school : "fuego",
         lvl: arena ? D.MAXLVL : clamp(profile.lvl | 0 || 1, 1, D.MAXLVL), xp: profile.xp | 0, gold: profile.gold | 0, kills: profile.kills | 0, deaths: profile.deaths | 0, mk: 0, md: 0,
         inv: (profile.inv || []).slice(0, MAXINV), equip: Object.assign({}, profile.equip || {}), isBot: !!opts.bot, team: opts.team === undefined ? null : opts.team, z: 0, party: null, waiting: !!opts.waiting,
         x: 0, y: 0, dir: "down", cd: [0, 0, 0, 0], fx: [], shield: 0, shieldUntil: 0, dead: false, respawnAt: 0, stay: false, form: 0, formUntil: 0, invUntil: this.t + 3, input: { mx: 0, my: 0 }, lastHurt: -99, castT: -9, moving: false, evCur: this.evSeq, msgT: -9 };
@@ -63,7 +63,8 @@
     }
     removePlayer(id) { const p = this.players.get(id); if (p) this.leave(p); this.players.delete(id); }
     populate(me) {                                         // otros magos controlados por bots, segun el modo
-      let n = 0; const add = (school, team, waiting) => this.addPlayer({ name: BOT_NAMES[n++ % BOT_NAMES.length], school, lvl: 1 }, { bot: true, team, waiting });
+      let n = 0; const rl = () => { const r = this.rnd; const o = { s: Math.floor(r() * 6), f: Math.floor(r() * 3), e: Math.floor(r() * 6), hs: Math.floor(r() * 6), hc: Math.floor(r() * 8), b: Math.floor(r() * 3), h: Math.floor(r() * 3), x: r() < 0.6 ? 0 : Math.floor(r() * 5) }; o.g = (o.s + o.hs + o.hc) % 2; return o; };
+      const add = (school, team, waiting) => this.addPlayer({ name: BOT_NAMES[n++ % BOT_NAMES.length], school, lvl: 1, look: rl() }, { bot: true, team, waiting });
       if (this.mode === "coop") { for (let i = 0; i < 5; i++) add(SCHOOL_KEYS[(i + 1) % 5], null, true); for (let i = 0; i < 2; i++) add(SCHOOL_KEYS[(i * 2) % 5], null, false); }
       else if (this.mode === "dm") for (let i = 0; i < 7; i++) add(SCHOOL_KEYS[i % 5], null, false);
       else { const mine = me ? me.team : 0; for (let i = 0; i < 3; i++) add(SCHOOL_KEYS[(i + 1) % 5], mine, false); for (let i = 0; i < 4; i++) add(SCHOOL_KEYS[(i + 3) % 5], 1 - mine, false); }
@@ -470,7 +471,7 @@
     // ---------- lo que ve cada jugador ----------
     exportProfile(id) {
       const p = this.players.get(id); if (!p) return null;
-      return { name: p.name, school: p.school, lvl: p.lvl, xp: p.xp, gold: p.gold, kills: p.kills, deaths: p.deaths, inv: p.inv, equip: p.equip };
+      return { name: p.name, school: p.school, look: p.look, lvl: p.lvl, xp: p.xp, gold: p.gold, kills: p.kills, deaths: p.deaths, inv: p.inv, equip: p.equip };
     }
     snapshot(id) {
       const me = this.players.get(id); if (!me) return null;
@@ -482,10 +483,10 @@
       const rel = o => this.mode === "coop" ? (pt && pt.members.includes(o.id) ? 1 : 0) : (this.friendly(me, o) ? 1 : -1);
       const out = {
         t: r1(t), seed: this.seed, mode: this.mode, mapk: { k: z === 1 ? "dun" : (this.mode === "coop" ? "over" : this.mode), s: z === 1 ? map.seed : this.seed }, z,
-        you: { id: me.id, name: me.name, school: me.school, team: me.team, x: r1(me.x), y: r1(me.y), dir: me.dir, hp: Math.round(me.hp), maxhp: me.maxhp, mp: Math.round(me.mp), maxmp: me.maxmp, lvl: me.lvl, xp: me.xp, need: D.xpNeed(me.lvl), gold: me.gold, kills: me.kills, deaths: me.deaths,
+        you: { id: me.id, name: me.name, look: me.look, school: me.school, team: me.team, x: r1(me.x), y: r1(me.y), dir: me.dir, hp: Math.round(me.hp), maxhp: me.maxhp, mp: Math.round(me.mp), maxmp: me.maxmp, lvl: me.lvl, xp: me.xp, need: D.xpNeed(me.lvl), gold: me.gold, kills: me.kills, deaths: me.deaths,
           inv: me.inv, equip: me.equip, gear: me.gear, cd: me.cd.map(c => Math.max(0, r1(c - t))), dead: me.dead, respIn: me.dead && me.respawnAt < 1e8 ? Math.max(0, r1(me.respawnAt - t)) : 0, invl: Math.max(0, r1(me.invUntil - t)), pow: r1(me.pow), def: r1(me.def), fx: fxs(me), sh: Math.round(me.shield), moving: me.moving, form: me.form, formLeft: me.form ? Math.max(0, r1(me.formUntil - t)) : 0, stay: me.stay, choose: me.dead && this.mode === "coop" && me.respawnAt > 1e8, minions: this.minionsOf(me).length,
           sp: this.spellsOf(me).map(x => ({ n: x.n, k: x.kind, mana: x.mana, cd: x.cd, rank: x.rank, desc: x.desc, nl: x.nl })), vis: vis(me), inBase: this.inBase(me.x, me.y, z), cast: t - me.castT < 0.3 ? 1 : 0, nearPortal: this.nearPortal(me) },
-        players: [...this.players.values()].filter(p => p !== me && near(p)).map(p => ({ id: p.id, name: p.name, school: p.school, team: p.team, rel: rel(p), x: r1(p.x), y: r1(p.y), dir: p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, form: p.form, cast: t - p.castT < 0.3 ? 1 : 0, inv: p.invUntil > t ? 1 : 0, wait: p.waiting && !p.party ? 1 : 0 })),
+        players: [...this.players.values()].filter(p => p !== me && near(p)).map(p => ({ id: p.id, name: p.name, look: p.look, school: p.school, team: p.team, rel: rel(p), x: r1(p.x), y: r1(p.y), dir: p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, form: p.form, cast: t - p.castT < 0.3 ? 1 : 0, inv: p.invUntil > t ? 1 : 0, wait: p.waiting && !p.party ? 1 : 0 })),
         mobs: [...this.mobs.values()].filter(m => !m.dead && near(m)).map(m => ({ id: m.id, type: m.type, x: r1(m.x), y: r1(m.y), dir: m.dir, hp: Math.round(m.hp), maxhp: m.maxhp, moving: m.moving, fx: fxs(m), own: m.owner || null })),
         proj: this.proj.filter(near).map(q => ({ id: q.id, x: r1(q.x), y: r1(q.y), r: q.r, s: q.s, sl: q.sl })),
         zones: this.zones.filter(near).map(zz => ({ x: r1(zz.x), y: r1(zz.y), r: zz.r, s: zz.s, left: r1(zz.at - t), total: r1(zz.at - zz.t0) })),
