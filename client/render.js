@@ -103,7 +103,28 @@
       if (dir !== "up") staff();
     }
   };
-  function wizard(school, vis, dir, fr, cast) {
+  // ---------- hojas de sprites propias (assets/sprites/magos/<escuela>.png): 4 columnas x 3 filas (4 con la fila "caido") ----------
+  const SHEET_CELL = 48;                                    // alto en pantalla (en pixeles del juego) del cuadro de la hoja; el mago ocupa ~88 % de ese alto
+  const sheets = {};
+  function loadSheets() {
+    return Promise.all(Object.keys(D.SCHOOLS).map(k => new Promise(res => { const im = new Image(); im.onload = () => { sheets[k] = im; res(); }; im.onerror = () => res(); im.src = "assets/sprites/magos/" + k + ".png"; })));
+  }
+  function shrink(src, tw, th) {                            // reduce por mitades (calidad alta) hasta llegar al tamano final
+    let cur = src;
+    while (cur.width / 2 >= tw && cur.height / 2 >= th) { const c = cur; cur = mk(Math.round(c.width / 2), Math.round(c.height / 2), g => { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, c.width, c.height, 0, 0, Math.round(c.width / 2), Math.round(c.height / 2)); }); }
+    return mk(tw, th, g => { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(cur, 0, 0, cur.width, cur.height, 0, 0, tw, th); });
+  }
+  function sheetFrame(school, dir, fr, cast, mv) {
+    const im = sheets[school], cw = Math.floor(im.width / 4), rows = (im.height / 3) / cw > 1.75 ? 4 : 3, ch = Math.floor(im.height / rows);
+    const row = dir === "up" ? 2 : dir === "down" ? 0 : 1, col = cast ? 3 : mv ? (fr ? 2 : 1) : 0, flip = dir === "left";
+    const key = "S" + school + row + col + (flip ? "f" : ""); if (cache[key]) return cache[key];
+    const tw = Math.round(cw * SHEET_CELL / ch), th = SHEET_CELL;
+    const cell = mk(cw, ch, g => g.drawImage(im, col * cw, row * ch, cw, ch, 0, 0, cw, ch)), small = shrink(cell, tw, th);
+    const out = flip ? mk(tw, th, g => { g.translate(tw, 0); g.scale(-1, 1); g.drawImage(small, 0, 0); }) : small;
+    out.ax = Math.round(tw / 2); out.ay = th - 1; return (cache[key] = out);
+  }
+  function wizard(school, vis, dir, fr, cast, mv) {
+    if (sheets[school]) return sheetFrame(school, dir, fr, cast, mv);
     const key = school + "|" + (vis.h || "") + "|" + (vis.b || "") + "|" + (vis.w || "") + "|" + dir + "|" + fr + "|" + (cast ? 1 : 0);
     return cache[key] || (cache[key] = finish(mk(24, 40, g => ArcMages.draw(g, school, vis || {}, dir, fr, cast)), "#150c22", true));
   }
@@ -177,5 +198,5 @@
     g.fillStyle = S.color; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill();
     return c.toDataURL();
   }
-  window.ArcRender = { build, tiles, wizard, mob, beast, shade, cursorUrl, itemIcon };
+  window.ArcRender = { build, tiles, wizard, mob, beast, shade, cursorUrl, itemIcon, loadSheets };
 })();
