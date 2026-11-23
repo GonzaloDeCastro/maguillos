@@ -3,7 +3,7 @@
   "use strict";
   const D = ArcData, TS = D.TS, VW = 384, VH = 240, KEY = "arcanos_perfil_v1", RAR = D.RARITY;
   const $ = id => document.getElementById(id);
-  const cvs = $("game"), g = cvs.getContext("2d"); g.imageSmoothingEnabled = false;
+  const cvs = $("game"), g = cvs.getContext("2d"), RES = 2; cvs.width = 384 * RES; cvs.height = 240 * RES; g.imageSmoothingEnabled = false;
   const T = ArcRender.build(), esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const CLAN = [{ n: "Clan Fénix", c: "#ff7a6a" }, { n: "Clan Cuervo", c: "#6ab4ff" }];
   let net = null, S = null, map = null, mapKey = "", mini = null, myId = null, mode = "coop", curProf = null, curTeam = 0, parts = [], keys = {}, mouse = { x: VW / 2, y: VH / 2 }, cam = { x: 0, y: 0 }, lastIn = "", invJson = "", partyJson = "", hudAt = 0, chosen = null, delArmed = null, endShown = false, hotJson = "", deadKey = "", L = [], sc = 4;
@@ -43,7 +43,7 @@
       if ($("cancel")) $("cancel").onclick = () => showMenu();
     }
   }
-  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); const im = ArcRender.wizard(school, {}, "down", 0, 0), k = Math.min(64 / im.width, 96 / im.height), w = im.width * k, h = im.height * k; x.imageSmoothingEnabled = !!im.ax; x.drawImage(im, (64 - w) / 2, 96 - h, w, h); }
+  function preview(c, school) { const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); const im = ArcRender.wizard(school, {}, "down", 0, 0), k = Math.min(64 / (im.gw || im.width), 96 / (im.gh || im.height)), w = (im.gw || im.width) * k, h = (im.gh || im.height) * k; x.imageSmoothingEnabled = !!im.gw; x.drawImage(im, (64 - w) / 2, 96 - h, w, h); }
   function showModes(profile) {
     const box = $("menuBody"), s = D.SCHOOLS[profile.school], maxed = profile.lvl >= D.MAXLVL; $("menu").hidden = false; $("ui").hidden = true;
     const lock = `<span class="need">Requiere nivel máximo (${D.MAXLVL}). Tu nivel: ${profile.lvl}. Subí de nivel en la campaña.</span>`;
@@ -251,7 +251,7 @@
   function fxIcons(list, x, y) { list.forEach((k, i) => { g.fillStyle = "#000"; g.fillRect(x - list.length * 2 + i * 4 - 0.5, y - 0.5, 4, 4); g.fillStyle = FXC[k] || "#fff"; g.fillRect(x - list.length * 2 + i * 4, y, 3, 3); }); }
   function nameColor(e, me) { if (me) return "#ffe27a"; if (mode === "team") return CLAN[e.team].c; if (mode === "dm") return "#ffd0d0"; return e.rel === 1 ? "#9affb0" : e.wait ? "#cfe8ff" : "#e8e8ff"; }
   function draw(t, dt) {
-    g.fillStyle = "#101810"; g.fillRect(0, 0, VW, VH); L = [];
+    g.setTransform(RES, 0, 0, RES, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = "#101810"; g.fillRect(0, 0, VW, VH); L = [];
     if (!S || !map) { lc.clearRect(0, 0, lbl.width, lbl.height); return; }
     const y = S.you, me = smooth("me", y.x, y.y, dt), dun = map.kind === "dun";
     cam.x = Math.round(clamp(me.x - VW / 2, 0, map.w * TS - VW)); cam.y = Math.round(clamp(me.y - VH / 2, 0, map.h * TS - VH));
@@ -280,18 +280,18 @@
         const im = ArcRender.mob(e.type, fr), W2 = im.width, H2 = im.height, boss = e.type === "boss", mineM = e.own === myId, minion = !!e.own; g.save(); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -W2 / 2, py - H2 + 1); } else g.drawImage(im, px - W2 / 2, py - H2 + 1); g.restore();
         bar(px - (boss ? 14 : 8), py - H2 - 4, boss ? 28 : 16, e.hp / e.maxhp, boss ? "#c040ff" : minion ? "#5ad05a" : "#d04040"); label(minion ? (mineM ? "Tu esbirro" : "Esbirro") : D.MOBS[e.type].n, px, py - H2 - 8, boss ? "#f0c0ff" : minion ? "#b8f0b8" : "#e8c0a0"); fxIcons(e.fx, px, py - H2 - 14);
       } else {
-        const s = D.SCHOOLS[e.school], dim = e.inv || (o.k === "me" && y.invl > 0);
+        const s = D.SCHOOLS[e.school], dim = o.k === "me" ? y.invl > 0 : !!e.inv;
         if (e.dead) {                                                           // el mago caido queda tendido en el suelo
-          g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; { const im = ArcRender.wizard(e.school, e.vis, "down", 0, 0); g.drawImage(im, -im.width / 2, -im.height / 2); } g.restore();
+          g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; { const im = ArcRender.wizard(e.school, e.vis, "down", 0, 0), iw = im.gw || im.width, ih = im.gh || im.height; g.drawImage(im, -iw / 2, -ih / 2, iw, ih); } g.restore();
           g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 14 + Math.round(Math.sin(t / 300) * 2), 2, 2);
           label(e.name + " (caído)", px, py - 14, "#d8b0ff"); continue;
         }
         g.save(); if (dim) g.globalAlpha = 0.55 + 0.25 * Math.sin(t / 80);
         if (e.form) { const im = ArcRender.beast(e.form, fr); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -im.width / 2, py - im.height + 1); } else g.drawImage(im, px - im.width / 2, py - im.height + 1); }
-        else { const bobY = e.moving || e.cast ? 0 : (Math.floor(t / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1); { const im = ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving); g.drawImage(im, px - (im.ax || 13), py - (im.ay || 41) + (im.ax ? 0 : bobY)); } ambient(e, px, py, dt); } g.restore();
+        else { const bobY = e.moving || e.cast ? 0 : (Math.floor(t / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1); { const im = ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving); g.drawImage(im, px - (im.ax || 13), py - (im.ay || 41) + (im.ax ? 0 : bobY), im.gw || im.width, im.gh || im.height); } ambient(e, px, py, dt); } g.restore();
         if (e.sh) { g.save(); g.strokeStyle = s.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
         const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp, ally = o.k === "me" || mode === "coop" || (mode === "team" && e.team === y.team);
-        const top = e.form ? 24 + e.form * 3 : 46; bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
+        const wimg = e.form ? null : ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving), top = e.form ? 24 + e.form * 3 : (wimg.gh ? wimg.gh - 3 : 46); bar(px - 8, py - top, 16, hp, ally ? "#5ad05a" : "#d04040"); label((o.k === "me" || mode !== "coop" ? "" : "Nv" + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
       }
     }
     for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }

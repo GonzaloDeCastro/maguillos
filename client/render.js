@@ -104,7 +104,7 @@
     }
   };
   // ---------- hojas de sprites propias (assets/sprites/magos/<escuela>.png): 4 columnas x 3 filas (4 con la fila "caido") ----------
-  const SHEET_CELL = 48;                                    // alto en pantalla (en pixeles del juego) del cuadro de la hoja; el mago ocupa ~88 % de ese alto
+  const SHEET_CELL = 56;                                    // alto en pantalla (en pixeles del juego) del cuadro de la hoja; el mago ocupa ~88 % de ese alto
   const sheets = {};
   function loadSheets() {
     return Promise.all(Object.keys(D.SCHOOLS).map(k => new Promise(res => { const im = new Image(); im.onload = () => { sheets[k] = im; res(); }; im.onerror = () => res(); im.src = "assets/sprites/magos/" + k + ".png"; })));
@@ -118,10 +118,17 @@
     const im = sheets[school], cw = Math.floor(im.width / 4), rows = (im.height / 3) / cw > 1.75 ? 4 : 3, ch = Math.floor(im.height / rows);
     const row = dir === "up" ? 2 : dir === "down" ? 0 : 1, col = cast ? 3 : mv ? (fr ? 2 : 1) : 0, flip = dir === "left";
     const key = "S" + school + row + col + (flip ? "f" : ""); if (cache[key]) return cache[key];
-    const tw = Math.round(cw * SHEET_CELL / ch), th = SHEET_CELL;
-    const cell = mk(cw, ch, g => g.drawImage(im, col * cw, row * ch, cw, ch, 0, 0, cw, ch)), small = shrink(cell, tw, th);
-    const out = flip ? mk(tw, th, g => { g.translate(tw, 0); g.scale(-1, 1); g.drawImage(small, 0, 0); }) : small;
-    out.ax = Math.round(tw / 2); out.ay = th - 1; return (cache[key] = out);
+    const RES = 2, tw = Math.round(cw * SHEET_CELL / ch), th = SHEET_CELL;                 // se guarda al doble de resolucion; el juego lo dibuja a tamano normal
+    const cell = mk(cw, ch, g => g.drawImage(im, col * cw, row * ch, cw, ch, 0, 0, cw, ch));
+    try { const d = cell.getContext("2d"), id = d.getImageData(0, 0, cw, ch), q = id.data; for (let i = 3; i < q.length; i += 4) q[i] = q[i] < 110 ? 0 : 255; d.putImageData(id, 0, 0); } catch (e) {}      // limpia los pixeles semitransparentes del borde
+    const small = shrink(cell, tw * RES, th * RES);
+    try {                                                   // al achicar quedan bordes tenues: los solidifico y avivo un poco el color
+      const d = small.getContext("2d"), id = d.getImageData(0, 0, tw * RES, th * RES), q = id.data;
+      for (let i = 0; i < q.length; i += 4) { const a = q[i + 3]; if (a < 45) { q[i + 3] = 0; continue; } q[i + 3] = Math.min(255, a * 1.6); for (let k = 0; k < 3; k++) q[i + k] = Math.max(0, Math.min(255, (q[i + k] - 110) * 1.18 + 118)); }
+      d.putImageData(id, 0, 0);
+    } catch (e) {}
+    const out = flip ? mk(tw * RES, th * RES, g => { g.translate(tw * RES, 0); g.scale(-1, 1); g.drawImage(small, 0, 0); }) : small;
+    out.gw = tw; out.gh = th; out.ax = Math.round(tw / 2); out.ay = th - 1; return (cache[key] = out);
   }
   function wizard(school, vis, dir, fr, cast, mv) {
     if (sheets[school]) return sheetFrame(school, dir, fr, cast, mv);
