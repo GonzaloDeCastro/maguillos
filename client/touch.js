@@ -39,7 +39,7 @@
   bE.title = "Usar portal"; bP.title = "Pausa"; bC.title = "Chat"; bE.dataset.l = "Entrar"; bP.dataset.l = "Pausa"; bC.dataset.l = "Chat"; bE.hidden = true;
   const back = el("div", "sheetBack");                                    // fondo oscuro detras de las ventanas: tocarlo las cierra
   $("ui").append(back, bE, bP, bC);
-  const press = (b, fn) => b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (inGame() || b === bP) fn(); });
+  const press = (b, fn) => b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); lastTap = performance.now(); if (inGame() || b === bP) fn(); });
   press(bE, () => ArcTouchApi.use()); press(bP, () => ArcTouchApi.pause());
   back.addEventListener("pointerdown", e => { e.preventDefault(); ArcTouchApi.closeAll(); });
 
@@ -55,7 +55,13 @@
 
   $("talkIn").placeholder = "Escribile a tu mago…"; $("talkIn").enterKeyHint = "send";
   // mochila, hablar y grupo: botones redondos con icono y nombre, debajo de tu vida
-  [["invBtn", "🎒", "Mochila"], ["talkBtn", "🧙", "Hablar"], ["partyBtn", "👥", "Grupo"], ["powBtn", "📖", "Poderes"]].forEach(([id, ic, t]) => { const b = $(id); b.textContent = ic; b.title = t; b.dataset.l = t; b.classList.add("tround"); });
+  // Los botones responden al apoyar el dedo (no esperan al "clic"), asi andan aunque tengas otro dedo en el joystick.
+  // Despues se ignora el "clic" fantasma que manda el celular, para que no toque lo que quedó debajo.
+  let lastTap = 0;
+  document.addEventListener("click", e => { if (performance.now() - lastTap < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+  const tap = (b, fn) => { b.onclick = null; b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); lastTap = performance.now(); fn(); }); };
+  [["invBtn", "🎒", "Mochila", () => ArcTouchApi.panel("inv")], ["talkBtn", "🧙", "Hablar", () => ArcTouchApi.talk()], ["partyBtn", "👥", "Grupo", () => ArcTouchApi.panel("party")], ["powBtn", "📖", "Guía", () => ArcTouchApi.panel("pow")]].forEach(([id, ic, t, fn]) => { const b = $(id); b.textContent = ic; b.title = t; b.dataset.l = t; b.classList.add("tround"); tap(b, () => { if (inGame()) fn(); }); });
+  ["invX", "partyX", "powX", "talkX"].forEach(id => tap($(id), () => ArcTouchApi.closeAll()));
 
   // tocar la vida la achica (solo barras) y tocarla de nuevo la agranda; tocar el mapa lo esconde y queda un boton 🗺️ para volver a verlo
   const bM = el("button", "mapBtn", "tbtn", "🗺️"); bM.title = "Mostrar mapa"; bM.dataset.l = "Mapa"; $("ui").appendChild(bM);

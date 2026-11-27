@@ -504,6 +504,7 @@
     $("safe").hidden = !(y.inBase && mode === "coop"); renderTarget(y); talkTick(t, y);
     const hint = $("hint"); if (y.nearPortal && !y.dead) { hint.hidden = false; hint.textContent = S.z === 1 ? "E: salir de la mazmorra" : S.z === 2 ? "E: volver al mundo principal" : y.nearPortal === 2 ? "E: viajar a las Tierras Malditas (monstruos de nivel 8 a 15)" : "E: entrar a la mazmorra (grupo de 3 escuelas distintas)"; } else hint.hidden = true;
     const hj = JSON.stringify([y.sp, !!y.form, y.lvl]); if (hj !== hotJson) { hotJson = hj; renderHot(); renderPow(); }
+    if (powTab === "mob" && !$("pow").hidden && t > powAt) { powAt = t + 400; renderPow(); }
     $("hotbar").querySelectorAll(".slot").forEach((el, i) => { const sp = y.sp[i]; el.querySelector(".cd").style.height = (y.cd[i] > 0 ? 100 * y.cd[i] / Math.max(0.3, i === 0 && y.form ? 0.5 : sp.cd) : 0) + "%"; el.classList.toggle("nomana", y.mp < sp.mana && !(i === 0 && y.form)); });
     const dk = y.dead ? (!y.choose ? "a" : y.stay ? "s" : "c") : ""; $("deadBox").hidden = !y.dead || !!(S.match && S.match.over);
     if (dk !== deadKey) {
@@ -541,7 +542,10 @@
   function renderTarget(y) {
     const box = $("tgt"); let m = y.dead ? null : pickTarget(y);
     if (m) { tgtId = m.id; tgtUntil = now() + 2500; } else if (tgtId && now() < tgtUntil) m = S.mobs.find(x => x.id === tgtId) || null;
-    if (!m) { box.hidden = true; return; }
+    if (!m || TOUCH) { box.hidden = true; return; }                 // en el celular la info va en la Guía, para no tapar el juego
+    const h = mobHtml(m, y); if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; } box.hidden = false;
+  }
+  function mobHtml(m, y) {
     const md = D.MOBS[m.type], minion = !!m.own, d = md.lvl - y.lvl, mult = (md.weak && md.weak[y.school]) || (md.resist && md.resist[y.school]) || 1;
     let h = minion ? `<b style="color:#b8f0b8">${m.own === myId ? "Tu esbirro" : "Esbirro"}</b>` : `<b style="color:${diffColor(d)}">Nv ${md.lvl} · ${md.n}</b> <small style="color:${diffColor(d)}">(${diffWord(d)})</small>`;
     h += `<div class="bar tb"><i style="width:${100 * m.hp / m.maxhp}%"></i><span>${m.hp} / ${m.maxhp}</span></div>`;
@@ -553,8 +557,9 @@
       if (md.dmg > 0) { const hit = Math.max(1, Math.round(md.dmg * (1 - myDef(y)) * (y.form ? 1 - D.FORMS[y.form].red : 1))), n = Math.ceil(y.hp / hit); h += `<div>Te pega ${hit} → te mata en <b style="color:${n <= 3 ? "#ff7a6a" : "#fff"}">${n}</b> golpe${n === 1 ? "" : "s"}</div>`; }
       if (mult > 1) h += `<div style="color:#7aff8a">¡Débil a tu escuela! daño ×${mult}</div>`; else if (mult < 1) h += `<div style="color:#ff9a8a">Resiste tu escuela: daño ×${mult}</div>`;
       if (md.weak) h += `<div class="dim">Débil a: ${Object.keys(md.weak).map(k => D.SCHOOLS[k].name).join(", ")}</div>`;
+      if (md.resist) h += `<div class="dim">Resiste: ${Object.keys(md.resist).map(k => D.SCHOOLS[k].name).join(", ")}</div>`;
     }
-    if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; } box.hidden = false;
+    return h;
   }
 
   // ---------- explicacion de los poderes al pasar el mouse ----------
@@ -596,11 +601,23 @@
     return h;
   }
   // ---------- pantalla "Poderes": los 4 poderes explicados ----------
+  let powTab = "sp", powHtml = "", powAt = 0;
+  $("powTabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { powTab = b.dataset.tab; powHtml = ""; renderPow(); $("pow").scrollTop = 0; } });
+  function renderMobs() {                                            // pestaña Monstruos: el que tenés marcado y los que hay cerca
+    const y = S.you, tg = (TOUCH ? autoTarget() : null) || (tgtId ? S.mobs.find(x => x.id === tgtId) : null), cur = tg && S.mobs.includes(tg) && !tg.own ? tg : null;
+    let h = `<div class="howto"><b>Monstruos</b><div>Acá ves la info de los monstruos sin que te tape el juego. El color del nombre dice qué tan difícil es para tu nivel.</div></div>`;
+    if (cur) h += `<h3>🎯 Tu objetivo</h3><div class="mobc">${mobHtml(cur, y)}</div>`;
+    const seen = new Set(), near = S.mobs.filter(m => !m.own && m !== cur).sort((a, b) => Math.hypot(a.x - y.x, a.y - y.y) - Math.hypot(b.x - y.x, b.y - y.y)).filter(m => !seen.has(m.type) && seen.add(m.type));
+    h += `<h3>👀 Cerca tuyo</h3>` + (near.length ? near.map(m => `<div class="mobc">${mobHtml(m, y)}</div>`).join("") : `<div class="empty">No hay monstruos cerca. Salí de la zona segura para encontrarlos.</div>`);
+    return h;
+  }
   function renderPow() {
     if (!S || $("pow").hidden) return; const y = S.you, sch = D.SCHOOLS[y.school];
+    document.querySelectorAll("#powTabs [data-tab]").forEach(b => b.classList.toggle("sel", b.dataset.tab === powTab));
+    if (powTab === "mob") { const h = renderMobs(); if (h !== powHtml) { powHtml = h; $("powBody").innerHTML = h; } return; }
     const how = TOUCH ? `<div class="howto"><b>Cómo se usan</b><div>👆 <b>Tocá</b> un poder: sale solo hacia el enemigo marcado con el <b>círculo punteado</b>.</div><div>✋ <b>Mantené y arrastrá</b>: aparece una guía; al soltar, sale hacia ahí. Volvé al centro y soltá para cancelar.</div><div>⭐ Las estrellas muestran cuánto mejoró cada poder; suben con tu nivel.</div></div>`
       : `<div class="howto"><b>Cómo se usan</b><div>Clic izquierdo: poder 1 · clic derecho: poder 2 · teclas 1 a 4: los cuatro poderes, hacia el mouse.</div><div>⭐ Las estrellas muestran cuánto mejoró cada poder; suben con tu nivel.</div></div>`;
-    $("powBody").innerHTML = `<div class="dim" style="margin-bottom:8px">${esc(sch.title)} · Nivel ${y.lvl}</div>` + how + [0, 1, 2, 3].map(i => `<div class="powc" style="--c:${sch.color}">${spellHtml(i) || ""}</div>`).join("");
+    powHtml = ""; $("powBody").innerHTML = `<div class="dim" style="margin-bottom:8px">${esc(sch.title)} · Nivel ${y.lvl}</div>` + how + [0, 1, 2, 3].map(i => `<div class="powc" style="--c:${sch.color}">${spellHtml(i) || ""}</div>`).join("");
   }
 
   // ---------- el mago te habla: consejos de estrategia ----------
@@ -778,6 +795,8 @@
     chat() { const c = $("chatIn"); c.focus(); },
     say(text) { if (net && text.trim()) net.send({ t: "chat", text }); },
     closeAll() { $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); },
-    toggleView(k) { setView(k); }
+    toggleView(k) { setView(k); },
+    panel(id) { if (mode !== "coop" && (id === "inv" || id === "party")) return; panel(id); },
+    talk() { openTalk(); }
   };
 })();
