@@ -41,6 +41,8 @@ Al subir de nivel aparece un efecto dorado (rayo de luz, anillos, destello) y un
 **Controles:** WASD o flechas para moverse · clic izquierdo: hechizo 1 · clic derecho: hechizo 2 · teclas 1-4: hechizos hacia el mouse ·
 E: portal · G: grupo · I: mochila · Enter: chat.
 
+**En el celular** (horizontal): joystick en la mitad izquierda. Tocar un poder lo lanza al enemigo marcado con el círculo punteado; mantener y arrastrar muestra una guía para apuntar y al soltar sale hacia ahí (volver al centro y soltar cancela). Tocar la mitad derecha del juego lanza el poder 1 hacia ese punto.
+
 ## Estructura
 
 | Carpeta | Qué hace |

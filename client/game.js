@@ -92,7 +92,7 @@
     $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true;
     const sch = D.SCHOOLS[profile.school]; $("lvlB").hidden = true; $("lvlB").classList.remove("on"); hotJson = ""; $("deadBox").className = ""; deadKey = "";
     $("hotbar").innerHTML = [0, 1, 2, 3].map(i => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><img class="ic" alt=""><span class="k">${i + 1}</span><div class="tx"><b></b><small></small><em></em></div><div class="cd"></div></div>`).join("");
-    $("hotbar").querySelectorAll(".slot").forEach(el => { if (TOUCH) { el.onpointerdown = e => { e.preventDefault(); castAuto(+el.dataset.i); }; el.onclick = null; } else el.onclick = () => cast(+el.dataset.i); el.onmouseenter = () => showSpellTip(+el.dataset.i, el); el.onmouseleave = () => { $("stip").hidden = true; }; });
+    $("hotbar").querySelectorAll(".slot").forEach(el => { if (TOUCH) { aimSlot(el, +el.dataset.i); el.onclick = null; } else el.onclick = () => cast(+el.dataset.i); el.onmouseenter = () => showSpellTip(+el.dataset.i, el); el.onmouseleave = () => { $("stip").hidden = true; }; });
     castAt.clear(); chg.clear(); shakeUntil = 0; talk = null; nextTalk = now() + 14000; talkLog.length = 0; $("talkBox").hidden = true; setTimeout(() => { if (S && net) mageSay(ArcMind.intro(mindCtx())); }, 2500); ctxAt = {}; tipSeen = []; tgtId = null; $("tgt").hidden = true; $("stip").hidden = true;
     $("invBtn").hidden = md !== "coop"; $("partyBtn").hidden = md !== "coop";
     $("help").textContent = md === "coop" ? "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos · E: portal · G: grupo · I: mochila · T: hablar con tu mago · Enter: chat" : "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos hacia el mouse · Enter: chat";
@@ -465,6 +465,7 @@
       else L.push({ t: p.text, x: px * sc, y: py * sc, c: p.c, s: p.text.length > 5 ? 16 : 14, a: 1 - k });
       g.restore();
     }
+    if (TOUCH && S && !S.you.dead) drawAim(t);
     const vg = g.createRadialGradient(VW / 2, VH / 2, dun ? 70 : 110, VW / 2, VH / 2, 250); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, dun ? "rgba(10,0,24,.6)" : "rgba(0,0,20,.35)"); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
     lc.clearRect(0, 0, lbl.width, lbl.height); lc.textAlign = "center"; lc.lineJoin = "round";
     for (const l of L) { lc.textAlign = l.al || "center"; lc.globalAlpha = l.a; lc.font = "bold " + l.s + "px Georgia"; lc.lineWidth = 3; lc.strokeStyle = "rgba(0,0,0,.9)"; lc.strokeText(l.t, l.x, l.y); lc.fillStyle = l.c; lc.fillText(l.t, l.x, l.y); }
@@ -685,14 +686,59 @@
 
   // ---------- controles tactiles (client/touch.js) ----------
   const DIRV = d => [/right/.test(d) ? 1 : /left/.test(d) ? -1 : 0, /up/.test(d) ? -1 : /down/.test(d) ? 1 : 0];
-  function aimAuto() {                                              // apunta al enemigo mas cercano; si no hay, hacia donde mira el mago
+  function autoTarget() {                                           // el enemigo mas cercano (el que marca el circulo en pantalla)
     const y = S.you; let best = null, bd = 230;
     for (const m of S.mobs) { if (m.own) continue; const d = Math.hypot(m.x - y.x, m.y - y.y); if (d < bd) { bd = d; best = m; } }
     if (mode !== "coop") for (const p of S.players) { if (p.rel !== -1 || p.dead) continue; const d = Math.hypot(p.x - y.x, p.y - y.y); if (d < bd) { bd = d; best = p; } }
+    return best;
+  }
+  function aimAuto() {                                              // apunta al enemigo mas cercano; si no hay, hacia donde mira el mago
+    const y = S.you, best = autoTarget();
     let ax, ay; if (best) { ax = best.x; ay = best.y - 8; } else { let v = DIRV(y.dir || "down"); if (!v[0] && !v[1]) v = [0, 1]; const n = Math.hypot(v[0], v[1]); ax = y.x + v[0] / n * 100; ay = y.y + v[1] / n * 100; }
     mouse.x = ax - cam.x; mouse.y = ay - cam.y;
   }
   function castAuto(slot) { if (!net || !S || S.you.dead) return; aimAuto(); cast(slot); }
+
+  // ---------- apuntar arrastrando (celular) ----------
+  // Tocar un poder: sale solo hacia el enemigo marcado con el circulo.
+  // Mantener y arrastrar: aparece una guia desde tu mago; al soltar sale hacia ahi. Volver al centro y soltar: cancela.
+  const AIM_DEAD = 16, AIM_FULL = 70, NOAIM = { self: 1, aoe_s: 1, form: 1 };
+  const aimDrag = { slot: -1, pid: null, sx: 0, sy: 0, dx: 0, dy: 0, on: false };
+  const spOf = slot => S && S.you && S.you.sp ? S.you.sp[slot] : null;
+  function aimSlot(el, slot) {
+    el.onpointerdown = e => { e.preventDefault(); if (aimDrag.pid !== null) return; try { el.setPointerCapture(e.pointerId); } catch (er) {} Object.assign(aimDrag, { slot, pid: e.pointerId, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, on: false }); };
+    el.onpointermove = e => { if (e.pointerId !== aimDrag.pid) return; aimDrag.dx = e.clientX - aimDrag.sx; aimDrag.dy = e.clientY - aimDrag.sy; const sp = spOf(slot); if (!aimDrag.on && Math.hypot(aimDrag.dx, aimDrag.dy) > AIM_DEAD && sp && !NOAIM[sp.k]) aimDrag.on = true; };
+    el.onpointerup = e => { if (e.pointerId !== aimDrag.pid) return; const d = Math.hypot(aimDrag.dx, aimDrag.dy); if (!aimDrag.on) castAuto(slot); else if (d > AIM_DEAD) castAim(slot); aimEnd(); };
+    el.onpointercancel = e => { if (e.pointerId === aimDrag.pid) aimEnd(); };
+  }
+  function aimEnd() { aimDrag.pid = null; aimDrag.on = false; aimDrag.slot = -1; }
+  function aimPoint(slot) {                                         // punto del mundo al que apunta el arrastre
+    const y = S.you, sp = spOf(slot) || {}, rg = sp.rg || 120, d = Math.hypot(aimDrag.dx, aimDrag.dy) || 1, ux = aimDrag.dx / d, uy = aimDrag.dy / d;
+    const dist = sp.k === "proj" ? rg : rg * clamp(d / AIM_FULL, 0.15, 1);
+    return { x: y.x + ux * dist, y: y.y - 8 + uy * dist, ux, uy, dist };
+  }
+  function castAim(slot) { if (!net || !S || S.you.dead) return; const p = aimPoint(slot); mouse.x = p.x - cam.x; mouse.y = p.y - cam.y; cast(slot); }
+  function drawAim(t) {
+    const y = S.you, col = D.SCHOOLS[y.school].color, ox = y.x - cam.x, oy = y.y - 8 - cam.y;
+    g.save(); g.lineCap = "round";
+    if (aimDrag.on && aimDrag.slot >= 0) {
+      const sp = spOf(aimDrag.slot) || {}, p = aimPoint(aimDrag.slot), ex = p.x - cam.x, ey = p.y - cam.y, cancel = Math.hypot(aimDrag.dx, aimDrag.dy) <= AIM_DEAD;
+      g.globalAlpha = 0.18; g.strokeStyle = col; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.arc(ox, oy, sp.rg || 120, 0, 7); g.stroke();   // alcance
+      g.setLineDash([]); g.globalAlpha = cancel ? 0.35 : 0.9; g.strokeStyle = "rgba(0,0,0,.6)"; g.lineWidth = 4; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke();
+      g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke();
+      if (sp.k === "proj") { const a = Math.atan2(p.uy, p.ux); g.fillStyle = col; g.beginPath(); g.moveTo(ex + Math.cos(a) * 6, ey + Math.sin(a) * 6); g.lineTo(ex + Math.cos(a + 2.4) * 6, ey + Math.sin(a + 2.4) * 6); g.lineTo(ex + Math.cos(a - 2.4) * 6, ey + Math.sin(a - 2.4) * 6); g.closePath(); g.fill(); }
+      else { const r = Math.max(10, sp.ar || 22); g.globalAlpha = cancel ? 0.15 : 0.25; g.fillStyle = col; g.beginPath(); g.ellipse(ex, ey + 8, r, r * 0.75, 0, 0, 7); g.fill(); g.globalAlpha = cancel ? 0.4 : 0.95; g.strokeStyle = col; g.lineWidth = 1.5; g.stroke(); }
+    } else {
+      const m = autoTarget();                                       // circulo sobre el enemigo al que van los poderes al tocar
+      if (m) {
+        const px = m.x - cam.x, py = m.y - cam.y, k = 0.5 + 0.5 * Math.sin(t / 160), rx = 11 + k * 2, ry = rx * 0.45;
+        g.globalAlpha = 0.9; g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 3; g.beginPath(); g.ellipse(px, py, rx, ry, 0, 0, 7); g.stroke();
+        g.strokeStyle = col; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.lineDashOffset = -t / 60; g.beginPath(); g.ellipse(px, py, rx, ry, 0, 0, 7); g.stroke(); g.setLineDash([]);
+        g.globalAlpha = 0.3; g.strokeStyle = col; g.lineWidth = 1; g.setLineDash([1, 4]); g.beginPath(); g.moveTo(ox, oy + 8); g.lineTo(px, py); g.stroke();
+      }
+    }
+    g.restore();
+  }
   window.ArcTouchApi = {
     joy(mx, my) { joyV.mx = mx; joyV.my = my; sendInput(); },
     tap(clientX, clientY) { if (!net || !S) return; const r = cvs.getBoundingClientRect(); mouse.x = (clientX - r.left) * VW / r.width; mouse.y = (clientY - r.top) * VH / r.height; cast(0); },
