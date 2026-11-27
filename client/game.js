@@ -97,7 +97,7 @@
     $("invBtn").hidden = md !== "coop"; $("partyBtn").hidden = md !== "coop";
     $("help").textContent = md === "coop" ? "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos · E: portal · G: grupo · I: mochila · T: hablar con tu mago · Enter: chat" : "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos hacia el mouse · Enter: chat";
     cvs.style.cursor = "url(" + ArcRender.cursorUrl(profile.school) + ") 16 16, crosshair";
-    say(md === "coop" ? "Mundo cooperativo: invitá magos con la tecla G y usá el portal (E) con un grupo de 3 escuelas distintas." : md === "dm" ? "¡Todos contra todos! Gana quien llegue a 15 derrotas." : "¡Clan contra clan! Tu clan: " + CLAN[curTeam].n + ".", "#ffe27a");
+    say(md === "coop" ? (TOUCH ? "Mundo cooperativo: invitá magos con el botón Grupo y entrá al portal con 3 escuelas distintas." : "Mundo cooperativo: invitá magos con la tecla G y usá el portal (E) con un grupo de 3 escuelas distintas.") : md === "dm" ? "¡Todos contra todos! Gana quien llegue a 15 derrotas." : "¡Clan contra clan! Tu clan: " + CLAN[curTeam].n + ".", "#ffe27a");
     saveProf(); resize();
   }
   function cast(slot) { if (net && S && !S.you.dead) net.send({ t: "cast", slot, tx: cam.x + mouse.x, ty: cam.y + mouse.y }); }
@@ -115,8 +115,8 @@
     if (k >= "1" && k <= "4") { cast(+k - 1); e.preventDefault(); return; }
     if (k === "e") { net.send({ t: "use" }); return; }
     if (k === "t") { openTalk(); e.preventDefault(); return; }
-    if (k === "i" && mode === "coop") { $("inv").hidden = !$("inv").hidden; invJson = ""; return; }
-    if (k === "g" && mode === "coop") { $("party").hidden = !$("party").hidden; partyJson = ""; return; }
+    if (k === "i" && mode === "coop") { panel("inv"); return; }
+    if (k === "g" && mode === "coop") { panel("party"); return; }
     if (k === "enter") { $("chatIn").focus(); e.preventDefault(); return; }
     if (k === "escape") { if (!$("inv").hidden || !$("party").hidden || !$("talkBox").hidden) { $("inv").hidden = true; $("party").hidden = true; openTalk(false); } else togglePause(); return; }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) { keys[k] = true; e.preventDefault(); }
@@ -144,13 +144,14 @@
     if (s !== lastIn) { lastIn = s; net.send({ t: "input", mx, my }); }
   }
   const lbl = $("lbl"), lc = lbl.getContext("2d");
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", resize); if (window.visualViewport) visualViewport.addEventListener("resize", resize); window.addEventListener("orientationchange", () => setTimeout(resize, 250));
   const TOUCH = document.documentElement.classList.contains("touch");
   function resize() {
     if (TOUCH) {                                                   // celular: el mundo se ve mas ancho para llenar la pantalla (sin barras negras)
-      VW = Math.max(384, Math.min(528, Math.round(VH * innerWidth / Math.max(1, innerHeight) / 2) * 2));
+      const vv = window.visualViewport, W = vv ? vv.width : innerWidth, H = vv ? vv.height : innerHeight;
+      VW = Math.max(384, Math.min(528, Math.round(VH * W / Math.max(1, H) / 2) * 2));
       if (cvs.width !== VW * RES) cvs.width = VW * RES;
-      sc = Math.max(0.5, Math.min(innerWidth / VW, innerHeight / VH));
+      sc = Math.max(0.5, Math.min(W / VW, H / VH));
       $("stage").style.width = Math.round(VW * sc) + "px"; $("stage").style.height = Math.round(VH * sc) + "px"; lbl.width = Math.round(VW * sc); lbl.height = Math.round(VH * sc); return;
     }
     sc = TOUCH ? Math.max(0.5, Math.floor(Math.min(innerWidth / VW, innerHeight / VH) * 20) / 20) : Math.max(2, Math.floor(Math.min(innerWidth / VW, (innerHeight - 8) / VH) * 4) / 4); $("stage").style.width = Math.round(VW * sc) + "px"; $("stage").style.height = Math.round(VH * sc) + "px"; lbl.width = Math.round(VW * sc); lbl.height = Math.round(VH * sc); }
@@ -630,7 +631,7 @@
     setTimeout(() => { if (S && net) mageSay(ArcMind.answer(text, mindCtx())); }, 350 + Math.random() * 400);
   }
   function openTalk(force) {
-    if (!S) return; const b = $("talkBox"), on = force === undefined ? b.hidden : force; b.hidden = !on;
+    if (!S) return; const b = $("talkBox"), on = force === undefined ? b.hidden : force; if (on) { $("inv").hidden = true; $("party").hidden = true; } b.hidden = !on;
     if (on) { const y = S.you; preview($("talkFace"), y.school, y.look); $("talkName").textContent = y.name; $("talkSub").textContent = D.SCHOOLS[y.school].title + " · Nivel " + y.lvl; if (!talkLog.length) logTalk("mage", "Decime, guía. ¿Qué querés saber?"); renderTalk(); setTimeout(() => $("talkIn").focus(), 30); }
     else $("talkIn").blur();
   }
@@ -674,8 +675,14 @@
     invJson = "";
   });
   $("party").addEventListener("click", e => { const iv = e.target.closest("[data-inv]"), lv = e.target.closest("[data-leave]"); if (!net) return; if (iv) net.send({ t: "invite", id: iv.dataset.inv }); else if (lv) net.send({ t: "leave" }); partyJson = ""; });
-  $("invBtn").onclick = () => { $("inv").hidden = !$("inv").hidden; invJson = ""; };
-  $("partyBtn").onclick = () => { $("party").hidden = !$("party").hidden; partyJson = ""; };
+  // ventanas: se abre una por vez; cada una tiene su boton de cerrar (✕)
+  function panel(id, force) {
+    const el = $(id), on = force === undefined ? el.hidden : force;
+    if (on) { if (id !== "inv") $("inv").hidden = true; if (id !== "party") $("party").hidden = true; if (id !== "talkBox" && !$("talkBox").hidden) openTalk(false); }
+    el.hidden = !on; invJson = ""; partyJson = "";
+  }
+  $("invBtn").onclick = () => panel("inv"); $("partyBtn").onclick = () => panel("party");
+  $("invX").onclick = () => panel("inv", false); $("partyX").onclick = () => panel("party", false);
 
   let last = now();
   function frame() { const t = now(), dt = Math.min(0.1, (t - last) / 1000); last = t; sendInput(); draw(t, dt); hud(t); requestAnimationFrame(frame); }
@@ -744,6 +751,8 @@
     tap(clientX, clientY) { if (!net || !S) return; const r = cvs.getBoundingClientRect(); mouse.x = (clientX - r.left) * VW / r.width; mouse.y = (clientY - r.top) * VH / r.height; cast(0); },
     use() { if (net) net.send({ t: "use" }); },
     pause() { if (net && $("menu").hidden) togglePause(); },
-    chat() { const c = $("chatIn"); c.focus(); }
+    chat() { const c = $("chatIn"); c.focus(); },
+    say(text) { if (net && text.trim()) net.send({ t: "chat", text }); },
+    closeAll() { $("inv").hidden = true; $("party").hidden = true; openTalk(false); }
   };
 })();

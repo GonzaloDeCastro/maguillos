@@ -1,0 +1,10 @@
+{
+  "name": "Arcanos",
+  "short_name": "Arcanos",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0c0814",
+  "theme_color": "#120c1e",
+  "icons": [{ "src": "assets/icono.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

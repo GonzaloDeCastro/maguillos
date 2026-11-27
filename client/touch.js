@@ -11,7 +11,7 @@
   const zone = el("div", "tzone"), base = el("div", "joyBase"), knob = el("div", "joyKnob"); base.appendChild(knob); base.hidden = true;
   stage.insertBefore(zone, $("ui")); stage.appendChild(base);
   const inGame = () => !$("ui").hidden && $("menu").hidden && $("pauseBox").hidden;
-  const R = 54;                                          // radio del joystick (px de pantalla)
+  const R = 65;                                          // radio del joystick (px de pantalla)
   let joyId = null, cx = 0, cy = 0, aimId = null;
 
   function joyMove(x, y) {
@@ -34,40 +34,54 @@
   zone.addEventListener("pointerup", up); zone.addEventListener("pointercancel", up);
   window.addEventListener("blur", joyEnd);
 
-  // botones extra (E: usar portal, pausa, chat). Mochila, grupo y hablar ya existen como botones.
-  const bE = el("button", "tE", "tbtn", "E"), bP = el("button", "tPause", "tbtn", "II"), bC = el("button", "tChat", "tbtn", "💬");
-  bE.title = "Usar / portal"; bP.title = "Pausa"; bC.title = "Chat";
-  $("ui").append(bE, bP, bC);
+  // botones extra: portal (solo aparece cuando estás al lado de uno), pausa y chat. Cada boton lleva su nombre debajo.
+  const bE = el("button", "tE", "tbtn", "🌀"), bP = el("button", "tPause", "tbtn", "❚❚"), bC = el("button", "tChat", "tbtn", "💬");
+  bE.title = "Usar portal"; bP.title = "Pausa"; bC.title = "Chat"; bE.dataset.l = "Entrar"; bP.dataset.l = "Pausa"; bC.dataset.l = "Chat"; bE.hidden = true;
+  const back = el("div", "sheetBack");                                    // fondo oscuro detras de las ventanas: tocarlo las cierra
+  $("ui").append(back, bE, bP, bC);
   const press = (b, fn) => b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (inGame() || b === bP) fn(); });
   press(bE, () => ArcTouchApi.use()); press(bP, () => ArcTouchApi.pause());
-  // chat: la caja de texto solo aparece al tocar 💬 y se esconde al terminar
-  const chatIn = $("chatIn"); chatIn.placeholder = "Escribí y tocá Enviar…"; chatIn.enterKeyHint = "send";
-  press(bC, () => { chatIn.classList.add("open"); ArcTouchApi.chat(); });
-  chatIn.addEventListener("blur", () => chatIn.classList.remove("open"));
+  back.addEventListener("pointerdown", e => { e.preventDefault(); ArcTouchApi.closeAll(); });
 
-  // mochila, hablar y grupo: botones redondos con icono debajo de tu vida
-  [["invBtn", "🎒", "Mochila"], ["talkBtn", "🧙", "Hablar con tu mago"], ["partyBtn", "👥", "Grupo"]].forEach(([id, ic, t]) => { const b = $(id); b.textContent = ic; b.title = t; b.classList.add("tround"); });
+  // chat: barra abajo con caja de texto, Enviar y ✕
+  const html = document.documentElement, chatIn = $("chatIn"), bar = el("div", "chatBar");
+  const send = el("button", "", "cbtn", "Enviar"), cx2 = el("button", "", "px", "✕"); cx2.title = "Cerrar";
+  chatIn.placeholder = "Escribí un mensaje…"; chatIn.enterKeyHint = "send"; bar.append(chatIn, send, cx2); $("ui").appendChild(bar);
+  const chatOpen = on => { html.classList.toggle("chat-open", on); if (on) { ArcTouchApi.closeAll(); setTimeout(() => chatIn.focus(), 20); } else { chatIn.blur(); chatIn.value = ""; } };
+  press(bC, () => chatOpen(!html.classList.contains("chat-open")));
+  send.addEventListener("pointerdown", e => { e.preventDefault(); ArcTouchApi.say(chatIn.value); chatOpen(false); });
+  cx2.addEventListener("pointerdown", e => { e.preventDefault(); chatOpen(false); });
+  chatIn.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === "Escape") setTimeout(() => chatOpen(false), 0); });
 
-  // estado de la pantalla: en juego / en pausa. En juego los botones de sonido van dentro del menu de pausa.
-  const html = document.documentElement, aud = $("audioBtns"), pbox = document.querySelector("#pauseBox .pbox");
+  $("talkIn").placeholder = "Escribile a tu mago…"; $("talkIn").enterKeyHint = "send";
+  // mochila, hablar y grupo: botones redondos con icono y nombre, debajo de tu vida
+  [["invBtn", "🎒", "Mochila"], ["talkBtn", "🧙", "Hablar"], ["partyBtn", "👥", "Grupo"]].forEach(([id, ic, t]) => { const b = $(id); b.textContent = ic; b.title = t; b.dataset.l = t; b.classList.add("tround"); });
+
+  // estado de la pantalla: en juego / en pausa / ventana abierta. En juego los botones de sonido van dentro de la pausa.
+  const aud = $("audioBtns"), pbox = document.querySelector("#pauseBox .pbox"), hint = $("hint");
   function sync() {
     const playing = !$("ui").hidden && $("menu").hidden, paused = playing && !$("pauseBox").hidden;
     html.classList.toggle("ingame", playing);
+    html.classList.toggle("sheet-open", playing && (!$("inv").hidden || !$("party").hidden || !$("talkBox").hidden));
+    if (!playing || paused) html.classList.remove("chat-open");
     const home = paused ? pbox : stage; if (aud.parentNode !== home) home.appendChild(aud);
+    const near = playing && !hint.hidden; if (bE.hidden === near) bE.hidden = !near;               // portal: solo cuando hay uno al lado
+    if (near) { const h = hint.textContent.toLowerCase(), l = /salir/.test(h) ? "Salir" : /volver/.test(h) ? "Volver" : /viajar/.test(h) ? "Viajar" : "Entrar"; if (bE.dataset.l !== l) bE.dataset.l = l; }
   }
   new MutationObserver(sync).observe(stage, { subtree: true, attributes: true, attributeFilter: ["hidden"] }); sync();
 
-  // pantalla completa + horizontal (boton en la barra de arriba)
-  const bF = el("button", "aFull"); bF.textContent = "⛶ Pantalla"; $("audioBtns").appendChild(bF);
-  bF.onclick = () => {
-    const d = document.documentElement, on = document.fullscreenElement;
-    if (on) { document.exitFullscreen(); return; }
-    (d.requestFullscreen ? d.requestFullscreen() : Promise.reject()).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {});
+  // pantalla completa + horizontal: boton en los menus, y automatico al entrar a jugar (donde el celular lo permite)
+  const goFull = () => {
+    const d = document.documentElement; if (document.fullscreenElement || !d.requestFullscreen) return Promise.resolve();
+    return d.requestFullscreen({ navigationUI: "hide" }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {});
   };
+  const bF = el("button", "aFull"); bF.textContent = "⛶ Pantalla completa"; $("audioBtns").appendChild(bF);
+  bF.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else goFull(); };
+  document.addEventListener("click", e => { if (e.target.closest(".card.mode:not(.locked), #again, #again2")) goFull(); }, true);
   // aviso para girar el celular
-  document.body.appendChild(el("div", "rot", "", "<div>📱↻<br>Girá el celular en horizontal para jugar</div>"));
+  document.body.appendChild(el("div", "rot", "", "<div>📱↻<br>Girá el celular en horizontal para jugar<br><small style=\"font-size:14px;color:#cbbfe8;font-weight:400\">Tip: agregá el juego a la pantalla de inicio para jugar en pantalla completa</small></div>"));
   // evitar gestos del navegador (zoom, recargar al deslizar, menu contextual)
   document.addEventListener("gesturestart", e => e.preventDefault());
   document.addEventListener("contextmenu", e => e.preventDefault());
-  document.addEventListener("touchmove", e => { if (e.target.closest("#inv, #party, #menu, #talkBox")) return; e.preventDefault(); }, { passive: false });
+  document.addEventListener("touchmove", e => { if (e.target.closest("#inv, #party, #menu, #talkLog, #talkQ, #endBox")) return; e.preventDefault(); }, { passive: false });
 })();
