@@ -17,6 +17,17 @@
   const writeAll = d => { try { localStorage.setItem(KEY2, JSON.stringify(d)); } catch (e) {} };
   const saveProf = () => { if (net && mode === "coop" && curProf) { const p = net.exportProfile(); if (p) { const d = loadAll(), i = d.list.findIndex(x => x.id === curProf.id); if (i >= 0) { Object.assign(d.list[i], p); Object.assign(curProf, p); writeAll(d); } } } };
 
+  // ---------- que se ve en pantalla: vida, mapa y mensajes (se guarda) ----------
+  const VKEY = "arcanos_vista"; let view = { hud: 1, map: 1, feed: 1 };
+  try { Object.assign(view, JSON.parse(localStorage.getItem(VKEY)) || {}); } catch (e) {}
+  function applyView() {
+    const h = document.documentElement; h.classList.toggle("mini-hud", !view.hud); h.classList.toggle("hide-map", !view.map); h.classList.toggle("hide-feed", !view.feed);
+    document.querySelectorAll("#viewOpts [data-v]").forEach(b => { const on = !!view[b.dataset.v]; b.classList.toggle("sel", on); b.querySelector("i").textContent = on ? "✓" : "✕"; });
+  }
+  function setView(k, v) { view[k] = v === undefined ? (view[k] ? 0 : 1) : v; try { localStorage.setItem(VKEY, JSON.stringify(view)); } catch (e) {} applyView(); }
+  document.getElementById("viewOpts").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) setView(b.dataset.v); });
+  applyView();
+
   // ---------- menu: tus magos, crear uno nuevo, y elegir modo ----------
   const styleBtn = () => { const b = $("aStyle"); if (b) b.textContent = ArcPixel.enabled ? "✦ Estilo: nuevo" : "✦ Estilo: clásico"; };
   $("aStyle").onclick = () => { ArcPixel.setEnabled(!ArcPixel.enabled); styleBtn(); if (!$("pvLook") && $("menu").hidden === false) showMenu(); };
@@ -89,7 +100,7 @@
     mode = md; curProf = profile; curTeam = team || 0; endShown = false; partyJson = "";
     net = ArcNet.local(profile, { mode: md, team: curTeam, seed: md === "coop" ? 1337 : 100 + Math.floor(Math.random() * 9000) }); myId = net.id; S = null; map = null; mapKey = ""; parts = []; disp.clear(); invJson = "";
     net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; ArcAudio.music(s.z === 1 ? "dungeon" : s.z === 2 ? "arena" : mode === "coop" ? "world" : "arena"); onEvents(s.ev); });
-    $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true;
+    $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true;
     const sch = D.SCHOOLS[profile.school]; $("lvlB").hidden = true; $("lvlB").classList.remove("on"); hotJson = ""; $("deadBox").className = ""; deadKey = "";
     $("hotbar").innerHTML = [0, 1, 2, 3].map(i => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><img class="ic" alt=""><span class="k">${i + 1}</span><div class="tx"><b></b><small></small><em></em></div><div class="cd"></div></div>`).join("");
     $("hotbar").querySelectorAll(".slot").forEach(el => { if (TOUCH) { aimSlot(el, +el.dataset.i); el.onclick = null; } else el.onclick = () => cast(+el.dataset.i); el.onmouseenter = () => showSpellTip(+el.dataset.i, el); el.onmouseleave = () => { $("stip").hidden = true; }; });
@@ -118,7 +129,7 @@
     if (k === "i" && mode === "coop") { panel("inv"); return; }
     if (k === "g" && mode === "coop") { panel("party"); return; }
     if (k === "enter") { $("chatIn").focus(); e.preventDefault(); return; }
-    if (k === "escape") { if (!$("inv").hidden || !$("party").hidden || !$("talkBox").hidden) { $("inv").hidden = true; $("party").hidden = true; openTalk(false); } else togglePause(); return; }
+    if (k === "escape") { if (!$("inv").hidden || !$("party").hidden || !$("pow").hidden || !$("talkBox").hidden) { $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); } else togglePause(); return; }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) { keys[k] = true; e.preventDefault(); }
   });
   window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
@@ -492,7 +503,7 @@
     $("hGold").textContent = mode === "coop" ? "Oro " + y.gold + " · Derrotas " + y.kills + (y.school === "oscuridad" ? " · Esbirros " + y.minions : "") + (y.form ? " · Forma " + y.formLeft + " s" : "") : "Derrotas " + (S.match.rows.find(r => r.you) || { k: 0 }).k;
     $("safe").hidden = !(y.inBase && mode === "coop"); renderTarget(y); talkTick(t, y);
     const hint = $("hint"); if (y.nearPortal && !y.dead) { hint.hidden = false; hint.textContent = S.z === 1 ? "E: salir de la mazmorra" : S.z === 2 ? "E: volver al mundo principal" : y.nearPortal === 2 ? "E: viajar a las Tierras Malditas (monstruos de nivel 8 a 15)" : "E: entrar a la mazmorra (grupo de 3 escuelas distintas)"; } else hint.hidden = true;
-    const hj = JSON.stringify([y.sp, !!y.form]); if (hj !== hotJson) { hotJson = hj; renderHot(); }
+    const hj = JSON.stringify([y.sp, !!y.form, y.lvl]); if (hj !== hotJson) { hotJson = hj; renderHot(); renderPow(); }
     $("hotbar").querySelectorAll(".slot").forEach((el, i) => { const sp = y.sp[i]; el.querySelector(".cd").style.height = (y.cd[i] > 0 ? 100 * y.cd[i] / Math.max(0.3, i === 0 && y.form ? 0.5 : sp.cd) : 0) + "%"; el.classList.toggle("nomana", y.mp < sp.mana && !(i === 0 && y.form)); });
     const dk = y.dead ? (!y.choose ? "a" : y.stay ? "s" : "c") : ""; $("deadBox").hidden = !y.dead || !!(S.match && S.match.over);
     if (dk !== deadKey) {
@@ -549,8 +560,9 @@
   // ---------- explicacion de los poderes al pasar el mouse ----------
   const KINDN = { proj: "Proyectil: sale hacia donde apunta el mouse.", aoe_t: "Zona: cae en el punto que señalás con el mouse.", aoe_s: "Explosión alrededor tuyo.", self: "Se activa sobre vos (y aliados muy cercanos).", heal: "Cura a aliados cercanos (o a vos).", revive: "Revive a aliados caídos cercanos.", raise: "Levanta cadáveres cercanos como esbirros.", form: "Te transformás en un animal." };
   const FXT = { burn: f => `Quema ${f.dps} por segundo durante ${f.dur} s`, slow: f => `Reduce la velocidad al ${Math.round(f.m * 100)}% durante ${f.dur} s`, root: f => `Inmoviliza ${f.dur} s`, stun: f => `Aturde ${f.dur} s`, curse: f => `El enemigo recibe ${Math.round(f.amp * 100)}% más de daño durante ${f.dur} s`, poison: f => `Envenena: ${f.dps} por segundo durante ${f.dur} s` };
+  const kindText = k => { const t = KINDN[k] || ""; return !TOUCH ? t : t.replace("sale hacia donde apunta el mouse", "sale hacia el enemigo marcado (o hacia donde arrastres)").replace("cae en el punto que señalás con el mouse", "cae sobre el enemigo marcado (o donde arrastres)").replace(/con el mouse/g, "arrastrando").replace(/el mouse/g, "el dedo"); };
   function spellLines(sp, y) {
-    const o = [KINDN[sp.kind] || ""], pw = myPow(y);
+    const o = [kindText(sp.kind)], pw = myPow(y);
     if (sp.dmg) o.push(`Daño: <b>${Math.round(sp.dmg * pw)}</b>` + (sp.shots > 1 ? ` por lanza (${sp.shots} lanzas)` : "") + (sp.meteors > 1 ? ` por meteoro (${sp.meteors} meteoros)` : "") + (sp.splash ? ` · también daña a los cercanos` : ""));
     if (sp.fx) for (const k in sp.fx) if (FXT[k]) o.push(FXT[k](sp.fx[k]));
     if (sp.steal) o.push(`Te devolvés el ${Math.round(sp.steal * 100)}% del daño como vida`);
@@ -567,17 +579,28 @@
     return o;
   }
   function showSpellTip(i, el) {
-    if (!S) return; const y = S.you, tp = $("stip"), st = n => "★".repeat(n) + "☆".repeat(4 - n); let h;
+    if (!S) return; const h = spellHtml(i), tp = $("stip"); if (!h) return;
+    tp.innerHTML = h; tp.hidden = false;
+    const r = el.getBoundingClientRect(), s = $("stage").getBoundingClientRect();
+    tp.style.left = clamp(r.left - s.left + r.width / 2 - 135, 4, s.width - 278) + "px"; tp.style.bottom = (s.bottom - r.top + 8) + "px";
+  }
+  function spellHtml(i) {
+    const y = S.you, st = n => "★".repeat(n) + "☆".repeat(4 - n); let h;
     if (y.form && i === 0) h = `<b>Zarpazo</b><div>Ataque cuerpo a cuerpo de tu forma animal. No gasta maná.</div><div>Daño: <b>${Math.round(D.FORMS[y.form].claw.dmg * myPow(y))}</b></div>`;
     else if (y.form && (i === 1 || i === 2)) h = `<b>No disponible</b><div>No podés lanzar hechizos siendo animal. Volvé a mago con el poder 4.</div>`;
     else if (y.form && i === 3) h = `<b>Volver a mago</b><div>Dejás la forma animal y recuperás tus hechizos.</div>`;
     else {
       const sp = D.spellFor(y.school, i, y.lvl); if (!sp) return; const nx = sp.nl ? D.spellFor(y.school, i, sp.nl) : null;
-      h = `<img class="ic" src="${ArcIcons.url(y.school, i)}"><b>${sp.n}</b> <span class="stars">${st(sp.rank)}</span><div class="dim">Tecla ${i + 1}${i < 2 ? " · " + (i === 0 ? "clic izquierdo" : "clic derecho") : ""}</div>` + spellLines(sp, y).map(x => `<div>${x}</div>`).join("") + `<div class="foot">Maná ${sp.mana} · Recarga ${sp.cd} s</div>` + (nx ? `<div class="next">Nivel ${sp.nl}: ${nx.desc}</div>` : `<div class="next">Mejora máxima alcanzada</div>`);
+      h = `<img class="ic" src="${ArcIcons.url(y.school, i)}"><b>${sp.n}</b> <span class="stars">${st(sp.rank)}</span><div class="dim">${TOUCH ? (i === 0 ? "Poder principal (el botón grande)" : "Poder " + (i + 1)) : "Tecla " + (i + 1) + (i < 2 ? " · " + (i === 0 ? "clic izquierdo" : "clic derecho") : "")}</div>` + spellLines(sp, y).map(x => `<div>${x}</div>`).join("") + `<div class="foot">Maná ${sp.mana} · Recarga ${sp.cd} s</div>` + (nx ? `<div class="next">Nivel ${sp.nl}: ${nx.desc}</div>` : `<div class="next">Mejora máxima alcanzada</div>`);
     }
-    tp.innerHTML = h; tp.hidden = false;
-    const r = el.getBoundingClientRect(), s = $("stage").getBoundingClientRect();
-    tp.style.left = clamp(r.left - s.left + r.width / 2 - 135, 4, s.width - 278) + "px"; tp.style.bottom = (s.bottom - r.top + 8) + "px";
+    return h;
+  }
+  // ---------- pantalla "Poderes": los 4 poderes explicados ----------
+  function renderPow() {
+    if (!S || $("pow").hidden) return; const y = S.you, sch = D.SCHOOLS[y.school];
+    const how = TOUCH ? `<div class="howto"><b>Cómo se usan</b><div>👆 <b>Tocá</b> un poder: sale solo hacia el enemigo marcado con el <b>círculo punteado</b>.</div><div>✋ <b>Mantené y arrastrá</b>: aparece una guía; al soltar, sale hacia ahí. Volvé al centro y soltá para cancelar.</div><div>⭐ Las estrellas muestran cuánto mejoró cada poder; suben con tu nivel.</div></div>`
+      : `<div class="howto"><b>Cómo se usan</b><div>Clic izquierdo: poder 1 · clic derecho: poder 2 · teclas 1 a 4: los cuatro poderes, hacia el mouse.</div><div>⭐ Las estrellas muestran cuánto mejoró cada poder; suben con tu nivel.</div></div>`;
+    $("powBody").innerHTML = `<div class="dim" style="margin-bottom:8px">${esc(sch.title)} · Nivel ${y.lvl}</div>` + how + [0, 1, 2, 3].map(i => `<div class="powc" style="--c:${sch.color}">${spellHtml(i) || ""}</div>`).join("");
   }
 
   // ---------- el mago te habla: consejos de estrategia ----------
@@ -600,7 +623,7 @@
     if (t >= nextTalk) { sayTip(pickTip(y)); nextTalk = t + 38000 + Math.random() * 30000; }
   }
   function drawTalk(me, cam2) {
-    if (!talk || now() > talk.until || !S) return;
+    if (!talk || now() > talk.until || !S || !view.feed) return;
     const fs = 13, maxW = 230; lc.save(); lc.font = "bold " + fs + "px Georgia"; lc.textAlign = "left";
     const words = talk.text.split(" "), lines = []; let cur = "";
     for (const w of words) { const test = cur ? cur + " " + w : w; if (lc.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test; } lines.push(cur);
@@ -631,7 +654,7 @@
     setTimeout(() => { if (S && net) mageSay(ArcMind.answer(text, mindCtx())); }, 350 + Math.random() * 400);
   }
   function openTalk(force) {
-    if (!S) return; const b = $("talkBox"), on = force === undefined ? b.hidden : force; if (on) { $("inv").hidden = true; $("party").hidden = true; } b.hidden = !on;
+    if (!S) return; const b = $("talkBox"), on = force === undefined ? b.hidden : force; if (on) { $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; } b.hidden = !on;
     if (on) { const y = S.you; preview($("talkFace"), y.school, y.look); $("talkName").textContent = y.name; $("talkSub").textContent = D.SCHOOLS[y.school].title + " · Nivel " + y.lvl; if (!talkLog.length) logTalk("mage", "Decime, guía. ¿Qué querés saber?"); renderTalk(); setTimeout(() => $("talkIn").focus(), 30); }
     else $("talkIn").blur();
   }
@@ -678,10 +701,11 @@
   // ventanas: se abre una por vez; cada una tiene su boton de cerrar (✕)
   function panel(id, force) {
     const el = $(id), on = force === undefined ? el.hidden : force;
-    if (on) { if (id !== "inv") $("inv").hidden = true; if (id !== "party") $("party").hidden = true; if (id !== "talkBox" && !$("talkBox").hidden) openTalk(false); }
-    el.hidden = !on; invJson = ""; partyJson = "";
+    if (on) { for (const o of ["inv", "party", "pow"]) if (o !== id) $(o).hidden = true; if (id !== "talkBox" && !$("talkBox").hidden) openTalk(false); }
+    el.hidden = !on; invJson = ""; partyJson = ""; if (id === "pow" && on) renderPow();
   }
   $("invBtn").onclick = () => panel("inv"); $("partyBtn").onclick = () => panel("party");
+  $("powBtn").onclick = () => panel("pow"); $("powX").onclick = () => panel("pow", false);
   $("invX").onclick = () => panel("inv", false); $("partyX").onclick = () => panel("party", false);
 
   let last = now();
@@ -753,6 +777,7 @@
     pause() { if (net && $("menu").hidden) togglePause(); },
     chat() { const c = $("chatIn"); c.focus(); },
     say(text) { if (net && text.trim()) net.send({ t: "chat", text }); },
-    closeAll() { $("inv").hidden = true; $("party").hidden = true; openTalk(false); }
+    closeAll() { $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); },
+    toggleView(k) { setView(k); }
   };
 })();

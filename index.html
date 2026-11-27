@@ -132,6 +132,18 @@
   .slot .ic, #stip .ic, .it img { box-shadow: 0 0 0 1px rgba(0,0,0,.6), inset 0 0 6px rgba(0,0,0,.5); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.14), rgba(0,0,0,.35)); }
   .slot:hover { filter: brightness(1.18); }
 
+  /* pantalla de poderes y opciones de vista (computadora y celular) */
+  #powBtn { position: absolute; right: 8px; bottom: 142px; padding: 8px 12px; background: rgba(16,10,30,.9); color: #ffd45a; border: 2px solid #5a4a7a; border-radius: 6px; }
+  #pow { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); width: 460px; max-height: 80%; overflow: auto; background: rgba(16,10,30,.97); border: 2px solid #8a6ad0; border-radius: 8px; padding: 10px; z-index: 12; font-size: 13px; line-height: 1.45; }
+  .howto { background: #241a40; border: 1px solid #5a4a8a; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; } .howto b { color: #ffe27a; } .howto > div { margin-top: 3px; }
+  .powc { position: relative; background: #1f1638; border: 2px solid var(--c); border-radius: 10px; padding: 8px 10px 8px 56px; margin-bottom: 8px; min-height: 56px; }
+  .powc .ic { position: absolute; left: 8px; top: 8px; width: 40px; height: 40px; image-rendering: pixelated; border-radius: 6px; } .powc > b { color: #ffe27a; font-size: 15px; } .powc .stars { color: #ffd45a; letter-spacing: 1px; } .powc .foot { color: #9ac8ff; margin-top: 3px; } .powc .next { color: #7aff8a; margin-top: 4px; border-top: 1px solid #3a2a5a; padding-top: 4px; }
+  #viewOpts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-size: 13px; color: #cbbfe8; } #viewOpts span { width: 100%; text-align: center; }
+  #viewOpts button { padding: 5px 12px; border-radius: 16px; border: 2px solid #5a4a7a; background: #1a1230; color: #8a7a9a; font-size: 13px; } #viewOpts button.sel { border-color: #7aff8a; color: #e8ffe8; background: #1f3a28; } #viewOpts i { font-style: normal; }
+  .hide-map #mini, .hide-feed #feed { display: none !important; }
+  .mini-hud #hName, .mini-hud #hInfo, .mini-hud #hGold, .mini-hud .bar.xp { display: none; } .mini-hud #hudL { width: 130px; padding: 4px 6px; cursor: pointer; } .mini-hud #hudL .bar:first-of-type { margin-top: 0; }
+  #mapBtn { display: none; }
+
   /* ---------- modo celular / tablet (html.touch) — estilo "juego de celular": botones grandes, todo se cierra con ✕ ---------- */
   #tzone, #joyBase, #rot, .tbtn, #sheetBack, #chatBar { display: none; }
   html.touch { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); }
@@ -234,6 +246,19 @@
   html.touch .chars { max-height: none; } html.touch .chars .card.big { padding: 10px 12px; font-size: 13px; } html.touch .chars .del { top: 50% !important; transform: translateY(-50%); padding: 8px 12px; font-size: 13px; }
   html.touch #menu, html.touch #endBox { touch-action: pan-y; }
 
+  /* celular: Poderes como 4.º boton, mapa y vida se achican tocandolos */
+  html.touch #powBtn { left: calc(186px + var(--sl)); }
+  html.touch #pow { width: min(640px, calc(100% - 16px - var(--sl) - var(--sr))); top: 8px; bottom: 8px; max-height: none; padding: 0 14px 14px; font-size: 14px; border-width: 3px; border-radius: 14px; z-index: 14; touch-action: pan-y; }
+  html.touch .powc { padding: 10px 12px 10px 64px; } html.touch .powc .ic { width: 46px; height: 46px; left: 9px; top: 10px; } html.touch .powc > b { font-size: 17px; } html.touch .howto { font-size: 14px; padding: 10px 12px; }
+  html.touch #viewOpts { font-family: system-ui, sans-serif; } html.touch #viewOpts button { padding: 8px 14px; font-size: 14px; border-radius: 18px; }
+  html.touch.mini-hud #hudL { width: 120px; } html.touch.mini-hud .tround { top: 46px; }
+  html.touch #mapBtn { right: calc(6px + var(--sr)); top: 6px; width: 46px; height: 46px; font-size: 22px; }
+  html.touch.hide-map #mapBtn { display: flex; } html.touch.hide-map #tPause { right: calc(62px + var(--sr)); } html.touch.hide-map #tChat { right: calc(118px + var(--sr)); }
+  html.touch #mini { cursor: pointer; } html.touch .pbox { touch-action: pan-y; } html.touch #tgt { pointer-events: none; }
+  html.touch.hide-map #tgt { top: 6px; right: calc(176px + var(--sr)); }
+  html.touch #hudL::after { content: "▲"; position: absolute; right: 6px; bottom: 3px; font-size: 9px; color: #8a7aaa; } html.touch.mini-hud #hudL::after { content: "▼"; bottom: auto; top: 50%; transform: translateY(-50%); right: -16px; color: #fff; text-shadow: 0 0 3px #000; }
+  html.touch #mini::after { content: ""; }
+
   /* celular vertical: pedir girarlo */
   html.touch #rot { display: none; }
   @media (orientation: portrait) { html.touch #rot { display: flex; position: fixed; inset: 0; z-index: 100; background: #0c0814; color: #ffe27a; font: 700 20px system-ui, sans-serif; align-items: center; justify-content: center; text-align: center; line-height: 1.6; padding: 20px; } html.touch #stage { visibility: hidden; } }
@@ -261,12 +286,14 @@
     <button id="talkBtn">Hablar (T)</button>
     <div id="talkBox" hidden><div class="th"><canvas id="talkFace" width="64" height="96"></canvas><div class="tn"><b id="talkName"></b><div class="dim" id="talkSub"></div><div class="dim" style="font-size:11px">Tu mago piensa por sí mismo: preguntale lo que quieras.</div></div><u id="talkX" title="Cerrar">✕</u></div><div id="talkLog"></div><div id="talkQ"></div><input id="talkIn" maxlength="100" placeholder="Escribile a tu mago y apretá Enter…" autocomplete="off"></div>
     <button id="partyBtn">Grupo (G)</button>
+    <button id="powBtn" title="Poderes">📖 Poderes</button>
+    <div id="pow" class="sheet" hidden><div class="phead"><h3>📖 Tus poderes</h3><button id="powX" class="px" title="Cerrar">✕</button></div><div id="powBody"></div></div>
     <div id="party" class="sheet" hidden><div class="phead"><h3>👥 Grupo</h3><button id="partyX" class="px" title="Cerrar">✕</button></div><div id="partyBody"></div></div>
     <div id="inv" class="sheet" hidden><div class="phead"><h3>🎒 Mochila y equipo</h3><button id="invX" class="px" title="Cerrar">✕</button></div><h3>Equipo</h3><div id="stats"></div><div id="eq"></div><h3 style="margin-top:10px">Mochila <span class="dim">(tocá un objeto para equiparlo · × para tirarlo)</span></h3><div id="bag"></div></div>
     <div id="endBox" hidden></div>
     <div id="deadBox" hidden></div>
     <div id="flash"></div>
-    <div id="pauseBox" hidden><div class="pbox"><h2>Pausa</h2><button id="pResume" class="go">Continuar</button><button id="pSwitch" class="ghost">Cambiar de personaje</button><button id="pQuit" class="ghost">Salir del juego</button></div></div>
+    <div id="pauseBox" hidden><div class="pbox"><h2>Pausa</h2><button id="pResume" class="go">Continuar</button><button id="pSwitch" class="ghost">Cambiar de personaje</button><button id="pQuit" class="ghost">Salir del juego</button><div id="viewOpts"><span>Mostrar en pantalla:</span><button data-v="hud"><i>✓</i> Vida</button><button data-v="map"><i>✓</i> Mapa</button><button data-v="feed"><i>✓</i> Mensajes</button></div></div></div>
     <div id="lvlB" hidden></div>
   </div>
   <div id="menu"><div id="menuBody"></div></div>
@@ -284,7 +311,7 @@
 <script src="client/icons.js?v=20261123A"></script>
 <script src="client/mago.js?v=20261123A"></script>
 <script src="client/net.js?v=20261123A"></script>
-<script src="client/game.js?v=20261127D"></script>
-<script src="client/touch.js?v=20261127D"></script>
+<script src="client/game.js?v=20261127E"></script>
+<script src="client/touch.js?v=20261127E"></script>
 </body>
 </html>

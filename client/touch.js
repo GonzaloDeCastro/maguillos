@@ -55,14 +55,19 @@
 
   $("talkIn").placeholder = "Escribile a tu mago…"; $("talkIn").enterKeyHint = "send";
   // mochila, hablar y grupo: botones redondos con icono y nombre, debajo de tu vida
-  [["invBtn", "🎒", "Mochila"], ["talkBtn", "🧙", "Hablar"], ["partyBtn", "👥", "Grupo"]].forEach(([id, ic, t]) => { const b = $(id); b.textContent = ic; b.title = t; b.dataset.l = t; b.classList.add("tround"); });
+  [["invBtn", "🎒", "Mochila"], ["talkBtn", "🧙", "Hablar"], ["partyBtn", "👥", "Grupo"], ["powBtn", "📖", "Poderes"]].forEach(([id, ic, t]) => { const b = $(id); b.textContent = ic; b.title = t; b.dataset.l = t; b.classList.add("tround"); });
 
+  // tocar la vida la achica (solo barras) y tocarla de nuevo la agranda; tocar el mapa lo esconde y queda un boton 🗺️ para volver a verlo
+  const bM = el("button", "mapBtn", "tbtn", "🗺️"); bM.title = "Mostrar mapa"; bM.dataset.l = "Mapa"; $("ui").appendChild(bM);
+  press(bM, () => ArcTouchApi.toggleView("map"));
+  $("mini").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); ArcTouchApi.toggleView("map"); });
+  $("hudL").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); ArcTouchApi.toggleView("hud"); });
   // estado de la pantalla: en juego / en pausa / ventana abierta. En juego los botones de sonido van dentro de la pausa.
   const aud = $("audioBtns"), pbox = document.querySelector("#pauseBox .pbox"), hint = $("hint");
   function sync() {
     const playing = !$("ui").hidden && $("menu").hidden, paused = playing && !$("pauseBox").hidden;
     html.classList.toggle("ingame", playing);
-    html.classList.toggle("sheet-open", playing && (!$("inv").hidden || !$("party").hidden || !$("talkBox").hidden));
+    html.classList.toggle("sheet-open", playing && (!$("inv").hidden || !$("party").hidden || !$("pow").hidden || !$("talkBox").hidden));
     if (!playing || paused) html.classList.remove("chat-open");
     const home = paused ? pbox : stage; if (aud.parentNode !== home) home.appendChild(aud);
     const near = playing && !hint.hidden; if (bE.hidden === near) bE.hidden = !near;               // portal: solo cuando hay uno al lado
@@ -83,5 +88,5 @@
   // evitar gestos del navegador (zoom, recargar al deslizar, menu contextual)
   document.addEventListener("gesturestart", e => e.preventDefault());
   document.addEventListener("contextmenu", e => e.preventDefault());
-  document.addEventListener("touchmove", e => { if (e.target.closest("#inv, #party, #menu, #talkLog, #talkQ, #endBox")) return; e.preventDefault(); }, { passive: false });
+  document.addEventListener("touchmove", e => { if (e.target.closest("#inv, #party, #pow, #menu, #talkLog, #talkQ, #endBox, .pbox")) return; e.preventDefault(); }, { passive: false });
 })();
