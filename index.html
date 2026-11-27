@@ -143,7 +143,7 @@
   .powc .ic { position: absolute; left: 8px; top: 8px; width: 40px; height: 40px; image-rendering: pixelated; border-radius: 6px; } .powc > b { color: #ffe27a; font-size: 15px; } .powc .stars { color: #ffd45a; letter-spacing: 1px; } .powc .foot { color: #9ac8ff; margin-top: 3px; } .powc .next { color: #7aff8a; margin-top: 4px; border-top: 1px solid #3a2a5a; padding-top: 4px; }
   #viewOpts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-size: 13px; color: #cbbfe8; } #viewOpts span { width: 100%; text-align: center; }
   #viewOpts button { padding: 5px 12px; border-radius: 16px; border: 2px solid #5a4a7a; background: #1a1230; color: #8a7a9a; font-size: 13px; } #viewOpts button.sel { border-color: #7aff8a; color: #e8ffe8; background: #1f3a28; } #viewOpts i { font-style: normal; }
-  .hide-map #mini, .hide-feed #feed { display: none !important; }
+  .hide-map #mini, .hide-feed #feed { display: none !important; } html.touch #stip { display: none !important; }
   .mini-hud #hName, .mini-hud #hInfo, .mini-hud #hGold, .mini-hud .bar.xp { display: none; } .mini-hud #hudL { width: 130px; padding: 4px 6px; cursor: pointer; } .mini-hud #hudL .bar:first-of-type { margin-top: 0; }
   #mapBtn { display: none; }
 
@@ -297,7 +297,7 @@
     <div id="endBox" hidden></div>
     <div id="deadBox" hidden></div>
     <div id="flash"></div>
-    <div id="pauseBox" hidden><div class="pbox"><h2>Pausa</h2><button id="pResume" class="go">Continuar</button><button id="pSwitch" class="ghost">Cambiar de personaje</button><button id="pQuit" class="ghost">Salir del juego</button><div id="viewOpts"><span>Mostrar en pantalla:</span><button data-v="hud"><i>✓</i> Vida</button><button data-v="map"><i>✓</i> Mapa</button><button data-v="feed"><i>✓</i> Mensajes</button></div></div></div>
+    <div id="pauseBox" hidden><div class="pbox"><h2>Pausa</h2><button id="pResume" class="go">Continuar</button><button id="pSwitch" class="ghost">Cambiar de personaje</button><button id="pQuit" class="ghost">Salir del juego</button><div id="viewOpts"><span>Mostrar en pantalla:</span><button data-v="hud"><i>✓</i> Vida</button><button data-v="map"><i>✓</i> Mapa</button><button data-v="feed"><i>✓</i> Mensajes</button><button data-v="talk"><i>✓</i> Globos del mago</button></div></div></div>
     <div id="lvlB" hidden></div>
   </div>
   <div id="menu"><div id="menuBody"></div></div>
@@ -315,7 +315,7 @@
 <script src="client/icons.js?v=20261123A"></script>
 <script src="client/mago.js?v=20261123A"></script>
 <script src="client/net.js?v=20261123A"></script>
-<script src="client/game.js?v=20261127F"></script>
+<script src="client/game.js?v=20261127G"></script>
 <script src="client/touch.js?v=20261127F"></script>
 </body>
 </html>

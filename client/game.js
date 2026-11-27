@@ -18,7 +18,7 @@
   const saveProf = () => { if (net && mode === "coop" && curProf) { const p = net.exportProfile(); if (p) { const d = loadAll(), i = d.list.findIndex(x => x.id === curProf.id); if (i >= 0) { Object.assign(d.list[i], p); Object.assign(curProf, p); writeAll(d); } } } };
 
   // ---------- que se ve en pantalla: vida, mapa y mensajes (se guarda) ----------
-  const VKEY = "arcanos_vista"; let view = { hud: 1, map: 1, feed: 1 };
+  const VKEY = "arcanos_vista"; let view = { hud: 1, map: 1, feed: 1, talk: document.documentElement.classList.contains("touch") ? 0 : 1 };   // en el celular el mago no habla en pantalla, salvo que lo actives
   try { Object.assign(view, JSON.parse(localStorage.getItem(VKEY)) || {}); } catch (e) {}
   function applyView() {
     const h = document.documentElement; h.classList.toggle("mini-hud", !view.hud); h.classList.toggle("hide-map", !view.map); h.classList.toggle("hide-feed", !view.feed);
@@ -103,7 +103,7 @@
     $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true;
     const sch = D.SCHOOLS[profile.school]; $("lvlB").hidden = true; $("lvlB").classList.remove("on"); hotJson = ""; $("deadBox").className = ""; deadKey = "";
     $("hotbar").innerHTML = [0, 1, 2, 3].map(i => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><img class="ic" alt=""><span class="k">${i + 1}</span><div class="tx"><b></b><small></small><em></em></div><div class="cd"></div></div>`).join("");
-    $("hotbar").querySelectorAll(".slot").forEach(el => { if (TOUCH) { aimSlot(el, +el.dataset.i); el.onclick = null; } else el.onclick = () => cast(+el.dataset.i); el.onmouseenter = () => showSpellTip(+el.dataset.i, el); el.onmouseleave = () => { $("stip").hidden = true; }; });
+    $("hotbar").querySelectorAll(".slot").forEach(el => { if (TOUCH) { aimSlot(el, +el.dataset.i); el.onclick = null; } else el.onclick = () => cast(+el.dataset.i); if (!TOUCH) { el.onmouseenter = () => showSpellTip(+el.dataset.i, el); el.onmouseleave = () => { $("stip").hidden = true; }; } });
     castAt.clear(); chg.clear(); shakeUntil = 0; talk = null; nextTalk = now() + 14000; talkLog.length = 0; $("talkBox").hidden = true; setTimeout(() => { if (S && net) mageSay(ArcMind.intro(mindCtx())); }, 2500); ctxAt = {}; tipSeen = []; tgtId = null; $("tgt").hidden = true; $("stip").hidden = true;
     $("invBtn").hidden = md !== "coop"; $("partyBtn").hidden = md !== "coop";
     $("help").textContent = md === "coop" ? "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos · E: portal · G: grupo · I: mochila · T: hablar con tu mago · Enter: chat" : "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos hacia el mouse · Enter: chat";
@@ -584,7 +584,7 @@
     return o;
   }
   function showSpellTip(i, el) {
-    if (!S) return; const h = spellHtml(i), tp = $("stip"); if (!h) return;
+    if (!S || TOUCH) return; const h = spellHtml(i), tp = $("stip"); if (!h) return;
     tp.innerHTML = h; tp.hidden = false;
     const r = el.getBoundingClientRect(), s = $("stage").getBoundingClientRect();
     tp.style.left = clamp(r.left - s.left + r.width / 2 - 135, 4, s.width - 278) + "px"; tp.style.bottom = (s.bottom - r.top + 8) + "px";
@@ -640,7 +640,7 @@
     if (t >= nextTalk) { sayTip(pickTip(y)); nextTalk = t + 38000 + Math.random() * 30000; }
   }
   function drawTalk(me, cam2) {
-    if (!talk || now() > talk.until || !S || !view.feed) return;
+    if (!talk || now() > talk.until || !S || !view.talk) return;
     const fs = 13, maxW = 230; lc.save(); lc.font = "bold " + fs + "px Georgia"; lc.textAlign = "left";
     const words = talk.text.split(" "), lines = []; let cur = "";
     for (const w of words) { const test = cur ? cur + " " + w : w; if (lc.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test; } lines.push(cur);
