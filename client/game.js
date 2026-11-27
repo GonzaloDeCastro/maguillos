@@ -1,7 +1,7 @@
 // Cliente: controles, dibujo y menus. NO decide nada del juego: manda ordenes y dibuja lo que le llega.
 (function () {
   "use strict";
-  const D = ArcData, TS = D.TS, VW = 384, VH = 240, KEY = "arcanos_perfil_v1", RAR = D.RARITY;
+  const D = ArcData, TS = D.TS, VH = 240; let VW = 384; const KEY = "arcanos_perfil_v1", RAR = D.RARITY;
   const $ = id => document.getElementById(id);
   const cvs = $("game"), g = cvs.getContext("2d"), RES = 2; cvs.width = 384 * RES; cvs.height = 240 * RES; g.imageSmoothingEnabled = false;
   const T = ArcRender.build(), esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -146,7 +146,14 @@
   const lbl = $("lbl"), lc = lbl.getContext("2d");
   window.addEventListener("resize", resize);
   const TOUCH = document.documentElement.classList.contains("touch");
-  function resize() { sc = TOUCH ? Math.max(0.5, Math.floor(Math.min(innerWidth / VW, innerHeight / VH) * 20) / 20) : Math.max(2, Math.floor(Math.min(innerWidth / VW, (innerHeight - 8) / VH) * 4) / 4); $("stage").style.width = Math.round(VW * sc) + "px"; $("stage").style.height = Math.round(VH * sc) + "px"; lbl.width = Math.round(VW * sc); lbl.height = Math.round(VH * sc); }
+  function resize() {
+    if (TOUCH) {                                                   // celular: el mundo se ve mas ancho para llenar la pantalla (sin barras negras)
+      VW = Math.max(384, Math.min(528, Math.round(VH * innerWidth / Math.max(1, innerHeight) / 2) * 2));
+      if (cvs.width !== VW * RES) cvs.width = VW * RES;
+      sc = Math.max(0.5, Math.min(innerWidth / VW, innerHeight / VH));
+      $("stage").style.width = Math.round(VW * sc) + "px"; $("stage").style.height = Math.round(VH * sc) + "px"; lbl.width = Math.round(VW * sc); lbl.height = Math.round(VH * sc); return;
+    }
+    sc = TOUCH ? Math.max(0.5, Math.floor(Math.min(innerWidth / VW, innerHeight / VH) * 20) / 20) : Math.max(2, Math.floor(Math.min(innerWidth / VW, (innerHeight - 8) / VH) * 4) / 4); $("stage").style.width = Math.round(VW * sc) + "px"; $("stage").style.height = Math.round(VH * sc) + "px"; lbl.width = Math.round(VW * sc); lbl.height = Math.round(VH * sc); }
 
   // ---------- efectos ----------
   const P = o => parts.push(Object.assign({ t0: now(), life: 500, vx: 0, vy: 0 }, o));

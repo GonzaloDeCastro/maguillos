@@ -20,8 +20,8 @@
   .go:disabled { opacity: .4; cursor: default; } .go:not(:disabled):hover { filter: brightness(1.15); }
   .ghost { display: block; width: 100%; margin-top: 8px; padding: 7px; background: transparent; color: #b8a8d8; border: 1px solid #5a4a7a; border-radius: 4px; }
   .dim { color: #a898c8; font-size: 13px; }
-  #menu { position: absolute; inset: 0; z-index: 20; background: rgba(12,8,20,.93); display: flex; align-items: center; justify-content: center; overflow: auto; }
-  #menuBody { width: min(760px, 94%); text-align: center; padding: 18px; }
+  #menu { position: absolute; inset: 0; z-index: 20; background: rgba(12,8,20,.93); display: flex; align-items: flex-start; justify-content: center; overflow: auto; -webkit-overflow-scrolling: touch; }
+  #menuBody { width: min(760px, 94%); text-align: center; padding: 18px; margin: auto; }
   #menuBody h1 { margin: 0; letter-spacing: 6px; color: #ffe27a; font-size: 30px; } #menuBody h2 { margin: 4px 0 6px; color: #ffe27a; }
   #menuBody input { width: 100%; padding: 9px; font-size: 16px; background: #1a1230; color: #fff; border: 2px solid #5a4a7a; border-radius: 4px; text-align: center; margin: 8px 0; }
   #schools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -139,30 +139,51 @@
   html.touch #joyKnob { position: absolute; left: 31px; top: 31px; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,226,122,.55); border: 2px solid rgba(255,255,255,.7); }
   html.touch .tbtn { display: block; position: absolute; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #8a6ad0; background: rgba(16,10,30,.8); color: #ffe27a; font: bold 15px system-ui, sans-serif; padding: 0; z-index: 7; }
   html.touch #tE { right: 12px; bottom: 150px; width: 48px; height: 48px; font-size: 18px; }
-  html.touch #tPause { right: 8px; top: 86px; width: 34px; height: 34px; font-size: 12px; }
-  html.touch #tChat { right: 48px; top: 86px; width: 34px; height: 34px; font-size: 14px; }
+  html.touch #tPause { right: 110px; top: 6px; width: 36px; height: 36px; font-size: 12px; }
+  html.touch #tChat { right: 152px; top: 6px; width: 36px; height: 36px; font-size: 15px; }
   html.touch #hudL { width: 150px; padding: 4px 6px; left: 6px; top: 6px; } html.touch #hName { font-size: 12px; } html.touch #hInfo, html.touch #hGold { font-size: 10px; }
   html.touch .bar { height: 10px; margin-top: 3px; } html.touch .bar span { font-size: 9px; }
   html.touch #mini { width: 96px; height: 72px; right: 6px; top: 6px; }
   html.touch #help, html.touch #hint { display: none; }
   html.touch #safe { top: 4px; font-size: 10px; padding: 1px 8px; }
   html.touch #score { top: 28px; min-width: 150px; font-size: 11px; padding: 2px 8px; }
-  html.touch #feed { left: 6px; bottom: 6px; width: 190px; font-size: 10px; }
-  html.touch #chatIn { left: 6px; bottom: 6px; width: 190px; font-size: 14px; z-index: 8; }
+  html.touch #feed { left: 6px; bottom: 6px; width: 210px; font-size: 10px; line-height: 1.25; }
+  html.touch #feed div:nth-last-child(n+5) { display: none; }
+  html.touch #chatIn { display: none; left: 6px; bottom: 6px; width: min(320px, 45%); font-size: 16px; padding: 6px 8px; z-index: 12; }
+  html.touch #chatIn.open { display: block; }
   html.touch #hotbar { left: auto; right: 12px; bottom: 10px; transform: none; display: grid; grid-template-columns: repeat(2, 58px); gap: 8px; }
   html.touch .slot { width: 58px; height: 58px; padding: 3px; justify-content: center; border-radius: 50%; }
   html.touch .slot .tx { display: none; } html.touch .slot .ic { width: 42px; height: 42px; border-radius: 50%; } html.touch .slot .k { right: 7px; top: 1px; font-size: 10px; }
-  html.touch #invBtn, html.touch #partyBtn, html.touch #talkBtn { right: auto; left: 206px; bottom: auto; padding: 4px 8px; font-size: 11px; border-radius: 14px; }
-  html.touch #invBtn { top: 8px; } html.touch #talkBtn { top: 36px; } html.touch #partyBtn { top: 64px; }
+  html.touch .tround { right: auto; bottom: auto; top: 102px; width: 40px; height: 40px; padding: 0; font-size: 19px; line-height: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  html.touch .tround[hidden] { display: none; }
+  html.touch #invBtn { left: 6px; } html.touch #talkBtn { left: 52px; } html.touch #partyBtn { left: 98px; }
   html.touch #inv { right: 8px; left: 8px; bottom: 8px; top: 8px; width: auto; max-height: none; z-index: 9; }
   html.touch #party { left: 8px; right: 8px; top: 8px; width: auto; max-height: 90%; z-index: 9; }
-  html.touch #tgt { top: 6px; }
-  html.touch #audioBtns { top: auto; bottom: 8px; right: auto; left: 50%; transform: translateX(-50%); z-index: 4; gap: 4px; } html.touch #audioBtns button { padding: 3px 6px; font-size: 10px; border-width: 1px; opacity: .8; }
+  html.touch #tgt { top: 84px; right: 6px; width: 150px; padding: 4px 6px; font-size: 10px; line-height: 1.3; } html.touch #tgt small { font-size: 9px; } html.touch #tgt .bar.tb { height: 10px; margin: 2px 0 3px; } html.touch #tgt .bar.tb span { font-size: 9px; }
+  html.touch #audioBtns { position: absolute; top: 6px; right: 6px; z-index: 30; gap: 4px; flex-wrap: wrap; justify-content: flex-end; } html.touch #audioBtns button { padding: 4px 8px; font-size: 11px; border-width: 1px; }
+  html.touch.ingame #stage > #audioBtns { display: none; }
+  html.touch .pbox #audioBtns { position: static; justify-content: center; margin-top: 4px; } html.touch .pbox #audioBtns button { font-size: 12px; padding: 6px 8px; }
+  html.touch #pauseBox .pbox { width: min(320px, 90%); padding: 12px; gap: 8px; } html.touch #pauseBox button { padding: 8px; }
+  html.touch #talkBox { top: 6px; bottom: 6px; width: min(460px, 70%); display: flex; flex-direction: column; padding: 8px; }
+  html.touch #talkBox[hidden] { display: none; }
+  html.touch #talkLog { flex: 1; max-height: none; min-height: 30px; font-size: 12px; margin: 6px 0; }
+  html.touch #talkQ { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; } html.touch #talkQ button { flex: none; font-size: 12px; padding: 5px 10px; }
+  html.touch #talkIn { font-size: 16px; padding: 6px; }
+  html.touch #talkBox .th canvas { width: 30px; height: 45px; } html.touch #talkBox .tn .dim { font-size: 10px !important; }
   html.touch #deadBox h2 { font-size: 22px; } html.touch #deadBox .dchoice { width: 240px; gap: 5px; margin-top: 6px; } html.touch #deadBox .dchoice button { font-size: 13px; padding: 6px; } html.touch #deadBox.stay { padding-bottom: 8px; }
-  html.touch #menuBody { width: 98%; padding: 6px; } html.touch #menuBody h1 { font-size: 22px; letter-spacing: 3px; }
+  html.touch #menuBody { width: 98%; padding: 40px 6px 6px; } html.touch #menuBody h1 { font-size: 22px; letter-spacing: 3px; }
   html.touch #schools { grid-template-columns: repeat(5, 1fr); gap: 4px; } html.touch .card { padding: 4px 3px; font-size: 10px; } html.touch .card canvas { width: 40px; height: 60px; } html.touch .card b { font-size: 12px; }
-  html.touch #cwrap { flex-wrap: wrap; } html.touch #pvLook { width: 150px; height: 190px; }
+  html.touch #cwrap { grid-template-columns: 130px 1fr; gap: 10px; margin: 4px 0; } html.touch #pvLook { width: 120px; height: 150px; }
+  html.touch #cleft .dim { font-size: 10px !important; } html.touch #rndLook { margin-top: 0; padding: 5px; font-size: 12px; }
+  html.touch #menuBody h2 { margin: 0 0 4px; font-size: 20px; } html.touch #menuBody input { margin: 2px 0 4px; padding: 6px; }
+  html.touch #cright h3 { margin: 6px 0 3px; font-size: 13px; }
+  html.touch .card.sc .dim, html.touch .card.sc .sp { display: none; } html.touch .card.sc canvas { width: 32px; height: 48px; }
+  html.touch .opt { grid-template-columns: 78px 1fr; font-size: 11px; margin: 2px 0; } html.touch .chip { padding: 4px 9px; } html.touch .sw { width: 24px; height: 24px; }
+  html.touch #menuBody .go { margin-top: 8px; padding: 8px; } html.touch #menuBody .ghost { margin-top: 6px; padding: 6px; }
+  html.touch #modes { gap: 6px; margin: 6px 0; } html.touch .card.mode { padding: 8px 6px; gap: 4px; font-size: 11px; } html.touch .card.mode > b { font-size: 14px; }
+  html.touch .chars { max-height: 52vh; }
   html.touch #rot { display: none; }
+  html.touch #menu, html.touch #inv, html.touch #party, html.touch #talkLog { touch-action: pan-y; } html.touch #talkQ { touch-action: pan-x; }
   @media (orientation: portrait) { html.touch #rot { display: flex; position: fixed; inset: 0; z-index: 100; background: #0c0814; color: #ffe27a; font-size: 20px; align-items: center; justify-content: center; text-align: center; line-height: 1.6; } html.touch #stage { visibility: hidden; } }
 </style>
 </head>
@@ -211,7 +232,7 @@
 <script src="client/icons.js?v=20261123A"></script>
 <script src="client/mago.js?v=20261123A"></script>
 <script src="client/net.js?v=20261123A"></script>
-<script src="client/game.js?v=20261123F"></script>
-<script src="client/touch.js?v=20261123A"></script>
+<script src="client/game.js?v=20261127A"></script>
+<script src="client/touch.js?v=20261127A"></script>
 </body>
 </html>

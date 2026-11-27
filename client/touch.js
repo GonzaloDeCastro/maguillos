@@ -39,7 +39,23 @@
   bE.title = "Usar / portal"; bP.title = "Pausa"; bC.title = "Chat";
   $("ui").append(bE, bP, bC);
   const press = (b, fn) => b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (inGame() || b === bP) fn(); });
-  press(bE, () => ArcTouchApi.use()); press(bP, () => ArcTouchApi.pause()); press(bC, () => ArcTouchApi.chat());
+  press(bE, () => ArcTouchApi.use()); press(bP, () => ArcTouchApi.pause());
+  // chat: la caja de texto solo aparece al tocar 💬 y se esconde al terminar
+  const chatIn = $("chatIn"); chatIn.placeholder = "Escribí y tocá Enviar…"; chatIn.enterKeyHint = "send";
+  press(bC, () => { chatIn.classList.add("open"); ArcTouchApi.chat(); });
+  chatIn.addEventListener("blur", () => chatIn.classList.remove("open"));
+
+  // mochila, hablar y grupo: botones redondos con icono debajo de tu vida
+  [["invBtn", "🎒", "Mochila"], ["talkBtn", "🧙", "Hablar con tu mago"], ["partyBtn", "👥", "Grupo"]].forEach(([id, ic, t]) => { const b = $(id); b.textContent = ic; b.title = t; b.classList.add("tround"); });
+
+  // estado de la pantalla: en juego / en pausa. En juego los botones de sonido van dentro del menu de pausa.
+  const html = document.documentElement, aud = $("audioBtns"), pbox = document.querySelector("#pauseBox .pbox");
+  function sync() {
+    const playing = !$("ui").hidden && $("menu").hidden, paused = playing && !$("pauseBox").hidden;
+    html.classList.toggle("ingame", playing);
+    const home = paused ? pbox : stage; if (aud.parentNode !== home) home.appendChild(aud);
+  }
+  new MutationObserver(sync).observe(stage, { subtree: true, attributes: true, attributeFilter: ["hidden"] }); sync();
 
   // pantalla completa + horizontal (boton en la barra de arriba)
   const bF = el("button", "aFull"); bF.textContent = "⛶ Pantalla"; $("audioBtns").appendChild(bF);
