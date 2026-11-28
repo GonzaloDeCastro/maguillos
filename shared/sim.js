@@ -12,35 +12,42 @@
   const SCHOOL_KEYS = Object.keys(D.SCHOOLS);
   const CLANS = ["Clan Fénix", "Clan Cuervo"];
 
+  const DUEL_R = 150, DUEL_COUNT = 3, DUEL_TIME = 120, DUEL_DANCE = 4.5;
+  const MAX_MELEE = 3;                                     // cuantos monstruos pueden atacar de cerca a un mismo mago
+
   class World {
     constructor(seed, opts) {
       opts = opts || {}; this.mode = opts.mode || "coop"; this.seed = seed | 0; this.t = 0; this.idc = 1; this.evSeq = 0;
       this.players = new Map(); this.mobs = new Map(); this.proj = []; this.zones = []; this.drops = []; this.events = [];
-      this.parties = new Map(); this.dun = null; this.dunN = 0; this.rains = []; this.corpses = [];
+      this.duels = []; this.asks = []; this.parties = new Map(); this.dun = null; this.dunN = 0; this.rains = []; this.corpses = [];
       this.rnd = D.mulberry32(this.seed ^ 0x9e3779b9);
-      this.maps = [this.mode === "coop" ? D.genMap(this.seed) : D.genArena(this.seed, this.mode), null, this.mode === "coop" ? D.genWild(this.seed) : null]; this.map = this.maps[0];
+      this.maps = [this.mode === "coop" ? D.genMap(this.seed) : D.genArena(this.seed, this.mode), null, this.mode === "coop" ? D.genWild(this.seed) : null,
+      ]; this.map = this.maps[0];
+      const OPEN = Object.keys(D.ZONES).map(Number).filter(z => D.ZONES[z].tiles);
+      if (this.mode === "coop") for (const z of OPEN) this.maps[z] = D.genZone(this.seed, D.ZONES[z].k);
       this.match = this.mode === "coop" ? null : { limit: this.mode === "dm" ? 15 : 20, dur: 300, over: false, winner: null, scores: [0, 0] };
-      if (this.mode === "coop") { for (const s of D.mobSpawns(this.map, this.rnd, 44)) this.addMob(s.type, s.x, s.y, 0); for (const s of D.wildSpawns(this.maps[2], this.rnd, 70)) this.addMob(s.type, s.x, s.y, 2); }
+      if (this.mode === "coop") { for (const s of D.mobSpawns(this.map, this.rnd, 64)) this.addMob(s.type, s.x, s.y, 0); for (const s of D.wildSpawns(this.maps[2], this.rnd, 90)) this.addMob(s.type, s.x, s.y, 2); for (const z of OPEN) for (const s of D.zoneSpawns(this.maps[z], this.rnd, 70)) this.addMob(s.type, s.x, s.y, z); }
     }
     ev(e) { e.seq = ++this.evSeq; this.events.push(e); }
     mapOf(z) { return this.maps[z || 0]; }
     inBase(x, y, z) { if (z) return false; const m = this.maps[0]; return m.base ? D.inBaseTile(m, Math.floor(x / TS), Math.floor(y / TS)) : false; }
-    solidPx(x, y, z) { const m = this.mapOf(z), tx = Math.floor(x / TS), ty = Math.floor(y / TS); if (!m || tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return true; return D.SOLID[m.t[ty * m.w + tx]]; }
+    solidPx(x, y, z) { if (this.duels.length && this.ringAt(x, y, z)) return false; const m = this.mapOf(z), tx = Math.floor(x / TS), ty = Math.floor(y / TS); if (!m || tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return true; return D.SOLID[m.t[ty * m.w + tx]]; }
     blocked(x, y, z) { return this.solidPx(x - 5, y - 4, z) || this.solidPx(x + 5, y - 4, z) || this.solidPx(x - 5, y + 2, z) || this.solidPx(x + 5, y + 2, z); }
     move(e, dx, dy, mob) {
       const z = e.z || 0;
-      if (dx && !this.blocked(e.x + dx, e.y, z) && !(mob && this.inBase(e.x + dx, e.y, z))) e.x += dx;
-      if (dy && !this.blocked(e.x, e.y + dy, z) && !(mob && this.inBase(e.x, e.y + dy, z))) e.y += dy;
+      if (dx && !this.blocked(e.x + dx, e.y, z) && !(mob && this.inBase(e.x + dx, e.y, z)) && !(this.duels.length && this.ringBlocks(e, e.x + dx, e.y))) e.x += dx;
+      if (dy && !this.blocked(e.x, e.y + dy, z) && !(mob && this.inBase(e.x, e.y + dy, z)) && !(this.duels.length && this.ringBlocks(e, e.x, e.y + dy))) e.y += dy;
     }
     randSpot(inside) {
       for (let i = 0; i < 300; i++) {
         const b = this.map.base, x = inside ? (b.x + 2 + this.rnd() * (b.w - 4)) * TS : (3 + this.rnd() * (this.map.w - 6)) * TS, y = inside ? (b.y + 2 + this.rnd() * (b.h - 4)) * TS : (3 + this.rnd() * (this.map.h - 6)) * TS;
+        const v = this.map.vendor; if (inside && v && Math.abs(x - v.x) < 52 && y > v.y - 48 && y < v.y + 40) continue;
         if (!this.blocked(x, y, 0) && this.inBase(x, y, 0) === !!inside) return { x, y };
       }
       return { x: this.map.base.x * TS + 40, y: this.map.base.y * TS + 40 };
     }
     spawnSpot(p) {
-      if (p.z === 2 && this.maps[2]) { const e = this.maps[2].entrance; return { x: e.x + (this.rnd() - 0.5) * 24, y: e.y + (this.rnd() - 0.5) * 24 }; }
+      if (p.z >= 2 && this.maps[p.z]) { const e = this.maps[p.z].entrance; return { x: e.x + (this.rnd() - 0.5) * 24, y: e.y + (this.rnd() - 0.5) * 24 }; }
       if (p.z === 1 && this.maps[1]) { const e = this.maps[1].entrance; return { x: e.x + (this.rnd() - 0.5) * 30, y: e.y + (this.rnd() - 0.5) * 30 }; }
       if (this.mode === "coop") return this.randSpot(true);
       const list = this.mode === "team" ? this.map.spawns[p.team || 0] : this.map.dmSpawns;
@@ -56,7 +63,7 @@
     addPlayer(profile, opts) {
       opts = opts || {}; profile = profile || {}; const arena = this.mode !== "coop";
       const p = { id: "p" + this.idc++, name: String(profile.name || "Mago").slice(0, 14), look: profile.look ? Object.assign({}, profile.look) : null, school: SCHOOL_KEYS.includes(profile.school) ? profile.school : "fuego",
-        lvl: arena ? D.MAXLVL : clamp(profile.lvl | 0 || 1, 1, D.MAXLVL), xp: profile.xp | 0, gold: profile.gold | 0, kills: profile.kills | 0, deaths: profile.deaths | 0, mk: 0, md: 0,
+        lvl: arena ? D.ARENA_LVL : clamp(profile.lvl | 0 || 1, 1, D.MAXLVL), xp: profile.xp | 0, gold: profile.gold | 0, bless: profile.bless | 0, kills: profile.kills | 0, deaths: profile.deaths | 0, mk: 0, md: 0,
         inv: (profile.inv || []).slice(0, MAXINV).map(D.migrateItem), equip: Object.assign({}, profile.equip || {}), isBot: !!opts.bot, team: opts.team === undefined ? null : opts.team, z: 0, party: null, waiting: !!opts.waiting,
         x: 0, y: 0, dir: "down", cd: [0, 0, 0, 0], fx: [], shield: 0, shieldUntil: 0, dead: false, respawnAt: 0, stay: false, form: 0, formUntil: 0, invUntil: this.t + 3, input: { mx: 0, my: 0 }, lastHurt: -99, castT: -9, moving: false, evCur: this.evSeq, msgT: -9 };
       for (const k in p.equip) D.migrateItem(p.equip[k]); this.recalc(p); p.hp = p.maxhp; p.mp = p.maxmp;
@@ -70,33 +77,211 @@
       if (this.mode === "coop") { for (let i = 0; i < 5; i++) add(SCHOOL_KEYS[(i + 1) % 5], null, true, L0); for (let i = 0; i < 2; i++) add(SCHOOL_KEYS[(i * 2) % 5], null, false, near()); for (let i = 0; i < 4; i++) add(SCHOOL_KEYS[(i * 2 + 1) % 5], null, false, near()); }
       else if (this.mode === "dm") for (let i = 0; i < 7; i++) add(SCHOOL_KEYS[i % 5], null, false);
       else { const mine = me ? me.team : 0; for (let i = 0; i < 3; i++) add(SCHOOL_KEYS[(i + 1) % 5], mine, false); for (let i = 0; i < 4; i++) add(SCHOOL_KEYS[(i + 3) % 5], 1 - mine, false); }
+      if (this.mode === "coop") { const rnd = D.mulberry32(this.seed + 4041); for (const p of this.players.values()) if (p.isBot) this.outfit(p, rnd); }
+    }
+    outfit(p, rnd) {                                          // equipo de un bot segun su nivel
+      for (const slot of D.SLOTS) {
+        if (rnd() > 0.2 + p.lvl * 0.04) continue;
+        let it = null; for (let i = 0; i < 40 && (!it || it.slot !== slot); i++) it = D.rollItem(p.lvl, rnd, 0, p.lvl * 0.008);
+        if (it.slot === slot) { it.id = "i" + this.idc++; if (p.lvl >= 6) it.plus = Math.min(D.MAX_PLUS, Math.floor(rnd() * rnd() * (p.lvl / 2.5 + 1))); p.equip[slot] = it; }
+      }
+      this.recalc(p); p.hp = p.maxhp; p.mp = p.maxmp;
     }
     recalc(p) {
-      const arena = this.mode !== "coop", lvl = arena ? D.MAXLVL : p.lvl, g = { pow: 0, hp: 0, mp: 0, def: 0, spd: 0 };
-      if (!arena) for (const k of D.SLOTS) { const it = p.equip[k]; if (it) for (const s in it.stats) g[s] += it.stats[s]; }
+      const arena = this.mode !== "coop", lvl = arena ? D.ARENA_LVL : p.lvl, g = { pow: 0, hp: 0, mp: 0, def: 0, spd: 0 };
+      if (!arena) for (const k of D.SLOTS) { const it = p.equip[k]; if (it) { const st = D.itemStats(it); for (const s in st) g[s] += st[s]; } }
       p.gear = g; p.maxhp = 80 + (lvl - 1) * 12 + g.hp; p.maxmp = 50 + (lvl - 1) * 6 + g.mp;
       p.pow = 1 + (lvl - 1) * 0.03 + g.pow / 100; p.def = Math.min(0.6, g.def / 100); p.spdm = 1 + g.spd / 100;
+      p.cdm = lvl >= 25 ? 0.85 : 1; if (lvl >= 30) p.pow += 0.2;             // maestrias del nivel 25 y 30
       p.hp = Math.min(p.hp === undefined ? p.maxhp : p.hp, p.maxhp); p.mp = Math.min(p.mp === undefined ? p.maxmp : p.mp, p.maxmp);
     }
     respawn(p) {
-      if (p.z === 2 || (p.z === 1 && !(this.dun && !this.dun.fail))) p.z = 0;
-      const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.dead = false; p.stay = false; p.form = 0; p.hp = p.maxhp; p.mp = p.maxmp; p.invUntil = this.t + 3; p.fx = []; p.shield = 0; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: p.z });
+      if (p.z >= 2 || (p.z === 1 && !(this.dun && !this.dun.fail))) p.z = 0;
+      const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.dead = false; p.stay = false; p.ghost = false; p.body = null; p.form = 0; p.hp = p.maxhp; p.mp = p.maxmp; p.invUntil = this.t + 3; p.fx = []; p.shield = 0; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: p.z });
     }
 
     home(p) {                                              // "revivir en casa": vuelve a la zona segura
       if (!p.dead) return; if (p.z === 1) this.leaveDungeon(p); else this.respawn(p); p.stay = false; p.dead = false;
     }
 
+    // ---------- muerte: el espiritu va al cementerio y puede volver a buscar su cuerpo ----------
+    gravesOf(z) {                                           // cementerios de cada mapa (siempre en el mismo lugar)
+      const m = this.mapOf(z); if (!m || this.mode !== "coop") return [];
+      if (m.graves) return m.graves;
+      if (z === 1) return (m.graves = [{ x: m.entrance.x, y: m.entrance.y }]);
+      const spots = z ? [[0.14, 0.5], [0.46, 0.34], [0.78, 0.64]] : [[0.24, 0.36], [0.52, 0.64], [0.8, 0.38]];
+      const free = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if (this.solidPx((x + dx + 0.5) * TS, (y + dy + 0.5) * TS, z)) return false; return !this.inBase((x + 0.5) * TS, (y + 0.5) * TS, z); };
+      m.graves = [];
+      for (const [fx, fy] of spots) {
+        const cx = Math.floor(m.w * fx), cy = Math.floor(m.h * fy); let found = null;
+        for (let r = 0; r < 34 && !found; r++) for (let dy = -r; dy <= r && !found; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && free(cx + dx, cy + dy)) { found = { x: (cx + dx + 0.5) * TS, y: (cy + dy + 0.5) * TS }; break; }
+        if (found) m.graves.push(found);
+      }
+      return m.graves;
+    }
+    release(p) {                                            // liberar el espiritu: el cuerpo queda donde cayo
+      if (this.mode !== "coop" || !p.dead || p.ghost || p.duel) return;
+      const list = this.gravesOf(p.z || 0), dist = g => Math.hypot(g.x - p.x, g.y - p.y);
+      const far = list.filter(g => dist(g) >= 140).sort((a, b) => dist(a) - dist(b)), g = far[0] || list.slice().sort((a, b) => dist(b) - dist(a))[0]; if (!g) return;
+      p.body = { x: p.x, y: p.y, dir: p.dir }; p.ghost = true; p.stay = false; p.input = { mx: 0, my: 0 }; p.x = g.x; p.y = g.y + 10;
+      this.ev({ t: "ghost", id: p.id, x: p.x, y: p.y - 8, z: p.z });
+    }
+    nearBody(p) { return !!(p.ghost && p.body && Math.hypot(p.x - p.body.x, p.y - p.body.y) <= 34); }
+    reclaim(p) {                                            // volver al cuerpo: se revive entero
+      if (!p.dead || !this.nearBody(p)) { if (p.ghost) this.sys(p, "Acercate a tu cuerpo para revivir"); return; }
+      this.unghost(p); p.dead = false; p.stay = false; p.hp = p.maxhp; p.mp = p.maxmp; p.fx = []; p.invUntil = this.t + 4;
+      this.ev({ t: "revive", id: p.id, x: p.x, y: p.y - 8, z: p.z });
+    }
+    unghost(p) { if (p.body) { p.x = p.body.x; p.y = p.body.y; p.dir = p.body.dir; } p.body = null; p.ghost = false; }
+    moveGhost(p, dt) {                                      // el espiritu flota por encima de todo
+      const m = this.mapOf(p.z), len = Math.hypot(p.input.mx, p.input.my); p.moving = len > 0; if (!len || !m) return;
+      const mx = p.input.mx / len, my = p.input.my / len, v = 96 * dt;
+      p.x = clamp(p.x + mx * v, 12, m.w * TS - 12); p.y = clamp(p.y + my * v, 16, m.h * TS - 8); p.dir = facing(mx, my);
+    }
+
+    // ---------- vender ----------
+    sell(p, ids) {                                          // al mercader de la base
+      if (this.mode !== "coop" || p.dead || p.duel) return;
+      if (!this.nearVendor(p)) { this.sys(p, "Los objetos se venden en el mercader de la base"); return; }
+      const sold = p.inv.filter(i => ids.includes(i.id)); if (!sold.length) return;
+      const gold = sold.reduce((a, i) => a + D.sellPrice(i), 0);
+      p.inv = p.inv.filter(i => !sold.includes(i)); p.gold += gold;
+      this.ev({ t: "coin", to: p.id, x: p.x, y: p.y - 8, a: gold, z: p.z });
+      this.ev({ t: "loot", to: p.id, rar: 0, text: "Vendiste " + (sold.length === 1 ? D.itemName(sold[0]) : sold.length + " objetos") + " por " + gold + " de oro" });
+    }
+
+    // ---------- duelos ----------
+    ringAt(x, y, z) { return this.duels.find(d => d.z === (z || 0) && Math.hypot(x - d.x, y - d.y) < d.r) || null; }
+    ringBlocks(e, x, y) {                                    // los duelistas no salen del circulo y nadie mas entra
+      const mine = this.own(e).duel;
+      for (const d of this.duels) {
+        if (d.z !== (e.z || 0)) continue; const n = Math.hypot(x - d.x, y - d.y), o = Math.hypot(e.x - d.x, e.y - d.y);
+        if (mine === d.id) { if (n > d.r - 8 && n > o) return true; } else if (n < d.r + 6 && n < o) return true;
+      }
+      return false;
+    }
+    duelOf(p) { return p.duel ? this.duels.find(d => d.id === p.duel) : null; }
+    duelFree(p) { return p && !p.dead && !p.duel && (p.z || 0) !== 1; }
+    askDuel(a, id) {
+      const b = this.players.get(id), t = this.t; if (this.mode !== "coop" || !b || b === a) return;
+      if (!this.duelFree(a) || !this.duelFree(b)) { this.sys(a, "Ahora no se puede: alguno está ocupado, caído o en la mazmorra"); return; }
+      if ((a.z || 0) !== (b.z || 0) || Math.hypot(a.x - b.x, a.y - b.y) > 200) { this.sys(a, "Acercate al mago para retarlo"); return; }
+      if (this.asks.some(q => q.from === a.id || (q.from === b.id && q.to === a.id))) return;
+      this.asks.push({ from: a.id, to: b.id, exp: t + 15, botAt: b.isBot ? t + 1.2 : 0 });
+      this.sys(a, "Retaste a duelo a " + b.name + "…");
+      if (!b.isBot) this.ev({ t: "duelreq", to: b.id, from: a.id, name: a.name, lvl: a.lvl, school: a.school });
+    }
+    answerDuel(p, fromId, yes) {
+      const i = this.asks.findIndex(q => q.from === fromId && q.to === p.id); if (i < 0) return;
+      this.asks.splice(i, 1); const a = this.players.get(fromId); if (!a) return;
+      if (!yes) { this.sys(a, p.name + " no aceptó el duelo"); return; }
+      if (!this.duelFree(a) || !this.duelFree(p) || (a.z || 0) !== (p.z || 0) || Math.hypot(a.x - p.x, a.y - p.y) > 320) { this.sys(p, "El duelo ya no se puede hacer"); this.sys(a, "El duelo ya no se puede hacer"); return; }
+      this.startDuel(a, p);
+    }
+    startDuel(a, b) {
+      const z = a.z || 0, m = this.mapOf(z), t = this.t, R = DUEL_R;
+      const x = clamp((a.x + b.x) / 2, R + 20, m.w * TS - R - 20), y = clamp((a.y + b.y) / 2, R + 20, m.h * TS - R - 20);
+      const d = { id: this.idc++, z, x, y, r: R, a: a.id, b: b.id, state: "count", until: t + DUEL_COUNT, win: null, back: {} };
+      this.duels.push(d);
+      [[a, -80, "right"], [b, 80, "left"]].forEach(([p, dx, dir]) => {
+        d.back[p.id] = { x: p.x, y: p.y }; p.duel = d.id; p.x = x + dx; p.y = y; p.dir = dir; p.input = { mx: 0, my: 0 }; this.duelReset(p);
+        this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z });
+      });
+      this.asks = this.asks.filter(q => q.from !== a.id && q.from !== b.id && q.to !== a.id && q.to !== b.id);
+      this.proj = this.proj.filter(q => q.z !== z || Math.hypot(q.x - x, q.y - y) > R); this.zones = this.zones.filter(q => q.z !== z || Math.hypot(q.x - x, q.y - y) > R);
+      this.drops = this.drops.filter(q => q.gold || q.z !== z || Math.hypot(q.x - x, q.y - y) > R);
+      this.clearRing(d);
+      this.ev({ t: "msg", text: "⚔ ¡Duelo! " + a.name + " contra " + b.name, k: 1 });
+    }
+    duelReset(p) {                                           // se pelea entero: vida, mana y poderes listos
+      p.hp = p.maxhp; p.mp = p.maxmp; p.cd = [0, 0, 0, 0]; p.fx = []; p.shield = 0; p.charge = null; p.form = 0; p.invUntil = 0;
+      for (const m of this.minionsOf(p)) this.mobs.delete(m.id);
+    }
+    clearRing(d) {                                           // saca monstruos y curiosos del circulo
+      const out = e => {
+        if (e.dead || (e.z || 0) !== d.z || this.own(e).duel === d.id || Math.hypot(e.x - d.x, e.y - d.y) >= d.r + 6) return;
+        const base = Math.atan2(e.y - d.y, e.x - d.x);
+        for (let k = 0; k < 40; k++) {
+          const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.3, rr = d.r + 18 + (k % 4) * 14, x = d.x + Math.cos(a) * rr, y = d.y + Math.sin(a) * rr;
+          if (!this.blocked(x, y, d.z)) { e.x = x; e.y = y; e.tgt = null; return; }
+        }
+      };
+      for (const m of this.mobs.values()) out(m);
+      for (const p of this.players.values()) out(p);
+    }
+    stepDuels() {
+      const t = this.t;
+      this.asks = this.asks.filter(q => {
+        if (q.botAt && t >= q.botAt) {
+          const a = this.players.get(q.from), b = this.players.get(q.to);
+          if (a && b) { if (Math.abs(a.lvl - b.lvl) > 8) this.sys(a, b.name + ": «Hay demasiada diferencia de nivel, paso.»"); else if (this.duelFree(a) && this.duelFree(b)) { this.asks = this.asks.filter(o => o !== q); this.startDuel(a, b); } }
+          return false;
+        }
+        return t < q.exp;
+      });
+      for (const p of this.players.values()) {                // de vez en cuando un bot te reta
+        if (p.isBot || this.mode !== "coop") continue;
+        if (p.askAt === undefined) p.askAt = t + 70;
+        if (t < p.askAt) continue; p.askAt = t + 8;
+        if (!this.duelFree(p) || this.asks.some(q => q.from === p.id || q.to === p.id)) continue;
+        const bot = [...this.players.values()].find(o => o.isBot && this.duelFree(o) && (o.z || 0) === (p.z || 0) && Math.abs(o.lvl - p.lvl) <= 3 && Math.hypot(o.x - p.x, o.y - p.y) < 110);
+        if (bot) { this.asks.push({ from: bot.id, to: p.id, exp: t + 15, botAt: 0 }); this.ev({ t: "duelreq", to: p.id, from: bot.id, name: bot.name, lvl: bot.lvl, school: bot.school }); p.askAt = t + 150 + this.rnd() * 120; }
+      }
+      for (const d of [...this.duels]) {
+        const a = this.players.get(d.a), b = this.players.get(d.b);
+        if (!a || !b) { this.endDuel(d); continue; }
+        this.clearRing(d);
+        if (d.state === "count") { if (t >= d.until) { d.state = "fight"; d.until = t + DUEL_TIME; } }
+        else if (d.state === "fight") { if (t >= d.until) { const ra = a.hp / a.maxhp, rb = b.hp / b.maxhp; this.finishDuel(d, Math.abs(ra - rb) < 0.01 ? null : ra > rb ? a.id : b.id); } }
+        else {
+        this.proj = this.proj.filter(q => q.o !== d.a && q.o !== d.b); this.zones = this.zones.filter(q => q.o !== d.a && q.o !== d.b); this.rains = this.rains.filter(q => q.o !== d.a && q.o !== d.b);
+          if (t >= d.until) this.endDuel(d);
+        }
+      }
+    }
+    finishDuel(d, winId) {
+      if (!d || d.state === "done") return;
+      d.state = "done"; d.win = winId; d.until = this.t + (winId ? DUEL_DANCE : 2);
+      for (const id of [d.a, d.b]) { const p = this.players.get(id); if (!p) continue; p.fx = []; p.charge = null; p.input = { mx: 0, my: 0 }; p.form = 0; p.shield = 0; for (const m of this.minionsOf(p)) this.mobs.delete(m.id); }
+      const w = winId && this.players.get(winId), l = w && this.players.get(winId === d.a ? d.b : d.a);
+      this.ev({ t: "msg", text: w ? "🏆 " + w.name + " ganó el duelo contra " + (l ? l.name : "su rival") : "El duelo terminó en empate", k: 1 });
+    }
+    endDuel(d) {                                              // se cierra el circulo y cada uno vuelve a donde estaba
+      this.duels = this.duels.filter(o => o !== d);
+      for (const id of [d.a, d.b]) {
+        const p = this.players.get(id); if (!p || p.duel !== d.id) continue;
+        p.duel = null; const s = d.back[id]; p.x = s.x; p.y = s.y; p.input = { mx: 0, my: 0 }; this.duelReset(p); p.invUntil = this.t + 3;
+        this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: p.z });
+      }
+    }
+    quitDuel(p) { const d = this.duelOf(p); if (d && d.state !== "done") this.finishDuel(d, d.a === p.id ? d.b : d.a); }
+    thinkDuel(b) {                                            // un bot peleando un duelo
+      const d = this.duelOf(b), t = this.t; b.input = { mx: 0, my: 0 }; if (!d || d.state !== "fight") return;
+      const o = this.players.get(d.a === b.id ? d.b : d.a); if (!o) return;
+      const ai = b.dai || (b.dai = { st: 0, side: 1, next: 0 }), sp = this.spellsOf(b), dx = o.x - b.x, dy = o.y - b.y, dist = Math.hypot(dx, dy) || 1;
+      if (t > ai.st) { ai.side = this.rnd() < 0.5 ? -1 : 1; ai.st = t + 0.8 + this.rnd() * 1.6; }
+      b.input = dist > 100 ? { mx: dx / dist, my: dy / dist } : dist < 55 ? { mx: -dx / dist, my: -dy / dist } : { mx: -dy / dist * ai.side, my: dx / dist * ai.side };
+      const cx = d.x - b.x, cy = d.y - b.y, cd = Math.hypot(cx, cy); if (cd > d.r - 30) b.input = { mx: cx / cd, my: cy / cd };
+      if (t < ai.next) return;
+      if (b.hp < b.maxhp * 0.5) { const h = sp.findIndex((s, i) => (s.kind === "heal" || (s.kind === "self" && (s.hot || s.shield))) && t >= b.cd[i] && b.mp >= s.mana); if (h >= 0) { this.cast(b, h, b.x, b.y); ai.next = t + 0.7; return; } }
+      const opts = sp.map((s, i) => i).filter(i => ["proj", "aoe_t", "aoe_s"].includes(sp[i].kind) && t >= b.cd[i] && b.mp >= sp[i].mana && (sp[i].kind !== "aoe_s" || dist < (sp[i].r || 60)));
+      if (opts.length) { this.cast(b, opts[Math.floor(this.rnd() * opts.length)], o.x + (this.rnd() - 0.5) * 18, o.y - 8 + (this.rnd() - 0.5) * 18); ai.next = t + 0.55 + this.rnd() * 0.5; }
+    }
+
     // ---------- relaciones ----------
     own(e) { return e.owner ? (this.players.get(e.owner) || e) : e; }
     hostile(a, b) {
       a = this.own(a); b = this.own(b);
+      if (a.duel || b.duel) return a !== b && a.duel === b.duel;
       if (!a.school) return !!b.school; if (!b.school) return true; if (a === b) return false;
       if (this.mode === "dm") return true; if (this.mode === "team") return a.team !== b.team; return false;
     }
-    friendly(a, b) { a = this.own(a); b = this.own(b); if (a === b) return true; if (!a.school || !b.school) return false; if (this.mode === "dm") return false; if (this.mode === "team") return a.team === b.team; return true; }
+    friendly(a, b) { a = this.own(a); b = this.own(b); if (a === b) return true; if (a.duel || b.duel) return false; if (!a.school || !b.school) return false; if (this.mode === "dm") return false; if (this.mode === "team") return a.team === b.team; return true; }
     canHit(e, src) {
-      if (e.dead || this.t < (e.invUntil || 0)) return false; if ((e.school || e.owner) && this.inBase(e.x, e.y, e.z)) return false;
+      if (e.dead || this.t < (e.invUntil || 0)) return false;
+      const A = this.own(e).duel, B = src ? this.own(src).duel : null;
+      if (A || B) { if (!src || A !== B || this.own(src) === this.own(e)) return false; const d = this.duelOf(this.own(e)); return !!d && d.state === "fight"; }
+      if ((e.school || e.owner) && this.inBase(e.x, e.y, e.z)) return false;
       if (src) { if ((src.z || 0) !== (e.z || 0)) return false; if (!this.hostile(src, e)) return false; }
       return true;
     }
@@ -109,9 +294,22 @@
       else if (c.t === "cast") this.cast(p, c.slot | 0, +c.tx || p.x, +c.ty || p.y);
       else if (c.t === "equip") this.equipItem(p, c.id);
       else if (c.t === "unequip") this.unequip(p, c.slot);
+      else if (c.t === "buyBless") this.buyBless(p, c.n);
+      else if (c.t === "pick") this.pick(p, c.id);
+      else if (c.t === "goVendor") this.goVendor(p);
+      else if (c.t === "bless") this.useBless(p, c.slot);
       else if (c.t === "discard") p.inv = p.inv.filter(i => i.id !== c.id);
       else if (c.t === "use") this.use(p);
+      else if (c.t === "dungeon") this.openDungeon(p, false);
+      else if (c.t === "travel") this.travel(p, c.z | 0);
+      else if (c.t === "duel") this.askDuel(p, c.id);
+      else if (c.t === "duelAnswer") this.answerDuel(p, c.from, !!c.yes);
+      else if (c.t === "duelQuit") this.quitDuel(p);
       else if (c.t === "home") this.home(p);
+      else if (c.t === "release") this.release(p);
+      else if (c.t === "reclaim") this.reclaim(p);
+      else if (c.t === "sell") this.sell(p, [c.id]);
+      else if (c.t === "sellCommon") this.sell(p, p.inv.filter(i => i.rar === 0 && !i.plus).map(i => i.id));
       else if (c.t === "stay") { if (p.dead) p.stay = true; }
       else if (c.t === "invite") this.invite(p, c.id);
       else if (c.t === "leave") this.leave(p);
@@ -120,6 +318,24 @@
     equipItem(p, itemId) {
       if (this.mode !== "coop") return; const i = p.inv.findIndex(x => x.id === itemId); if (i < 0) return;
       const it = p.inv[i], old = p.equip[it.slot]; p.inv.splice(i, 1); if (old) p.inv.push(old); p.equip[it.slot] = it; this.recalc(p);
+    }
+    nearVendor(p) { const v = this.maps[0] && this.maps[0].vendor; return this.mode === "coop" && !!v && !p.z && Math.hypot(p.x - v.x, p.y - v.y) < 46; }
+    buyBless(p, n) {                                          // los Bless solo se compran al mercader de la base
+      if (this.mode !== "coop" || p.dead || p.duel) return;
+      if (!this.nearVendor(p)) { this.sys(p, "Los Bless se compran con el mercader de la base"); return; }
+      n = clamp(n | 0 || 1, 1, 99);
+      const can = Math.min(n, Math.floor(p.gold / D.BLESS_PRICE));
+      if (!can) { this.sys(p, "Un Bless cuesta " + D.BLESS_PRICE + " de oro (tenés " + p.gold + ")"); return; }
+      p.gold -= can * D.BLESS_PRICE; p.bless += can; this.ev({ t: "loot", to: p.id, rar: 1, text: "Compraste " + can + " Bless (tenés " + p.bless + ")" });
+    }
+    goVendor(p) { const v = this.maps[0].vendor; if (v && !p.z && !p.dead && !p.duel) p.goto = { at: { x: v.x, y: v.y + 14 }, until: this.t + 6 }; }
+    useBless(p, slot) {                                       // +1 a una pieza puesta, hasta +7
+      if (this.mode !== "coop" || p.dead || p.duel) return; const it = D.SLOTS.includes(slot) ? p.equip[slot] : null;
+      if (!it) return;
+      if ((it.plus | 0) >= D.MAX_PLUS) { this.sys(p, "Esa pieza ya está al máximo (+" + D.MAX_PLUS + ")"); return; }
+      if (p.bless < 1) { this.sys(p, "No tenés Bless: comprá uno con oro en la mochila"); return; }
+      p.bless--; it.plus = (it.plus | 0) + 1; this.recalc(p);
+      this.ev({ t: "bless", id: p.id, x: p.x, y: p.y - 8, z: p.z, n: it.plus, s: p.school, name: D.itemName(it) });
     }
     unequip(p, slot) { if (this.mode !== "coop") return; const it = p.equip[slot]; if (!it || p.inv.length >= MAXINV) return; delete p.equip[slot]; p.inv.push(it); this.recalc(p); }
     sys(p, text) { if (p.isBot || this.t - p.msgT < 1) return; p.msgT = this.t; this.ev({ t: "sys", to: p.id, text }); }
@@ -144,28 +360,58 @@
       if (pt.members.length < 2) { for (const i of pt.members) { const o = this.players.get(i); if (o) { o.party = null; if (o.isBot) o.waiting = true; } } this.parties.delete(pt.id); }
       if ((p.z || 0) === 1) this.leaveDungeon(p);
     }
-    portalKind(p) {                                          // 0 ninguno, 1 portal principal (mazmorra / volver), 2 puerta a las Tierras Malditas
+    portalKind(p) {                                          // 0 ninguno, 1 portal principal (mazmorra / volver), 2 o mas: puerta a esa zona
       const m = this.mapOf(p.z); if (!m) return 0;
       if (m.portal && Math.hypot(p.x - m.portal.x, p.y - m.portal.y) < 26) return 1;
       if (m.portal2 && Math.hypot(p.x - m.portal2.x, p.y - m.portal2.y) < 26) return 2;
+      for (const g of m.gates || []) if (Math.hypot(p.x - g.x, p.y - g.y) < 26) return g.z;
       return 0;
     }
     nearPortal(p) { return this.portalKind(p) > 0; }
-    enterWild(p) { p.z = 2; const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.invUntil = this.t + 2; p.input = { mx: 0, my: 0 }; p.charge = null; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: 2 }); this.sys(p, "Tierras Malditas: monstruos de nivel 8 a 15. ¡Cuidado!"); }
-    leaveWild(p) { const g = this.maps[0].portal2; p.z = 0; p.x = g.x - 22; p.y = g.y; p.invUntil = this.t + 2; p.input = { mx: 0, my: 0 }; p.charge = null; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: 0 }); }
+    enterZone(p, z) { p.z = z; const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.invUntil = this.t + 2; p.input = { mx: 0, my: 0 }; p.charge = null; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z }); this.sys(p, D.ZONES[z].name + ": monstruos de nivel " + D.ZONES[z].lv.replace("-", " a ") + ". ¡Cuidado!"); }
+    leaveZone(p) {                                           // por la puerta por la que se entra; las zonas sin puerta vuelven a la base
+      const m = this.maps[0], gate = (m.gates || []).find(q => q.z === p.z);
+      const g = p.z === 2 ? { x: m.portal2.x - 22, y: m.portal2.y } : gate ? { x: gate.x, y: gate.y + (p.z === 3 ? 22 : -22) } : null;
+      p.z = 0; const s = g || this.spawnSpot(p); p.x = s.x; p.y = s.y; p.invUntil = this.t + 2; p.input = { mx: 0, my: 0 }; p.charge = null; this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: 0 }); }
+    travel(p, z) {                                           // viaje directo desde el mapa del mundo (el lider lleva a sus bots)
+      if (this.mode !== "coop" || p.dead || !(z === 0 || D.ZONES[z])) return;
+      if (p.duel) { this.sys(p, "Primero terminá el duelo (o rendite)"); return; }
+      const pt = this.partyOf(p), who = [p];
+      if (pt && pt.leader === p.id) for (const id of pt.members) { const o = this.players.get(id); if (o && o !== p && o.isBot && !o.dead && !o.duel) who.push(o); }
+      for (const o of who) {
+        if (o.z === 1) this.leaveDungeon(o);
+        o.charge = null; o.fx = [];
+        if (z) this.enterZone(o, z);
+        else { o.z = 0; const s = this.spawnSpot(o); o.x = s.x; o.y = s.y; o.invUntil = this.t + 2; o.input = { mx: 0, my: 0 }; this.ev({ t: "resp", id: o.id, x: o.x, y: o.y, z: 0 }); }
+      }
+    }
     use(p) {
-      const kind = this.portalKind(p); if (p.dead || this.mode !== "coop" || !kind) return;
-      if (p.z === 2) { this.leaveWild(p); return; }
-      if (kind === 2) { this.enterWild(p); return; }
+      const kind = this.portalKind(p); if (p.dead || p.duel || this.mode !== "coop" || !kind) return;
+      if (p.z >= 2) { const from = p.z; this.leaveZone(p); this.bringParty(p, from); return; }
+      if (kind >= 2) { this.enterZone(p, kind); this.bringParty(p, 0); return; }
       if (p.z === 1) { this.leaveDungeon(p); return; }
+      this.openDungeon(p, true);
+    }
+    openDungeon(p, atPortal) {                               // desde el portal, o desde el menu (el grupo viaja de donde este)
+      if (this.mode !== "coop" || p.dead || p.duel || p.z === 1) return;
       const pt = this.partyOf(p);
-      if (!pt) { this.sys(p, "Necesitás un grupo de 3 magos de escuelas distintas (tecla G)"); return; }
+      if (!pt) { this.sys(p, "Para la mazmorra necesitás un grupo de al menos 2 magos"); return; }
       if (pt.leader !== p.id) { this.sys(p, "Solo el líder del grupo abre la mazmorra"); return; }
-      const mem = pt.members.map(i => this.players.get(i)).filter(Boolean), schools = new Set(mem.map(m => m.school));
-      if (mem.length < 3 || schools.size < 3) { this.sys(p, "Hacen falta 3 magos de escuelas distintas (tienen " + schools.size + ")"); return; }
-      if (mem.some(m => m.dead || Math.hypot(m.x - p.x, m.y - p.y) > 130)) { this.sys(p, "Todo el grupo debe estar junto al portal"); return; }
+      const mem = pt.members.map(i => this.players.get(i)).filter(Boolean);
+      if (mem.length < 2) { this.sys(p, "Hacen falta al menos 2 magos"); return; }
+      if (mem.some(m => m.dead || m.duel)) { this.sys(p, "Alguien del grupo está caído o en un duelo"); return; }
+      if (atPortal && mem.some(m => m.z !== p.z || Math.hypot(m.x - p.x, m.y - p.y) > 130)) { this.sys(p, "Todo el grupo debe estar junto al portal"); return; }
       if (this.dun && !this.dun.fail && [...this.players.values()].some(o => o.z === 1)) { this.sys(p, "La mazmorra está ocupada"); return; }
+      for (const m of mem) { m.charge = null; m.goto = null; }
       this.startDungeon(pt, mem);
+    }
+    bringParty(p, from) {                                    // los bots del grupo cruzan la puerta con su lider
+      const pt = this.partyOf(p); if (!pt || pt.leader !== p.id) return;
+      for (const id of pt.members) {
+        const o = this.players.get(id); if (!o || o === p || !o.isBot || o.dead || o.duel || (o.z || 0) !== from) continue;
+        o.z = p.z; o.x = p.x + (this.rnd() - 0.5) * 24; o.y = p.y + (this.rnd() - 0.5) * 16; if (this.blocked(o.x, o.y, o.z)) { o.x = p.x; o.y = p.y; }
+        o.charge = null; o.invUntil = this.t + 2; this.ev({ t: "resp", id: o.id, x: o.x, y: o.y, z: o.z });
+      }
     }
     startDungeon(pt, mem) {
       this.dunN++; this.maps[1] = D.genDungeon(this.seed + this.dunN * 7);
@@ -177,6 +423,7 @@
       this.ev({ t: "msg", text: "¡El grupo de " + this.players.get(pt.leader).name + " entra a la mazmorra!" });
     }
     leaveDungeon(p) {
+      p.ghost = false; p.body = null;
       p.z = 0; const s = this.spawnSpot(p); p.x = s.x; p.y = s.y; p.invUntil = this.t + 2; p.input = { mx: 0, my: 0 };
       if (p.dead) { p.dead = false; p.hp = p.maxhp; p.mp = p.maxmp; }
       this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z: 0 });
@@ -186,8 +433,8 @@
     // ---------- hechizos ----------
     spellsOf(p) { return D.spellsFor(p.school, p.lvl); }
     deadAllies(p, cx, cy, r, n) {
-      const out = []; for (const o of this.players.values()) if (o !== p && o.dead && (o.z || 0) === (p.z || 0) && this.friendly(p, o) && Math.hypot(o.x - cx, o.y - cy) <= r) out.push(o);
-      return out.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)).slice(0, n);
+      const out = [], at = o => o.body || o; for (const o of this.players.values()) if (o !== p && o.dead && (o.z || 0) === (p.z || 0) && this.friendly(p, o) && Math.hypot(at(o).x - cx, at(o).y - cy) <= r) out.push(o);
+      return out.sort((a, b) => Math.hypot(at(a).x - cx, at(a).y - cy) - Math.hypot(at(b).x - cx, at(b).y - cy)).slice(0, n);
     }
     corpsesNear(p, cx, cy, r, n) {
       return this.corpses.filter(c => c.z === (p.z || 0) && this.t < c.until && Math.hypot(c.x - cx, c.y - cy) <= r).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)).slice(0, n);
@@ -195,8 +442,9 @@
     minionsOf(p) { return [...this.mobs.values()].filter(m => m.owner === p.id); }
     cast(p, slot, tx, ty, fin) {                             // fin = true cuando termina la carga de un poder y se libera el efecto
       if (!p || p.dead || this.fxv(p, "stun") || (this.match && this.match.over)) return;
+      if (p.duel && this.duelOf(p).state !== "fight") return;
       const sp = D.spellFor(p.school, slot, p.lvl), t = this.t; if (!sp || (!fin && (p.cd[slot] > t || p.charge))) return;
-      const inBase = this.inBase(p.x, p.y, p.z), pacific = sp.kind === "self" || sp.kind === "heal" || sp.kind === "revive" || sp.kind === "form";
+      const inBase = !p.duel && this.inBase(p.x, p.y, p.z), pacific = sp.kind === "self" || sp.kind === "heal" || sp.kind === "revive" || sp.kind === "form";
       if (p.form && slot === 0) { this.claw(p, tx, ty); return; }
       if (p.form && !pacific) { this.sys(p, "No podés lanzar hechizos en forma animal (usá el zarpazo)"); return; }
       if (sp.kind === "form" && p.form && !fin) { p.form = 0; p.cd[slot] = t + 2; this.ev({ t: "shape", id: p.id, x: p.x, y: p.y - 8, z: p.z }); return; }
@@ -208,13 +456,13 @@
       if (sp.kind === "revive") { victims = this.deadAllies(p, cx, cy, sp.radius + 10, sp.count); if (!victims.length) { this.sys(p, "No hay aliados caídos cerca del punto"); return; } }
       if (sp.kind === "raise") { bodies = this.corpsesNear(p, cx, cy, 60, sp.count); if (!bodies.length) { this.sys(p, "No hay cadáveres cerca del punto"); return; } }
       if (sp.charge && !fin) {                                // poder con tiempo de carga: el mago queda quieto y concentrándose
-        p.mp -= sp.mana; p.cd[slot] = t + sp.cd + sp.charge; p.dir = facing(dx, dy); p.invUntil = Math.min(p.invUntil, t);
+        p.mp -= sp.mana; p.cd[slot] = t + sp.cd * p.cdm + sp.charge; p.dir = facing(dx, dy); p.invUntil = Math.min(p.invUntil, t);
         p.charge = { slot, tx, ty, until: t + sp.charge, dur: sp.charge }; p.input = { mx: 0, my: 0 };
         this.ev({ t: "charge", id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx: cx, ty: cy, dur: sp.charge, r: sp.r || sp.radius || 30, aim: sp.kind === "aoe_t" ? 1 : 0, z: p.z }); return;
       }
-      if (!fin) { p.mp -= sp.mana; p.cd[slot] = t + sp.cd; } p.dir = facing(dx, dy); p.castT = t; p.invUntil = Math.min(p.invUntil, t);
+      if (!fin) { p.mp -= sp.mana; p.cd[slot] = t + sp.cd * p.cdm; } p.dir = facing(dx, dy); p.castT = t; p.invUntil = Math.min(p.invUntil, t);
       this.ev({ t: "cast", fin: fin ? 1 : 0, id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx, ty, z: p.z });
-      const mkProj = (ang) => { const c = Math.cos(ang), s2 = Math.sin(ang); this.proj.push({ id: this.idc++, o: p.id, z: p.z, x: p.x, y: p.y - 8, vx: (dx * c - dy * s2) * sp.speed, vy: (dx * s2 + dy * c) * sp.speed, r: sp.r, dmg: sp.dmg, fx: sp.fx, steal: sp.steal, splash: sp.splash, s: p.school, sl: slot, life: sp.range / sp.speed }); };
+      const mkProj = (ang) => { const c = Math.cos(ang), s2 = Math.sin(ang); this.proj.push({ id: this.idc++, o: p.id, z: p.z, x: p.x, y: p.y - 8, vx: (dx * c - dy * s2) * sp.speed, vy: (dx * s2 + dy * c) * sp.speed, r: sp.r, dmg: sp.dmg, fx: sp.fx, steal: sp.steal, splash: sp.splash, s: p.school, sl: slot, life: sp.range / sp.speed, born: t }); };
       if (sp.kind === "proj") { const n = sp.shots || 1; for (let i = 0; i < n; i++) mkProj(n === 1 ? 0 : (i - (n - 1) / 2) * 0.2); }
       else if (sp.kind === "aoe_t") {
         const n = sp.meteors || 1;
@@ -236,7 +484,7 @@
         else { const c = [p].concat(this.allies(p, sp.range)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp).slice(0, sp.targets); for (const o of c) { this.heal(o, sp.amt * p.pow); this.ev({ t: "glow", x: o.x, y: o.y - 8, s: p.school, z: o.z }); } }
       }
       else if (sp.kind === "revive") {
-        for (const o of victims) { o.dead = false; o.stay = false; o.hp = Math.max(1, Math.round(o.maxhp * sp.hp)); o.mp = Math.round(o.maxmp * 0.5); o.invUntil = t + 2; o.fx = []; this.ev({ t: "revive", x: o.x, y: o.y - 8, id: o.id, z: o.z }); this.ev({ t: "msg", text: p.name + " revivió a " + o.name }); }
+        for (const o of victims) { this.unghost(o); o.dead = false; o.stay = false; o.hp = Math.max(1, Math.round(o.maxhp * sp.hp)); o.mp = Math.round(o.maxmp * 0.5); o.invUntil = t + 2; o.fx = []; this.ev({ t: "revive", x: o.x, y: o.y - 8, id: o.id, z: o.z }); this.ev({ t: "msg", text: p.name + " revivió a " + o.name }); }
       }
       else if (sp.kind === "raise") {
         for (const c of bodies) { this.corpses.splice(this.corpses.indexOf(c), 1); this.addMinion(p, c, sp); }
@@ -264,8 +512,9 @@
 
     // ---------- efectos, dano y muertes ----------
     addFx(e, fx, src) {
+      const caster = this.players.get(src), mob = !caster && this.mobs.get(src), msp = mob && D.specialOf(mob.type), school = caster ? caster.school : msp ? msp.s : null;
       for (const k in fx) {
-        const v = fx[k], cur = e.fx.find(f => f.k === k), nf = { k, until: this.t + v.dur, src, nt: this.t + 1 };
+        const v = fx[k], cur = e.fx.find(f => f.k === k), nf = { k, until: this.t + v.dur, src, nt: this.t + 1, s: school };
         if (k === "aura") { nf.adps = v.dps; nf.r = v.r; } else if (v.dps) nf.dps = v.dps; if (v.m) nf.m = v.m; if (v.amp) nf.amp = v.amp; if (v.hps) nf.hps = v.hps;
         if (cur) Object.assign(cur, nf, { nt: cur.nt }); else e.fx.push(nf);
       }
@@ -289,6 +538,7 @@
     damage(tg, raw, srcId, opt) {
       opt = opts0(opt); if (tg.dead || this.t < (tg.invUntil || 0)) return 0;
       const src = this.players.get(srcId) || this.mobs.get(srcId), isP = src && src.school;
+      if (tg.duel) { const du = this.duelOf(tg); if (!du || du.state !== "fight" || !src || this.own(src).duel !== tg.duel) return 0; }
       let a = raw * (isP ? src.pow : 1); if (tg.def) a *= 1 - tg.def; a *= 1 + this.fxv(tg, "curse", "amp", 0); if (tg.form) a *= 1 - D.FORMS[tg.form].red;
       if (isP && tg.type) { const md = D.MOBS[tg.type]; a *= (md.weak && md.weak[src.school]) || (md.resist && md.resist[src.school]) || 1; }
       a = Math.max(1, a);
@@ -296,17 +546,42 @@
       a = Math.round(a); tg.hp -= a; tg.lastHurt = this.t;
       this.ev({ t: "hit", x: tg.x, y: tg.y - 10, a, id: tg.id, dot: opt.dot ? 1 : 0, z: tg.z });
       if (isP && opt.steal && a > 0) this.heal(src, a * opt.steal);
-      if (tg.hp <= 0) this.kill(tg, srcId);
+      if (tg.hp <= 0) { if (tg.duel) { tg.hp = 1; this.finishDuel(this.duelOf(tg), this.own(src).id); } else this.kill(tg, srcId); }
       return a;
     }
     addXp(p, amt) {
       if (this.mode !== "coop") return; p.xp += amt;
       while (p.lvl < D.MAXLVL && p.xp >= D.xpNeed(p.lvl)) {
         p.xp -= D.xpNeed(p.lvl); const old = p.lvl; p.lvl++; this.recalc(p); p.hp = p.maxhp; p.mp = p.maxmp; const ups = [];
+        if (p.lvl === 25) ups.push({ n: "Maestría", r: 4, d: "tus poderes se recargan 15% más rápido" });
+        if (p.lvl === 30) ups.push({ n: "Leyenda", r: 4, d: "+20% de poder y un halo dorado" });
         for (let i = 0; i < 4; i++) if (D.rankOf(p.lvl, i) > D.rankOf(old, i)) { const sp = D.spellFor(p.school, i, p.lvl); ups.push({ n: sp.n, r: sp.rank, d: sp.desc }); }
         this.ev({ t: "lvl", id: p.id, x: p.x, y: p.y - 10, l: p.lvl, n: p.name, z: p.z, ups });
       }
       if (p.lvl >= D.MAXLVL) p.xp = 0;
+    }
+    dropGold(x, y, z, gold, owner) {                        // las monedas quedan en el suelo para quien mato al monstruo
+      const a = this.rnd() * 6.283; let gx = x + Math.cos(a) * 7, gy = y + Math.sin(a) * 5; if (this.blocked(gx, gy, z)) { gx = x; gy = y; }
+      this.drops.push({ id: "i" + this.idc++, x: gx, y: gy, z, gold, owner, until: this.t + 120, born: this.t });
+    }
+    takeDrop(p, d) {
+      const i = this.drops.indexOf(d); if (i < 0) return false;
+      if (d.gold) { this.drops.splice(i, 1); p.gold += d.gold; this.ev({ t: "coin", to: p.id, x: d.x, y: d.y, a: d.gold, z: d.z }); return true; }
+      if (p.inv.length >= MAXINV) return false;
+      this.drops.splice(i, 1); p.inv.push(d.item); this.ev({ t: "loot", to: p.id, text: "Recogiste: " + d.item.name, rar: d.item.rar }); return true;
+    }
+    pick(p, id) {                                            // clic sobre algo del suelo: lo junta si esta cerca, o camina hasta ahi
+      const d = this.drops.find(o => o.id === id && o.z === (p.z || 0)); if (!d || p.dead || p.duel || (d.owner && d.owner !== p.id)) return;
+      if (Math.hypot(d.x - p.x, d.y - p.y) < 90) this.takeDrop(p, d); else p.goto = { id, until: this.t + 6 };
+    }
+    walkTo(p) {                                              // paso automatico hacia lo clickeado; moverse a mano lo cancela
+      if (!p.goto) return null;
+      if (p.input.mx || p.input.my || this.t > p.goto.until) { p.goto = null; return null; }
+      const d = this.drops.find(o => o.id === p.goto.id && o.z === (p.z || 0));
+      const to = d || p.goto.at; if (!to) { p.goto = null; return null; }
+      const dist = Math.hypot(to.x - p.x, to.y - p.y);
+      if (dist < (d ? 12 : 30)) { if (d) this.takeDrop(p, d); p.goto = null; return null; }
+      return this.steer(p, to.x, to.y);
     }
     dropItem(x, y, z, item) { item.id = "i" + this.idc++; this.drops.push({ id: item.id, x, y, z, item, until: this.t + 90 }); }
     kill(tg, srcId) {
@@ -314,22 +589,30 @@
       if (tg.owner) { this.mobs.delete(tg.id); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z }); return; }
       const killer = this.players.get(srcId) || this.players.get((this.mobs.get(srcId) || {}).owner);
       if (tg.type) {
-        const d = D.MOBS[tg.type]; tg.respawnAt = this.t + 18 + this.rnd() * 8; if (!d.boss) this.corpses.push({ x: tg.x, y: tg.y, z: tg.z, k: tg.type, until: this.t + 45 }); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z, k: tg.type, d: tg.dir, ks: killer ? killer.school : null });
+        const gilded = !!tg.elite; if (gilded) { tg.elite = false; tg.maxhp = D.MOBS[tg.type].hp; }
+        const d = D.MOBS[tg.type]; tg.respawnAt = this.t + 18 + this.rnd() * 8; if (!d.boss) this.corpses.push({ x: tg.x, y: tg.y, z: tg.z, k: tg.type, until: this.t + 45 }); this.ev({ t: "die", x: tg.x, y: tg.y, m: 1, z: tg.z, k: tg.type, d: tg.dir, ks: killer ? killer.school : null, el: gilded ? 1 : 0 });
         if (killer) {
           const pt = this.partyOf(killer), share = pt ? pt.members.map(i => this.players.get(i)).filter(o => o && o !== killer && !o.dead && o.z === killer.z && Math.hypot(o.x - killer.x, o.y - killer.y) < 160) : [];
-          const g = d.gold[0] + Math.floor(this.rnd() * (d.gold[1] - d.gold[0] + 1)); killer.gold += g; this.addXp(killer, d.xp);
-          this.ev({ t: "loot", to: killer.id, text: "+" + d.xp + " XP, +" + g + " de oro" });
+          const g = tg.temp ? 0 : (d.gold[0] + Math.floor(this.rnd() * (d.gold[1] - d.gold[0] + 1))) * D.GOLD_MULT * (gilded ? 6 : 1);
+          if (g && this.mode === "coop" && !killer.isBot) this.dropGold(tg.x, tg.y, tg.z, g, killer.id); else killer.gold += g;
+          const xp = d.xp * (gilded ? 3 : 1);
+          this.addXp(killer, tg.temp ? 0 : xp);
+          if (!tg.temp) this.ev({ t: "loot", to: killer.id, text: "+" + xp + " XP" });
           for (const o of share) { this.addXp(o, Math.round(d.xp * 0.6)); o.gold += Math.round(g * 0.6); this.ev({ t: "loot", to: o.id, text: "Grupo: +" + Math.round(d.xp * 0.6) + " XP" }); }
         }
         if (d.boss) {
           this.dun.done = true; this.ev({ t: "msg", text: "¡El Archimago corrupto cayó! La mazmorra fue completada.", k: 0 });
           for (let i = 0; i < 4; i++) this.dropItem(tg.x + (i - 1.5) * 12, tg.y + 8, 1, D.rollItem(12, this.rnd, i === 0 ? 2 : 1));
-        } else if (this.rnd() < d.drop && this.mode === "coop") this.dropItem(tg.x, tg.y, tg.z, D.rollItem(d.lvl, this.rnd, 0, d.luck !== undefined ? d.luck : (d.weak ? 0.12 : 0)));
+        } else if (gilded) {                      // el dorado siempre suelta dos objetos buenos; el primero, muchas veces epico
+          this.dropItem(tg.x - 9, tg.y + 4, tg.z, D.rollItem(d.lvl + 2, this.rnd, this.rnd() < 0.4 ? 2 : 1));
+          this.dropItem(tg.x + 9, tg.y + 4, tg.z, D.rollItem(d.lvl + 2, this.rnd, 1));
+        } else if (this.rnd() < d.drop * D.DROP_MULT && this.mode === "coop") this.dropItem(tg.x, tg.y, tg.z, D.rollItem(d.lvl, this.rnd, 0, d.luck !== undefined ? d.luck : (d.weak ? 0.12 : 0)));
       } else {
-        tg.deaths++; tg.md++; tg.input = { mx: 0, my: 0 }; tg.stay = false;
+        tg.deaths++; tg.md++; tg.input = { mx: 0, my: 0 }; tg.stay = false; tg.ghost = false; tg.body = null;
         if (this.mode !== "coop") { tg.respawnAt = this.t + 5; this.corpses.push({ x: tg.x, y: tg.y, z: tg.z, until: this.t + 30 }); }
         else if (tg.isBot) tg.respawnAt = this.t + ([...this.players.values()].some(o => o.school === "luz" && !o.dead && o !== tg && o.z === tg.z && this.friendly(tg, o)) ? 22 : 6);
-        else tg.respawnAt = 1e9;                                           // el jugador elige: revivir en casa o esperar a un mago de luz this.ev({ t: "die", x: tg.x, y: tg.y, id: tg.id, z: tg.z, ks: killer ? killer.school : null });
+        else tg.respawnAt = 1e9;                                           // el jugador elige: revivir en casa o esperar a un mago de luz
+        this.ev({ t: "die", x: tg.x, y: tg.y, id: tg.id, z: tg.z, ks: killer ? killer.school : null });
         if (this.mode === "coop") { const loss = Math.floor(tg.gold * 0.1); tg.gold -= loss; if (killer && killer !== tg) killer.gold += loss; }
         if (killer && killer !== tg) {
           killer.kills++; killer.mk++; if (this.mode === "team" && this.match) this.match.scores[killer.team]++; this.addXp(killer, 15 + tg.lvl * 10);
@@ -339,6 +622,33 @@
       }
     }
 
+    // ---------- monstruos dorados: de a uno y cada tanto ----------
+    nextElite(min, max) { this.elite = null; this.eliteAt = this.t + min + this.rnd() * (max - min); }
+    makeElite(m) {
+      const d = D.MOBS[m.type]; m.elite = true; m.maxhp = m.hp = d.hp * 3; this.elite = m.id; this.eliteUntil = this.t + 120;
+      for (const p of this.players.values()) if (!p.isBot && (p.z || 0) === m.z) this.ev({ t: "elite", to: p.id, name: d.n });
+    }
+    unElite(m) { m.elite = false; m.maxhp = D.MOBS[m.type].hp; m.hp = Math.min(m.hp, m.maxhp); }
+    stepElite() {
+      if (this.mode !== "coop") return; const t = this.t, humans = [...this.players.values()].filter(p => !p.isBot);
+      if (this.elite) {
+        const m = this.mobs.get(this.elite);
+        if (!m || m.dead || !m.elite) this.nextElite(150, 300);
+        else if (t > this.eliteUntil && (!m.tgt || !humans.some(p => (p.z || 0) === m.z))) {     // nadie lo cazo: pierde el brillo
+          this.unElite(m); for (const p of humans) if ((p.z || 0) === m.z) this.sys(p, "La criatura dorada perdió su brillo…");
+          this.nextElite(150, 300);
+        }
+        return;
+      }
+      if (this.eliteAt === undefined) this.nextElite(60, 120);
+      if (t < this.eliteAt) return;
+      const hunters = humans.filter(p => !p.dead && p.z !== 1), p = hunters[Math.floor(this.rnd() * hunters.length)];
+      const around = p ? [...this.mobs.values()].filter(m => { const d = Math.hypot(m.x - p.x, m.y - p.y); return m.z === (p.z || 0) && !m.dead && !m.owner && !m.temp && !m.tgt && !D.MOBS[m.type].boss && d > 130 && d < 700; }) : [];
+      let pool = around.filter(m => Math.abs(D.MOBS[m.type].lvl - p.lvl) <= 3); if (!pool.length) pool = around.filter(m => D.MOBS[m.type].lvl <= p.lvl + 3);
+      if (!pool.length) { this.eliteAt = t + 10; return; }
+      this.makeElite(pool[Math.floor(this.rnd() * pool.length)]);
+    }
+
     // ---------- avance del tiempo ----------
     step(dt) {
       this.t += dt; const t = this.t;
@@ -346,18 +656,21 @@
       if (this.dun && this.dun.fail && t >= this.dun.fail) { for (const p of [...this.players.values()]) if (p.z === 1) this.leaveDungeon(p); this.dun = null; this.maps[1] = null; }
       for (const p of this.players.values()) {
         if (p.isBot) this.thinkBot(p);
-        if (p.dead) { if (t >= p.respawnAt) { if (this.mode === "coop") this.home(p); else this.respawn(p); } continue; }
+        if (p.dead) { if (p.ghost) this.moveGhost(p, dt); if (t >= p.respawnAt) { if (this.mode === "coop") this.home(p); else this.respawn(p); } continue; }
         if (p.form && t > p.formUntil) { p.form = 0; this.ev({ t: "shape", id: p.id, x: p.x, y: p.y - 8, z: p.z }); }
         this.tickFx(p); if (p.dead) continue;
         if (p.charge) { if (this.fxv(p, "stun")) { p.charge = null; this.ev({ t: "sys", to: p.id, text: "¡Tu concentración se rompió!" }); } else if (t >= p.charge.until) { const c = p.charge; p.charge = null; this.cast(p, c.slot, c.tx, c.ty, true); } }
-        const spd = p.charge ? 0 : this.speedOf(p, 62), len = Math.hypot(p.input.mx, p.input.my);
+        const spd = p.charge || (p.duel && this.duelOf(p).state !== "fight") ? 0 : this.speedOf(p, 62), auto = this.walkTo(p), go = auto || p.input, len = Math.hypot(go.mx, go.my);
         p.moving = false;
-        if (len > 0 && spd > 0) { const mx = p.input.mx / len, my = p.input.my / len; this.move(p, mx * spd * dt, my * spd * dt, false); p.dir = facing(mx, my); p.moving = true; }
+        if (len > 0 && spd > 0) { const mx = go.mx / len, my = go.my / len; this.move(p, mx * spd * dt, my * spd * dt, false); p.dir = facing(mx, my); p.moving = true; }
         p.mp = Math.min(p.maxmp, p.mp + (2.5 + p.lvl * 0.25) * dt);
         if (t - p.lastHurt > 4 && p.hp < p.maxhp) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.012 * dt);
-        if (!p.isBot && p.inv.length < MAXINV) for (let i = this.drops.length - 1; i >= 0; i--) { const dr = this.drops[i]; if (dr.z === p.z && Math.abs(dr.x - p.x) < 10 && Math.abs(dr.y - p.y) < 10) { this.drops.splice(i, 1); p.inv.push(dr.item); this.ev({ t: "loot", to: p.id, text: "Recogiste: " + dr.item.name, rar: dr.item.rar }); if (p.inv.length >= MAXINV) break; } }
+        if (!p.isBot) for (let i = this.drops.length - 1; i >= 0; i--) { const dr = this.drops[i]; if (dr.z === p.z && Math.abs(dr.x - p.x) < 11 && Math.abs(dr.y - p.y) < 11 && (!dr.owner || (dr.owner === p.id && this.t - dr.born > 0.35))) this.takeDrop(p, dr); }
       }
-      for (const m of this.mobs.values()) this.stepMob(m, dt);
+      this.stepDuels();
+      this.stepElite();
+      const busy = new Set(); for (const p of this.players.values()) busy.add(p.z || 0);
+      for (const m of this.mobs.values()) if (busy.has(m.z) || m.owner || m.dead) this.stepMob(m, dt);
       for (let i = this.rains.length - 1; i >= 0; i--) {
         const r = this.rains[i]; if (t > r.until) { this.rains.splice(i, 1); continue; }
         if (t >= r.nt) { r.nt += 0.5; const src = this.players.get(r.o); if (!src) continue; for (const o of this.players.values()) if (!o.dead && (o.z || 0) === r.z && this.friendly(src, o) && Math.hypot(o.x - r.x, o.y - r.y) <= r.r) this.heal(o, r.hps * 0.5 * src.pow); }
@@ -371,7 +684,7 @@
           if (!hit && src.school) for (const m of this.mobs.values()) if (this.canHit(m, src) && Math.hypot(m.x - q.x, m.y - 8 - q.y) < q.r + 6) { hit = m; break; }
         }
         if (hit) { this.damage(hit, q.dmg, q.o, { steal: q.steal }); if (q.fx && !hit.dead) this.addFx(hit, q.fx, q.o); if (q.splash) this.splash(src, q.x, q.y, q.splash, q.dmg * 0.6, q.fx, hit); end = true; }
-        if (end) { this.proj.splice(i, 1); this.ev({ t: "imp", x: q.x, y: q.y, s: q.s, h: hit ? 1 : 0, z: q.z }); }
+        if (end) { this.proj.splice(i, 1); this.ev({ t: "imp", x: q.x, y: q.y, s: q.s, h: hit ? 1 : 0, z: q.z, b: q.sl === 0 && this.players.has(q.o) ? 1 : 0, a: Math.atan2(q.vy, q.vx) }); }
       }
       for (let i = this.zones.length - 1; i >= 0; i--) {
         const z = this.zones[i]; if (t < z.at) continue; this.zones.splice(i, 1);
@@ -395,22 +708,82 @@
     }
     stepMob(m, dt) {
       const d = D.MOBS[m.type], t = this.t; m.moving = false;
-      if (m.dead) { if (m.z !== 1 && t >= m.respawnAt) { m.dead = false; m.hp = m.maxhp; m.x = m.sx; m.y = m.sy; m.tgt = null; m.fx = []; } return; }
+      if (m.temp && (m.dead || t > m.temp)) { this.mobs.delete(m.id); if (!m.dead) this.ev({ t: "die", x: m.x, y: m.y, m: 1, z: m.z }); return; }
+      if (m.dead) { m.cast = null; if (m.z !== 1 && t >= m.respawnAt) { m.dead = false; m.hp = m.maxhp; m.x = m.sx; m.y = m.sy; m.tgt = null; m.fx = []; m.spAt = 0; m.rage = 0; } return; }
       this.tickFx(m); if (m.dead) return;
+      if (m.cast) { if (this.fxv(m, "stun")) m.cast = null; else if (t >= m.cast.at) { const c = m.cast; m.cast = null; this.unleash(m, d, c); } else return; }
       if (m.owner) { this.stepMinion(m, dt); return; }
       if (d.boss) { this.bossAct(m, d, dt); return; }
-      const spd = this.speedOf(m, d.spd); if (spd <= 0) return;
+      const spd = this.speedOf(m, d.spd) * (m.rage > t ? 1.45 : 1); if (spd <= 0) return;
       let tg = m.tgt ? (this.players.get(m.tgt) || this.mobs.get(m.tgt)) : null;
       if (tg && (!this.canHit(tg, m) || Math.hypot(tg.x - m.sx, tg.y - m.sy) > 190)) tg = null;
       if (!tg) { let bd = d.aggro; for (const p of [...this.players.values(), ...this.mobs.values()]) if ((p.school || p.owner) && this.canHit(p, m)) { const dd = Math.hypot(p.x - m.x, p.y - m.y); if (dd < bd) { bd = dd; tg = p; } } }
       m.tgt = tg ? tg.id : null;
+      if (tg && tg.school && this.trySpecial(m, d, tg)) return;
       let gx = null, gy = null, sp = spd;
       if (tg) {
         const dx = tg.x - m.x, dy = tg.y - m.y, dist = Math.hypot(dx, dy);
-        if (dist > d.reach) { gx = tg.x; gy = tg.y; } else if (t >= m.atk) { m.atk = t + d.atkcd; this.damage(tg, d.dmg, m.id, {}); m.dir = facing(dx, dy); m.lastAtk = t; }
+        if (tg.school && this.crowded(m, tg, dist)) {             // ya hay 3 encima: este espera a distancia y deja salida
+          m.dir = facing(dx, dy);
+          if (dist < 46) { gx = m.x - dx; gy = m.y - dy; sp = spd * 0.7; } else if (dist > 66) { gx = tg.x; gy = tg.y; }
+        } else if (dist > d.reach) { gx = tg.x; gy = tg.y; } else if (t >= m.atk) { m.atk = t + d.atkcd; this.damage(tg, d.dmg * (m.rage > t ? 1.3 : 1) * (m.elite ? 1.3 : 1), m.id, {}); m.dir = facing(dx, dy); m.lastAtk = t; }
       } else if (Math.hypot(m.x - m.sx, m.y - m.sy) > 40) { gx = m.sx; gy = m.sy; }
       else { if (t > m.wt) { m.wt = t + 2 + this.rnd() * 4; m.wx = m.sx + (this.rnd() - 0.5) * 50; m.wy = m.sy + (this.rnd() - 0.5) * 50; } if (Math.hypot(m.wx - m.x, m.wy - m.y) > 3) { gx = m.wx; gy = m.wy; sp = spd * 0.5; } }
       if (gx !== null) { const dx = gx - m.x, dy = gy - m.y, dist = Math.hypot(dx, dy) || 1; this.move(m, dx / dist * sp * dt, dy / dist * sp * dt, true); m.dir = facing(dx, dy); m.moving = true; }
+      if (tg) this.separate(m, dt);
+    }
+    trySpecial(m, d, tg) {                                   // cada tanto, y no siempre: por eso sorprende
+      const t = this.t, sp = !m.temp && !m.owner && D.specialOf(m.type); if (!sp) return false;
+      if (!m.spAt || t - (m.spSeen || 0) > 8) m.spAt = t + 3 + this.rnd() * 12;   // empieza a contar al entrar en combate
+      m.spSeen = t; if (t < m.spAt) return false;
+      m.spAt = t + 14 + this.rnd() * 18;
+      if (this.rnd() > Math.min(0.55, 0.18 + d.lvl * 0.02)) return false;
+      const dist = Math.hypot(tg.x - m.x, tg.y - m.y); if (dist > (sp.k === "nova" ? sp.r : 130)) return false;
+      this.startSpecial(m, tg, sp); return true;
+    }
+    startSpecial(m, tg, sp) {                                // aviso corto antes de lanzarlo, para poder reaccionar
+      const dur = sp.k === "howl" || sp.k === "summon" ? 0.9 : 0.75;
+      m.cast = { sp, at: this.t + dur, x: tg.x, y: tg.y, tid: tg.id }; m.dir = facing(tg.x - m.x, tg.y - m.y); m.moving = false;
+      this.ev({ t: "special", id: m.id, x: m.x, y: m.y, z: m.z, n: sp.n, s: sp.s, k: sp.k, r: sp.r || 0, dur });
+    }
+    unleash(m, d, c) {
+      const sp = c.sp, t = this.t, dmg = (d.dmg || 10) * sp.mul * (m.elite ? 1.3 : 1), tg = this.players.get(c.tid);
+      const zone = (x, y, r, delay, k) => this.zones.push({ o: m.id, z: m.z, x, y: y - 8, r, dmg: dmg * (k || 1), fx: sp.fx, at: t + delay, t0: t, s: sp.s, sl: 2 });
+      if (sp.k === "blast") zone(c.x, c.y, sp.r, 0.35);
+      else if (sp.k === "nova") zone(m.x, m.y, sp.r, 0.15);
+      else if (sp.k === "rain") for (let i = 0; i < sp.count; i++) zone(c.x + (i ? (this.rnd() - 0.5) * 90 : 0), c.y + (i ? (this.rnd() - 0.5) * 70 : 0), sp.r, 0.4 + i * 0.18);
+      else if (sp.k === "fan") {
+        const base = Math.atan2(c.y - m.y, c.x - m.x), n = sp.shots, spread = sp.spread || 0.24, v = sp.speed || 140;
+        for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * spread; this.proj.push({ id: this.idc++, o: m.id, z: m.z, x: m.x, y: m.y - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: sp.big || 4, dmg, fx: sp.fx, s: sp.s, sl: 0, life: 1.4 }); }
+      } else if (sp.k === "howl") {
+        for (const o of this.mobs.values()) if (o.z === m.z && !o.dead && !o.owner && Math.hypot(o.x - m.x, o.y - m.y) < sp.r) o.rage = t + 6;
+        this.ev({ t: "rage", x: m.x, y: m.y, z: m.z, r: sp.r });
+      } else if (sp.k === "summon") {
+        for (let i = 0; i < sp.count; i++) { let x = m.x + (i ? 20 : -20), y = m.y + 8; if (this.blocked(x, y, m.z)) { x = m.x; y = m.y; } const o = this.addMob(sp.unit, x, y, m.z); o.temp = t + 18; o.hp = o.maxhp = Math.round(o.maxhp * 0.6); this.ev({ t: "raise", x, y, z: m.z }); }
+      } else if (sp.k === "blink" && tg && !tg.dead && tg.z === m.z) {
+        const a = Math.atan2(tg.y - m.y, tg.x - m.x), x = tg.x + Math.cos(a) * 18, y = tg.y + Math.sin(a) * 18;
+        this.ev({ t: "shape", id: m.id, x: m.x, y: m.y - 8, z: m.z });
+        if (!this.blocked(x, y, m.z) && !this.inBase(x, y, m.z) && !(this.duels.length && this.ringAt(x, y, m.z))) { m.x = x; m.y = y; }
+        zone(tg.x, tg.y, 20, 0.3);
+      }
+    }
+    crowded(m, tg, dist) {                                   // hay ya MAX_MELEE monstruos mas cerca de ese mago?
+      let n = 0;
+      for (const o of this.mobs.values()) {
+        if (o === m || o.dead || o.owner || o.tgt !== tg.id || o.z !== m.z) continue;
+        const d2 = Math.hypot(tg.x - o.x, tg.y - o.y);
+        if ((d2 < dist || (d2 === dist && o.id < m.id)) && ++n >= MAX_MELEE) return true;
+      }
+      return false;
+    }
+    separate(m, dt) {                                        // que no se amontonen unos sobre otros
+      let px = 0, py = 0;
+      for (const o of this.mobs.values()) {
+        if (o === m || o.dead || o.z !== m.z) continue;
+        const dx = m.x - o.x, dy = m.y - o.y, d = Math.hypot(dx, dy);
+        if (d > 0.01 && d < 16) { px += dx / d * (16 - d); py += dy / d * (16 - d); }
+      }
+      if (px || py) this.move(m, px * 3 * dt, py * 3 * dt, true);
     }
     stepMinion(m, dt) {
       const o = this.players.get(m.owner), t = this.t; m.moving = false;
@@ -446,10 +819,11 @@
     thinkBot(b) {
       const ai = b.ai || (b.ai = { wx: b.x, wy: b.y, wt: 0, strafe: 1, st: 0, lx: b.x, ly: b.y, lt: 0 });
       b.input = { mx: 0, my: 0 }; if (b.dead || (this.match && this.match.over)) return;
+      if (b.duel) { this.thinkDuel(b); return; }
       const sp = this.spellsOf(b), t = this.t, inBase = this.inBase(b.x, b.y, b.z), pt = this.partyOf(b), arena = this.mode !== "coop";
       let tgt = null, bd = 150;
       for (const p of this.players.values()) if (p !== b && this.canHit(p, b)) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < bd) { bd = d; tgt = p; } }
-      if (!arena) for (const m of this.mobs.values()) if (m.z === b.z && !m.owner && this.canHit(m, b)) { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; tgt = m; } }
+      if (!arena) for (const m of this.mobs.values()) if (m.z === b.z && !m.owner && !m.elite && this.canHit(m, b)) { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; tgt = m; } }
       const hurtAlly = this.allies(b, 56).find(o => o.hp < o.maxhp * 0.5);
       if (b.hp < b.maxhp * 0.45 || hurtAlly) { const h = sp.findIndex(s => s.kind === "heal" || (s.kind === "self" && (s.hot || (s.shield && b.hp < b.maxhp * 0.45)))); if (h >= 0 && t >= b.cd[h]) this.cast(b, h, b.x, b.y); }
       if (!arena && (b.school === "luz" || b.school === "oscuridad")) {         // el sanador revive caidos y el nigromante levanta cadaveres
@@ -474,7 +848,7 @@
       }
       if (!arena && !b.waiting && !pt && b.z === 0 && b.lvl >= 8 && b.hp > b.maxhp * 0.6 && this.maps[0].portal2) {   // los cazadores fuertes viajan a las Tierras Malditas
         const gt = this.maps[0].portal2; ai.trav = ai.trav || t;
-        if (Math.hypot(b.x - gt.x, b.y - gt.y) < 24 || t - ai.trav > 80) { this.enterWild(b); ai.trav = 0; return; }
+        if (Math.hypot(b.x - gt.x, b.y - gt.y) < 24 || t - ai.trav > 80) { this.enterZone(b, 2); ai.trav = 0; return; }
         b.input = this.steer(b, gt.x, gt.y); return;
       }
       let goal = null;
@@ -492,7 +866,7 @@
       return { mx: dx / d, my: dy / d };
     }
     wanderSpot(b) {
-      if (b.z === 2 && this.maps[2]) { const m = this.maps[2]; for (let i = 0; i < 60; i++) { const tx = 6 + Math.floor(this.rnd() * (m.w - 10)), ty = 3 + Math.floor(this.rnd() * (m.h - 6)); if (!D.SOLID[m.t[ty * m.w + tx]]) return { x: (tx + 0.5) * TS, y: (ty + 0.5) * TS }; } return { x: m.entrance.x, y: m.entrance.y }; }
+      if (b.z >= 2 && this.maps[b.z]) { const m = this.maps[b.z]; for (let i = 0; i < 60; i++) { const tx = 6 + Math.floor(this.rnd() * (m.w - 10)), ty = 3 + Math.floor(this.rnd() * (m.h - 6)); if (!D.SOLID[m.t[ty * m.w + tx]]) return { x: (tx + 0.5) * TS, y: (ty + 0.5) * TS }; } return { x: m.entrance.x, y: m.entrance.y }; }
       return this.randSpot(false);
     }
     arenaWander() { return { x: (3 + this.rnd() * (this.map.w - 6)) * TS, y: (3 + this.rnd() * (this.map.h - 6)) * TS }; }
@@ -500,31 +874,38 @@
     // ---------- lo que ve cada jugador ----------
     exportProfile(id) {
       const p = this.players.get(id); if (!p) return null;
-      return { name: p.name, school: p.school, look: p.look, lvl: p.lvl, xp: p.xp, gold: p.gold, kills: p.kills, deaths: p.deaths, inv: p.inv, equip: p.equip };
+      return { name: p.name, school: p.school, look: p.look, lvl: p.lvl, xp: p.xp, gold: p.gold, bless: p.bless, kills: p.kills, deaths: p.deaths, inv: p.inv, equip: p.equip };
     }
     snapshot(id) {
       const me = this.players.get(id); if (!me) return null;
-      const z = me.z || 0, R = 280, near = e => (e.z || 0) === z && Math.abs(e.x - me.x) < R && Math.abs(e.y - me.y) < R, t = this.t, r1 = v => Math.round(v * 10) / 10;
-      const vis = p => ({ h: p.equip.head ? D.itemColor(p.equip.head, p.school) : null, b: p.equip.body ? D.itemColor(p.equip.body, p.school) : null, w: p.equip.weapon ? D.itemColor(p.equip.weapon, p.school) : null });
-      const fxs = e => e.fx.filter(f => f.until > t).map(f => f.k);
+      const z = me.z || 0, R = 380, near = e => (e.z || 0) === z && Math.abs(e.x - me.x) < R && Math.abs(e.y - me.y) < R, t = this.t, r1 = v => Math.round(v * 10) / 10;
+      const vis = p => D.visOf(p.equip, p.school, p.lvl);
+      // para dibujar: el agarre de hielo es "frozen", el del druida "vines" y el frio que frena es "chill"
+      const look = f => f.k === "root" ? (f.s === "hielo" ? "frozen" : f.s === "druida" ? "vines" : "root") : f.k === "slow" && f.s === "hielo" ? "chill" : f.k;
+      const fxs = e => e.fx.filter(f => f.until > t).map(f => e.type === "boss" && f.k === "root" ? "chill" : look(f));
       const ev = this.events.filter(e => e.seq > me.evCur && (e.to ? e.to === id : (e.t === "msg" || e.t === "lvl" || e.t === "chat" ? true : (e.z || 0) === z && near(e)))); me.evCur = this.evSeq;
       const pt = this.partyOf(me), map = this.mapOf(z);
-      const rel = o => this.mode === "coop" ? (pt && pt.members.includes(o.id) ? 1 : 0) : (this.friendly(me, o) ? 1 : -1);
+      const duelFlags = p => { const d = this.duelOf(p); return d ? { duel: d.id, dance: d.state === "done" && d.win === p.id ? 1 : 0, ko: d.state === "done" && d.win && d.win !== p.id ? 1 : 0 } : { duel: 0, dance: 0, ko: 0 }; };
+      const rel = o => me.duel && o.duel === me.duel ? -1 : this.mode === "coop" ? (pt && pt.members.includes(o.id) ? 1 : 0) : (this.friendly(me, o) ? 1 : -1);
       const out = {
-        t: r1(t), seed: this.seed, mode: this.mode, mapk: { k: z === 1 ? "dun" : z === 2 ? "wild" : (this.mode === "coop" ? "over" : this.mode), s: z === 1 ? map.seed : this.seed }, z,
-        you: { id: me.id, name: me.name, look: me.look, school: me.school, team: me.team, x: r1(me.x), y: r1(me.y), dir: me.dir, hp: Math.round(me.hp), maxhp: me.maxhp, mp: Math.round(me.mp), maxmp: me.maxmp, lvl: me.lvl, xp: me.xp, need: D.xpNeed(me.lvl), gold: me.gold, kills: me.kills, deaths: me.deaths,
-          inv: me.inv, equip: me.equip, gear: me.gear, cd: me.cd.map(c => Math.max(0, r1(c - t))), dead: me.dead, respIn: me.dead && me.respawnAt < 1e8 ? Math.max(0, r1(me.respawnAt - t)) : 0, invl: Math.max(0, r1(me.invUntil - t)), pow: r1(me.pow), def: r1(me.def), fx: fxs(me), sh: Math.round(me.shield), moving: me.moving, form: me.form, formLeft: me.form ? Math.max(0, r1(me.formUntil - t)) : 0, stay: me.stay, choose: me.dead && this.mode === "coop" && me.respawnAt > 1e8, minions: this.minionsOf(me).length,
+        t: r1(t), seed: this.seed, mode: this.mode, mapk: { k: z === 1 ? "dun" : z >= 2 ? D.ZONES[z].k : (this.mode === "coop" ? "over" : this.mode), s: z === 1 ? map.seed : this.seed }, z,
+        duels: this.duels.filter(d => d.z === z).map(d => { const f = id => { const p = this.players.get(id); return p ? { id, name: p.name, school: p.school, lvl: p.lvl, hp: Math.max(0, Math.round(p.hp)), max: p.maxhp } : null; }; return { id: d.id, x: r1(d.x), y: r1(d.y), r: d.r, st: d.state, left: Math.max(0, r1(d.until - t)), a: f(d.a), b: f(d.b), win: d.win }; }),
+        you: { ...duelFlags(me), id: me.id, name: me.name, look: me.look, school: me.school, team: me.team, x: r1(me.x), y: r1(me.y), dir: me.dir, hp: Math.round(me.hp), maxhp: me.maxhp, mp: Math.round(me.mp), maxmp: me.maxmp, lvl: me.lvl, xp: me.xp, need: D.xpNeed(me.lvl), gold: me.gold, bless: me.bless, nearVendor: this.nearVendor(me) ? 1 : 0, kills: me.kills, deaths: me.deaths,
+          inv: me.inv, equip: me.equip, gear: me.gear, cd: me.cd.map(c => Math.max(0, r1(c - t))), dead: me.dead, respIn: me.dead && me.respawnAt < 1e8 ? Math.max(0, r1(me.respawnAt - t)) : 0, invl: Math.max(0, r1(me.invUntil - t)), pow: r1(me.pow), def: r1(me.def), fx: fxs(me), sh: Math.round(me.shield), moving: me.moving, form: me.form, formLeft: me.form ? Math.max(0, r1(me.formUntil - t)) : 0, stay: me.stay, choose: me.dead && this.mode === "coop" && me.respawnAt > 1e8, ghost: me.ghost ? 1 : 0, body: me.body ? { x: r1(me.body.x), y: r1(me.body.y) } : null, atBody: this.nearBody(me) ? 1 : 0, minions: this.minionsOf(me).length,
           sp: this.spellsOf(me).map(x => ({ n: x.n, k: x.kind, rg: x.range || 0, ar: x.r || x.radius || 0, mana: x.mana, cd: x.cd, ch: x.charge || 0, rank: x.rank, desc: x.desc, nl: x.nl })), vis: vis(me), inBase: this.inBase(me.x, me.y, z), cast: t - me.castT < 0.3 ? 1 : 0, nearPortal: this.portalKind(me), chg: me.charge ? { l: Math.max(0, r1(me.charge.until - t)), d: me.charge.dur, sl: me.charge.slot } : null },
-        players: [...this.players.values()].filter(p => p !== me && near(p)).map(p => ({ id: p.id, name: p.name, look: p.look, school: p.school, team: p.team, rel: rel(p), x: r1(p.x), y: r1(p.y), dir: p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, form: p.form, cast: t - p.castT < 0.3 ? 1 : 0, ch: p.charge ? 1 : 0, inv: p.invUntil > t ? 1 : 0, wait: p.waiting && !p.party ? 1 : 0 })),
-        mobs: [...this.mobs.values()].filter(m => !m.dead && near(m)).map(m => ({ id: m.id, type: m.type, x: r1(m.x), y: r1(m.y), dir: m.dir, hp: Math.round(m.hp), maxhp: m.maxhp, moving: m.moving, fx: fxs(m), own: m.owner || null, ak: m.lastAtk !== undefined && t - m.lastAtk < 0.4 ? 1 : 0 })),
-        proj: this.proj.filter(near).map(q => ({ id: q.id, x: r1(q.x), y: r1(q.y), r: q.r, s: q.s, sl: q.sl })),
+        players: [...this.players.values()].filter(p => p !== me && near(p.body ? { x: p.body.x, y: p.body.y, z: p.z } : p)).map(p => ({ party: p.party ? 1 : 0, ...duelFlags(p), id: p.id, name: p.name, look: p.look, school: p.school, team: p.team, rel: rel(p), x: r1((p.body || p).x), y: r1((p.body || p).y), dir: p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, form: p.form, cast: t - p.castT < 0.3 ? 1 : 0, ch: p.charge ? 1 : 0, inv: p.invUntil > t ? 1 : 0, wait: p.waiting && !p.party ? 1 : 0 })),
+        mobs: [...this.mobs.values()].filter(m => !m.dead && near(m)).map(m => ({ el: m.elite ? 1 : 0, casting: m.cast ? 1 : 0, rage: m.rage > t ? 1 : 0, id: m.id, type: m.type, x: r1(m.x), y: r1(m.y), dir: m.dir, hp: Math.round(m.hp), maxhp: m.maxhp, moving: m.moving, fx: fxs(m), own: m.owner || null, ak: m.lastAtk !== undefined && t - m.lastAtk < 0.4 ? 1 : 0 })),
+        proj: this.proj.filter(near).map(q => { const b = q.sl === 0 && this.players.has(q.o); return { id: q.id, x: r1(q.x), y: r1(q.y), r: q.r, s: q.s, sl: q.sl, b: b ? 1 : 0, a: b ? Math.atan2(q.vy, q.vx) : 0, d: b ? r1((t - q.born) * Math.hypot(q.vx, q.vy)) : 0 }; }),
         zones: this.zones.filter(near).map(zz => ({ x: r1(zz.x), y: r1(zz.y), r: zz.r, s: zz.s, left: r1(zz.at - t), total: r1(zz.at - zz.t0) })),
         rains: this.rains.filter(near).map(r => ({ x: r.x, y: r.y, r: r.r, s: r.s })), corpses: this.corpses.filter(c => near(c) && t < c.until).map(c => ({ x: r1(c.x), y: r1(c.y), k: c.k || null })),
-        drops: this.drops.filter(near).map(d => ({ id: d.id, x: r1(d.x), y: r1(d.y), rar: d.item.rar, color: d.item.color, ci: d.item.ci, slot: d.item.slot, name: d.item.name })),
+        drops: this.drops.filter(d => near(d) && (!d.owner || d.owner === me.id)).map(d => d.gold ? { id: d.id, x: r1(d.x), y: r1(d.y), gold: d.gold } : ({ id: d.id, x: r1(d.x), y: r1(d.y), rar: d.item.rar, color: d.item.color, ci: d.item.ci, slot: d.item.slot, name: d.item.name })),
         ev
       };
+      const gm = this.elite && this.mobs.get(this.elite);
+      out.elite = gm && !gm.dead && gm.z === z ? { x: r1(gm.x), y: r1(gm.y) } : null;
       if (this.mode === "coop") {
-        out.party = pt ? { leader: pt.leader, members: pt.members.map(i => this.players.get(i)).filter(Boolean).map(o => ({ id: o.id, name: o.name, school: o.school, hp: Math.round(o.hp), maxhp: o.maxhp, dead: o.dead })) } : null;
+        out.graves = this.gravesOf(z);
+        out.party = pt ? { leader: pt.leader, members: pt.members.map(i => this.players.get(i)).filter(Boolean).map(o => ({ id: o.id, name: o.name, school: o.school, hp: Math.round(o.hp), maxhp: o.maxhp, dead: o.dead, z: o.z || 0, lvl: o.lvl })) } : null;
         out.nearby = [...this.players.values()].filter(o => o !== me && !o.dead && (o.z || 0) === z && Math.hypot(o.x - me.x, o.y - me.y) < 160).map(o => ({ id: o.id, name: o.name, school: o.school, party: o.party ? 1 : 0 }));
         if (z === 1 && this.dun) { const boss = this.mobs.get(this.dun.bossId), alive = [...this.mobs.values()].filter(m => m.z === 1 && !m.dead && m.type !== "boss" && !m.owner).length; out.dun = { alive, done: this.dun.done, boss: boss && !boss.dead ? { hp: Math.round(boss.hp), max: boss.maxhp } : null }; }
       } else {

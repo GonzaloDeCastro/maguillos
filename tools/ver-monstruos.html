@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Monstruos</title>
+<body style="background:#4a6a3a;margin:8px;font:12px sans-serif;color:#fff">
+<p>Todos los monstruos (2 cuadros de animacion cada uno) y las 4 formas del druida. Abrir desde un servidor estatico: <code>python -m http.server</code> en la carpeta del juego y entrar a <code>/tools/ver-monstruos.html</code>.</p>
+<canvas id="c" width="1800" height="560"></canvas>
+<script src="../shared/data.js"></script><script src="../client/render.js"></script><script src="../client/monsters.js"></script>
+<script>
+const c = document.getElementById('c'), g = c.getContext('2d'); g.imageSmoothingEnabled = false; const K = 3;
+ArcRender.build();
+const types = ['slime', 'lobo', 'esqueleto', 'zombi', 'arana', 'gargola', 'ogro', 'caballero', 'fuegoel', 'hieloel', 'sombra', 'raiz', 'esbirro', 'boss'];
+let x = 10, y = 10, rowH = 0;
+types.forEach(t => { [0, 1].forEach(f => { const im = ArcRender.mob(t, f); if (x + im.width * K > c.width) { x = 10; y += rowH + 12; rowH = 0; } g.drawImage(im, x, y, im.width * K, im.height * K); rowH = Math.max(rowH, im.height * K); x += im.width * K + 6; }); x += 14; });
+x = 10; y += rowH + 30;
+[1, 2, 3, 4].forEach(fm => { [0, 1].forEach(f => { const im = ArcRender.beast(fm, f); g.drawImage(im, x, y, im.width * K, im.height * K); x += im.width * K + 10; }); x += 20; });
+</script>

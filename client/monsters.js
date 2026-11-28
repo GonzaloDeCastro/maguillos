@@ -35,9 +35,71 @@
   }
   const seedOf = str => { let h = 7; for (const ch of str) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h) % 997; };
 
-  const SIZE = { slime: [26, 22], lobo: [38, 24], esqueleto: [26, 34], zombi: [27, 34], arana: [34, 22], gargola: [34, 35], ogro: [38, 42], caballero: [30, 38], fuegoel: [26, 30], hieloel: [26, 30], sombra: [28, 30], raiz: [30, 32], esbirro: [24, 30] };
+  const SIZE = { escorpion: [34, 28], momia: [27, 34], murcielago: [36, 26], golem: [38, 42], fantasma: [28, 32], dragon: [48, 42], ojo: [32, 32], slime: [26, 22], lobo: [38, 24], esqueleto: [26, 34], zombi: [27, 34], arana: [34, 22], gargola: [34, 35], ogro: [38, 42], caballero: [30, 38], fuegoel: [26, 30], hieloel: [26, 30], sombra: [28, 30], raiz: [30, 32], esbirro: [24, 30] };
 
   const ART = {
+    escorpion(g, fr, c) {                                   // escorpion con pinzas y cola con aguijon
+      const f = fr ? 1 : 0, d = sh(c, -50), l = sh(c, 35);
+      for (let i = 0; i < 3; i++) { L(g, d, 10 + i * 5, 21, 7 + i * 6 + (i % 2 ? f : -f) * 2, 27, 1.8); L(g, c, 10 + i * 5, 21, 9 + i * 5, 23, 2); }
+      for (const [x, y, r] of [[8, 18, 3.8], [5, 13, 3.4], [5.5, 8, 3], [9, 4.5 - f, 2.8]]) ball(g, c, x, y, r, r);
+      P(g, d, [[11, 3 - f], [17, 6 - f], [12, 7 - f]]); P(g, "#8aff5a", [[15, 5.2 - f], [18, 7.4 - f], [14.5, 7 - f]]);
+      ball(g, c, 16, 20, 9.5, 5.5); for (const x of [12, 16, 20]) R(g, d, x, 16, 1, 6);
+      ball(g, sh(c, 10), 24, 19, 4.6, 4.2); R(g, "#1a0c04", 25, 16.5, 1.6, 1.8); R(g, "#1a0c04", 27.6, 17, 1.4, 1.6); R(g, "#fff", 25, 16.5, 0.8, 0.8);
+      L(g, d, 23, 22, 29, 24 - f, 3); ball(g, c, 30, 23 - f, 3.8, 3); P(g, "#2a1408", [[31, 22 - f], [34, 21.4 - f], [34, 23 - f]]);
+      L(g, d, 22, 17, 27, 12 + f, 2.8); ball(g, l, 29, 11 + f, 4, 3.2); P(g, "#2a1408", [[30, 10.4 + f], [34, 8.6 + f], [33.6, 11.4 + f]]);
+    },
+    momia(g, fr, c) {                                       // vendas, un ojo verde y brazos al frente
+      const f = fr ? 1 : 0, d = sh(c, -55), band = (x, y, w, h) => { R(g, c, x, y, w, h); for (let i = 1.5; i < h; i += 2.6) R(g, d, x, y + i, w, 0.8); R(g, sh(c, 25), x, y, 1.4, h); };
+      band(8, 24, 4, 9 - f); band(14, 24, 4, 8 + f); R(g, d, 7, 32 - f, 6, 2); R(g, d, 14, 31 + f, 6, 2);
+      band(7, 13, 12, 12); ball(g, c, 13, 8, 6, 6.4); for (let y = 4; y < 13; y += 2.4) L(g, d, 7.6, y + 1, 18.4, y, 0.8);
+      R(g, "#1a1008", 12, 7, 6, 2.4); E(g, "#6aff8a", 15.6, 8.2, 1.3, 1.1); R(g, "#fff", 15.2, 7.6, 0.8, 0.8);
+      band(17, 15 + f, 9, 3.4); R(g, d, 25, 15 + f, 2, 3.4); band(15, 19 - f, 8, 3); R(g, d, 22, 19 - f, 2, 3);
+      L(g, c, 8, 24, 5, 29 + f, 1.4); L(g, c, 18, 24, 21, 28, 1.2);
+    },
+    murcielago(g, fr, c) {                                  // alas que baten y colmillos
+      const y = fr ? 7 : 0, d = sh(c, -45), l = sh(c, 30);
+      for (const s of [-1, 1]) { const X = x => 18 + s * x; P(g, d, [[X(4), 11], [X(10), 4 + y], [X(17), 5 + y * 1.6], [X(15), 13 + y], [X(12), 11 + y * 0.7], [X(10), 17 + y * 0.4], [X(7), 14], [X(4), 18]]); L(g, l, X(4), 11, X(17), 5 + y * 1.6, 1); L(g, l, X(10), 4 + y, X(12), 11 + y * 0.7, 0.8); }
+      ball(g, c, 18, 15, 5.6, 7); P(g, d, [[13.6, 10], [12.6, 2], [17, 8]]); P(g, d, [[22.4, 10], [23.4, 2], [19, 8]]); P(g, "#c86a8a", [[14.4, 8.6], [13.8, 4.4], [16, 7.8]]); P(g, "#c86a8a", [[21.6, 8.6], [22.2, 4.4], [20, 7.8]]);
+      E(g, "#ffe040", 16, 12.6, 1.4, 1.5); E(g, "#ffe040", 20.4, 12.6, 1.4, 1.5); R(g, "#1a0a10", 16, 12.2, 0.9, 1.4); R(g, "#1a0a10", 20.4, 12.2, 0.9, 1.4);
+      E(g, "#2a0a18", 18.2, 17, 2.8, 1.8); P(g, "#fff", [[16.4, 16], [17.6, 16], [17, 19]]); P(g, "#fff", [[18.8, 16], [20, 16], [19.4, 19]]);
+      L(g, d, 16, 21, 15, 24, 1.2); L(g, d, 20, 21, 21, 24, 1.2);
+    },
+    golem(g, fr, c) {                                       // bloques de piedra con nucleo brillante y cristales
+      const f = fr ? 1 : 0, d = sh(c, -55), l = sh(c, 35), block = (x, y, w, h) => { P(g, d, [[x + 2, y], [x + w - 2, y], [x + w, y + 2], [x + w, y + h - 2], [x + w - 2, y + h], [x + 2, y + h], [x, y + h - 2], [x, y + 2]]); R(g, c, x + 1, y + 1, w - 3, h - 3); R(g, l, x + 1.6, y + 1.4, w - 6, 1.6); };
+      block(9, 31, 8, 10 - f); block(21, 31, 8, 9 + f);
+      block(8, 15, 22, 18); block(1, 18 - f, 8, 14); block(29, 18 + f, 8, 14); block(0, 29 - f, 10, 8); block(28, 29 + f, 10, 8);
+      block(12, 6, 14, 11); R(g, "#0e1420", 15, 10, 9, 3); R(g, "#8af0ff", 16, 10.6, 2.4, 1.8); R(g, "#8af0ff", 21, 10.6, 2.4, 1.8);
+      E(g, "rgba(138,240,255,.45)", 19, 24, 6, 6); P(g, "#8af0ff", [[19, 19], [23, 24], [19, 29], [15, 24]]); P(g, "#e8ffff", [[19, 20.5], [20.5, 24], [19, 25]]);
+      for (const [x, y, s] of [[10, 15, 1], [28, 15, 1.2], [5, 18 - f, 0.8], [19, 6, 0.9]]) { P(g, "#6ac8e8", [[x - 2.4 * s, y + 1], [x, y - 7 * s], [x + 2.4 * s, y + 1]]); P(g, "#d8f8ff", [[x - 1.2 * s, y], [x, y - 6 * s], [x, y]]); }
+    },
+    fantasma(g, fr, c) {                                    // anima flotante, boca abierta y cola ondulada
+      const f = fr ? 1 : 0, d = sh(c, -55);
+      E(g, "rgba(160,240,220,.25)", 14, 15, 13, 14);
+      P(g, d, [[6, 14], [8, 7], [14, 3], [20, 7], [22, 14], [23, 27 + f], [19, 23], [17, 30 - f], [13, 24], [9, 29 + f], [8, 22], [4, 25 - f]]);
+      P(g, c, [[7, 14], [9, 8], [14, 4.4], [19, 8], [21, 14], [21.4, 24 + f], [18.4, 21], [16.6, 27 - f], [13, 21.6], [9.6, 26 + f], [8.6, 20], [6, 22 - f]]);
+      E(g, "#eefffa", 11.6, 9, 3, 3.4);
+      E(g, "#10202a", 11.4, 13, 2, 2.8); E(g, "#10202a", 17.6, 13, 2, 2.8); E(g, "#5affd0", 11.8, 13.4, 0.9, 1.1); E(g, "#5affd0", 18, 13.4, 0.9, 1.1); E(g, "#10202a", 14.6, 19, 2, 2.6 + f * 0.6);
+      L(g, c, 7, 17, 2, 15 + f * 2, 2.4); L(g, c, 21, 17, 26, 15 - f * 2 + 2, 2.4);
+    },
+    dragon(g, fr, c) {                                      // dragon con alas, cuernos, panza clara y cola
+      const f = fr ? 1 : 0, d = sh(c, -55), l = sh(c, 30);
+      L(g, d, 15, 30, 6, 34, 5); L(g, d, 6, 34, 2, 28 - f * 2, 3.4); L(g, c, 15, 29.4, 6, 33.4, 3); P(g, d, [[2, 28 - f * 2], [0, 22 - f * 2], [5, 26 - f * 2]]);
+      P(g, d, [[18, 22], [8, 4 + f * 6], [14, 9 + f * 4], [17, 2 + f * 7], [21, 10 + f * 3], [27, 6 + f * 6], [26, 22]]); P(g, sh(c, -20), [[19, 21], [11, 7 + f * 6], [17, 12 + f * 3], [18, 6 + f * 6], [21, 14 + f * 2], [25, 10 + f * 4], [24, 21]]);
+      R(g, d, 14, 33, 5, 7 - f); R(g, d, 27, 33, 5, 6 + f); for (const [x, y] of [[13, 39 - f], [26, 38 + f]]) { R(g, c, x, y, 7, 2.4); P(g, "#f4f0d8", [[x + 6, y], [x + 9, y + 2.4], [x + 6, y + 2.4]]); }
+      ball(g, c, 22, 28, 11, 8.6); E(g, "#ffd88a", 26, 30, 6.4, 6); for (let y = 27; y < 35; y += 2) R(g, "#c89a4a", 22, y, 9, 0.8);
+      L(g, d, 27, 24, 34, 15, 7.4); L(g, c, 27, 23.4, 34, 14.4, 5.4);
+      ball(g, c, 36, 13, 7, 6); P(g, c, [[38, 10], [47, 13], [46, 16], [38, 16]]); P(g, d, [[38, 16], [46, 16.4], [44, 20 + f], [37, 18]]); for (const x of [40, 43]) P(g, "#fff", [[x, 16], [x + 1.6, 16], [x + 0.8, 18.4]]);
+      P(g, "#f4e8c0", [[32, 9], [27, 1], [35, 7]]); P(g, "#f4e8c0", [[37, 8], [35, 0], [40, 7.6]]); E(g, "#ffe040", 38, 11.4, 1.8, 1.6); R(g, "#1a0a04", 38.4, 10.4, 1, 2.2); R(g, d, 44, 12.4, 1.4, 1);
+      for (const [x, y] of [[16, 20], [21, 18], [31, 16]]) P(g, l, [[x - 2, y + 2], [x, y - 3], [x + 2, y + 1]]);
+    },
+    ojo(g, fr, c) {                                         // ojo flotante con tentaculos
+      const f = fr ? 1 : 0, d = sh(c, -55);
+      E(g, "rgba(176,90,255,.25)", 16, 14, 15, 14);
+      for (let i = 0; i < 5; i++) { const x = 7 + i * 4.5, s = (i + f) % 2 ? 2.4 : -2.4; L(g, d, x, 19, x + s, 25, 2.8); L(g, c, x + s, 25, x - s * 0.6, 31, 1.6); }
+      ball(g, c, 16, 14, 11.6, 11.2); for (const [x, y] of [[6, 7], [26, 8], [16, 2]]) P(g, d, [[x - 2, y + 3], [x + (x - 16) * 0.3, y - 3], [x + 2, y + 3]]);
+      E(g, "#f4ecff", 17, 14, 7.6, 6.6); E(g, "#ff3a8a", 18.4, 14.4, 4, 4.4); E(g, "#12021c", 19, 14.6, 1.4, 3.4); R(g, "#fff", 16.6, 11.6, 1.8, 1.8);
+      L(g, "#c8486a", 10, 12, 12.4, 13.4, 0.6); L(g, "#c8486a", 11, 17.4, 13, 16, 0.6); P(g, c, [[8, 9], [17, 6.4 + f], [26, 9], [17, 8.6 + f]]);
+    },
     slime(g, fr, c) {                                       // redondo, rosado y brillante, con carita simple (estilo poring)
       const q = fr ? 1 : 0, rx = q ? 9.4 : 11, ry = q ? 10.4 : 9, cy = 20.6 - ry, dk = sh(c, -70);
       E(g, dk, 13, 20.2, rx * 0.9, 1.6);
@@ -220,12 +282,19 @@
   // ---------- hojas propias (assets/sprites/monstruos/listos/<tipo>.png, hechas con tools/preparar-monstruos.py): 3 cuadros = paso A, paso B, ataque ----------
   const sheets = {};
   function load() {
-    return Promise.all(Object.keys(D.MOBS).filter(t => t !== "boss").map(t => new Promise(res => {
+    return Promise.all(Object.keys(D.MOBS).filter(t => t !== "boss" && !D.MOBS[t].base).map(t => new Promise(res => {
       const im = new Image(); im.onload = () => { const fw = Math.floor(im.width / 3), fh = im.height; if (fw > 0) sheets[t] = [0, 1, 2].map(i => mk(fw, fh, g => g.drawImage(im, i * fw, 0, fw, fh, 0, 0, fw, fh))); res(); };
       im.onerror = () => res(); im.src = "assets/sprites/monstruos/listos/" + t + ".png?v=20261123p";
     })));
   }
   function mob(type, fr, atk) {
+    const def = D.MOBS[type];
+    if (def && def.base) {                                  // variante: el dibujo base con un tinte propio
+      const key = "t" + type + fr + (atk ? "a" : "");
+      if (cache[key] && cache[key].from === !!sheets[def.base]) return cache[key];
+      const im = mob(def.base, fr, atk), out = mk(im.width, im.height, g => { g.drawImage(im, 0, 0); g.globalCompositeOperation = "source-atop"; g.globalAlpha = def.tint[1]; g.fillStyle = def.tint[0]; g.fillRect(0, 0, im.width, im.height); });
+      out.from = !!sheets[def.base]; return (cache[key] = out);
+    }
     if (sheets[type]) return sheets[type][atk ? 2 : (fr ? 1 : 0)];
     const k = "m" + type + fr; if (cache[k]) return cache[k];
     const S = SIZE[type] || [22, 24], c = D.MOBS[type] ? D.MOBS[type].color : "#888";

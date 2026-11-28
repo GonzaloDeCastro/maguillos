@@ -144,6 +144,42 @@
       mk(16, 16, g => { g.fillStyle = "#e8e0c8"; g.beginPath(); g.ellipse(8, 10, 3.4, 3, 0, 0, 7); g.fill(); R(g, "#e8e0c8", 6, 12, 4, 2); R(g, "#241c2c", 6, 9, 1.4, 1.6); R(g, "#241c2c", 9, 9, 1.4, 1.6); R(g, "#241c2c", 8, 11.4, 1, 1); R(g, "#b8b098", 6.6, 13.2, 1, 0.8); R(g, "#b8b098", 8.6, 13.2, 1, 0.8); }),
       mk(16, 16, g => { R(g, "#3a3440", 4, 11, 6, 1); R(g, "#ff6a1a", 5, 10, 1, 1); R(g, "#ffd24a", 8, 9, 1, 1); R(g, "#ff6a1a", 11, 12, 1, 1); R(g, "#ffd24a", 3, 13, 1, 1); })
     ];
+    // ---------- Cumbres Heladas ----------
+    const speck = (g, bg, cols, v, n) => { R(g, bg, 0, 0, 16, 16); for (let i = 0; i < n; i++) PX(g, cols[i % cols.length], Math.floor(H(i, v, 141) * 15), Math.floor(H(i, v, 143) * 15), i % 3 ? 1 : 2, 1); };
+    const snowBase = (g, v) => speck(g, "#dce8f4", ["#eef6ff", "#c6d6ea", "#ffffff"], v, 14);
+    tiles.snow = [0, 1, 2].map(v => mk(16, 16, g => snowBase(g, v)));
+    tiles.pine = mk(16, 16, g => { snowBase(g, 4); g.fillStyle = "rgba(40,60,100,.3)"; g.beginPath(); g.ellipse(8, 14, 6, 1.8, 0, 0, 7); g.fill(); R(g, "#4a3424", 7, 12, 2, 3); for (const [y, w] of [[1, 8], [4, 11], [7, 14]]) { g.fillStyle = "#2a5a4a"; g.beginPath(); g.moveTo(8, y); g.lineTo(8 + w / 2, y + 6); g.lineTo(8 - w / 2, y + 6); g.closePath(); g.fill(); R(g, "#f4fbff", 7, y + 1, 2, 2); R(g, "#f4fbff", 8 - w / 4, y + 4, 2, 1); } });
+    tiles.ice = [0, 1].map(f => mk(16, 16, g => { speck(g, "#78b0dc", ["#8cc2ea", "#68a0d0"], 7, 12); R(g, "#d8f0ff", 3 + f, 4, 5, 1); R(g, "#d8f0ff", 9 - f, 11, 4, 1); R(g, "#4a80b4", 11, 3, 1, 3); }));
+    // ---------- Pantano Sombrio ----------
+    const mudBase = (g, v) => { speck(g, "#4a5a34", ["#586a3a", "#3c4a2c", "#6a5a38"], v, 16); if (v === 2) { PX(g, "#8aa04a", 10, 5, 1, 3); PX(g, "#8aa04a", 12, 6, 1, 2); } };
+    tiles.swamp = [0, 1, 2].map(v => mk(16, 16, g => mudBase(g, v)));
+    tiles.swtree = mk(16, 16, g => { mudBase(g, 4); g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(8, 14, 7, 2, 0, 0, 7); g.fill(); R(g, "#3a2c1c", 6, 7, 4, 8); R(g, "#524028", 6, 7, 1, 8); for (const [x, y, rx] of [[8, 5, 7], [4, 7, 4], [12, 7, 4]]) { g.fillStyle = "#22361e"; g.beginPath(); g.ellipse(x, y, rx, 4, 0, 0, 7); g.fill(); } R(g, "#4a6a2c", 5, 2, 4, 2); R(g, "#5a7a34", 3, 8, 1, 4); R(g, "#5a7a34", 12, 8, 1, 3); });
+    tiles.bog = [0, 1].map(f => mk(16, 16, g => { speck(g, "#2e4a40", ["#36564a", "#263e36"], 9, 12); R(g, "#6a8a3a", 3, 3 + f, 4, 2); R(g, "#8aaa4a", 4, 3 + f, 2, 1); PX(g, "#a8d8a0", 10 + f, 10, 2, 2); PX(g, "#a8d8a0", 6, 13 - f, 1, 1); }));
+    // ---------- desierto, cavernas, animas, volcan y abismo ----------
+    const dot = (g, x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
+    const tri = (g, c, a, b, d) => { g.fillStyle = c; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(d[0], d[1]); g.closePath(); g.fill(); };
+    const theme = (bg, specks, extra, wall, liquid) => {
+      const base = (g, v) => { speck(g, bg, specks, v, 14); extra(g, v); };
+      return { floor: [0, 1, 2].map(v => mk(16, 16, g => base(g, v))), wall: mk(16, 16, g => { base(g, 4); dot(g, 8, 14, 6.5, 1.8, "rgba(0,0,0,.32)"); wall(g); }), liquid: [0, 1].map(f => mk(16, 16, g => liquid(g, f))) };
+    };
+    const pool = (bg, specks, shine) => (g, f) => { speck(g, bg, specks, 11, 12); R(g, shine, 2 + f * 2, 4, 5, 1); R(g, shine, 9 - f * 2, 11, 4, 1); };
+    tiles.themes = [
+      theme("#dcbc70", ["#e8cc88", "#c8a458", "#f0d898"], (g, v) => { if (v === 1) { R(g, "#c8a458", 2, 9, 7, 1); R(g, "#c8a458", 8, 8, 4, 1); } },
+        g => { R(g, "#2a6a3a", 6, 2, 4, 13); R(g, "#4a9a52", 6, 2, 2, 12); R(g, "#2a6a3a", 2, 6, 3, 5); R(g, "#2a6a3a", 4, 9, 3, 2); R(g, "#4a9a52", 2, 6, 1, 4); R(g, "#2a6a3a", 11, 4, 3, 5); R(g, "#2a6a3a", 9, 7, 3, 2); PX(g, "#ff6a8a", 7, 1, 2, 1); },
+        pool("#3aa0b0", ["#4ab8c4", "#2c8898"], "#c8f4f0")),
+      theme("#4a4660", ["#58546e", "#3a3650", "#6a6684"], (g, v) => { if (v === 2) { PX(g, "#8ae8f0", 11, 5); PX(g, "#c080ff", 4, 11); } },
+        g => { tri(g, "#5a3a9a", [8, 0], [12, 15], [4, 15]); tri(g, "#a878f0", [8, 1], [8, 15], [5, 15]); tri(g, "#2a8a9a", [3, 5], [6, 15], [0, 15]); tri(g, "#7ae0e8", [3, 6], [3, 15], [1, 15]); tri(g, "#2a8a9a", [13, 7], [16, 15], [10, 15]); PX(g, "#fff", 7, 4, 1, 3); },
+        pool("#1c3a62", ["#26507a", "#142c4c"], "#6ac8e8")),
+      theme("#3a483e", ["#46564a", "#2c3830", "#52604c"], (g, v) => { if (v === 1) { R(g, "#c8c8b8", 4, 11, 4, 1); PX(g, "#c8c8b8", 3, 10); PX(g, "#c8c8b8", 8, 12); } if (v === 2) { PX(g, "#9ae8c8", 10, 4); } },
+        g => { R(g, "#6a7078", 4, 5, 8, 10); dot(g, 8, 5.5, 4, 3.5, "#6a7078"); R(g, "#9aa0a8", 4, 5, 2, 10); R(g, "#3a4048", 7, 5, 2, 7); R(g, "#3a4048", 5, 7, 6, 2); R(g, "#4a5a40", 3, 14, 10, 2); },
+        pool("#26343a", ["#30424a", "#1c262c"], "#7ab8a0")),
+      theme("#4a2e2a", ["#5a3a32", "#361e1c", "#6a4438"], (g, v) => { if (v === 1) { R(g, "#ff6a1a", 3, 10, 4, 1); R(g, "#ffb030", 6, 9, 3, 1); } if (v === 2) PX(g, "#ff8a2a", 11, 4); },
+        g => { tri(g, "#1c1216", [7, 0], [14, 15], [1, 15]); tri(g, "#4a3440", [7, 1], [7, 15], [3, 15]); R(g, "#ff6a1a", 8, 8, 1, 5); PX(g, "#ffd24a", 9, 12); },
+        pool("#c83a08", ["#e8580c", "#8a1e06", "#ff8a1a"], "#ffe27a")),
+      theme("#33204a", ["#40285c", "#261636", "#5a3a80"], (g, v) => { if (v === 2) { PX(g, "#e0b0ff", 10, 5); PX(g, "#8a4ae0", 4, 11, 2, 1); } },
+        g => { tri(g, "#12081f", [8, 0], [13, 15], [3, 15]); tri(g, "#6a30b0", [8, 1], [8, 15], [5, 15]); dot(g, 8, 6, 1.6, 2.2, "#f0b8ff"); },
+        (g, f) => { R(g, "#0e0620", 0, 0, 16, 16); PX(g, "#c090ff", 3 + f, 3); PX(g, "#ffffff", 11, 7 + f); PX(g, "#6a40c0", 6, 12 - f, 2, 1); PX(g, "#9a60e0", 13 - f, 13); })
+    ];
     return tiles;
   }
 
@@ -308,7 +344,7 @@
   // ---------- iconos de objetos: se distingue sombrero, tunica, baculo y anillo ----------
   // ---------- objetos: hoja assets/items.png (4 x 4 celdas de 64 px). Cada escuela ve siempre su propia ropa; el brillo es el color de la rareza ----------
   let itemSheet = null;
-  const loadItems = () => new Promise(res => { const im = new Image(); im.onload = () => { itemSheet = im; res(); }; im.onerror = () => res(); im.src = "assets/items.png?v=" + Date.now(); });
+  const loadItems = () => new Promise(res => { const im = new Image(); im.onload = () => { try { const c = mk(1, 1, g => g.drawImage(im, 0, 0, 1, 1, 0, 0, 1, 1)); c.getContext("2d").getImageData(0, 0, 1, 1); itemSheet = im; } catch (e) { /* abierto sin servidor */ } res(); }; im.onerror = () => res(); im.src = "assets/items.png?v=" + Date.now(); });
   const ITEM_BB = [[[14, 11, 50, 52], [14, 13, 50, 52], [14, 11, 50, 52], [14, 12, 50, 52]], [[7, 1, 57, 60], [7, 3, 57, 61], [7, 3, 57, 60], [7, 3, 57, 60]],
     [[4, 3, 60, 61], [5, 3, 59, 61], [4, 3, 59, 62], [4, 3, 61, 61]], [[12, 8, 52, 56], [9, 3, 55, 58], [7, 2, 57, 62], [3, 2, 61, 62]]];   // recuadro de cada objeto en la hoja [x0, y0, x1, y1]
   const ITEM_SPR = {                                           // [columna, fila] de la hoja; varios = variantes. head: no hay en la hoja (lo dibuja itemart.js)

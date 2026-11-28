@@ -1,9 +1,9 @@
 // Cliente: controles, dibujo y menus. NO decide nada del juego: manda ordenes y dibuja lo que le llega.
 (function () {
   "use strict";
-  const D = ArcData, TS = D.TS, VH = 240; let VW = 384; const KEY = "arcanos_perfil_v1", RAR = D.RARITY;
+  const D = ArcData, TS = D.TS, VH = 300; let VW = 480; const KEY = "arcanos_perfil_v1", RAR = D.RARITY;
   const $ = id => document.getElementById(id);
-  const cvs = $("game"), g = cvs.getContext("2d"), RES = 2; cvs.width = 384 * RES; cvs.height = 240 * RES; g.imageSmoothingEnabled = false;
+  const cvs = $("game"), g = cvs.getContext("2d"), RES = 2; cvs.width = VW * RES; cvs.height = VH * RES; g.imageSmoothingEnabled = false;
   const T = ArcRender.build(), esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const CLAN = [{ n: "Clan Fénix", c: "#ff7a6a" }, { n: "Clan Cuervo", c: "#6ab4ff" }];
   let net = null, S = null, map = null, mapKey = "", mini = null, myId = null, mode = "coop", curProf = null, curTeam = 0, parts = [], keys = {}, mouse = { x: VW / 2, y: VH / 2 }, cam = { x: 0, y: 0 }, lastIn = "", invJson = "", partyJson = "", hudAt = 0, chosen = null, delArmed = null, endShown = false, hotJson = "", deadKey = "", L = [], sc = 4;
@@ -34,39 +34,43 @@
   styleBtn();
   document.addEventListener("click", e => { if (e.target.closest("button, .card")) ArcAudio.sfx("click"); });
   function showMenu(creating) {
-    ArcAudio.music("world");
-    const d = loadAll(), box = $("menuBody"); $("menu").hidden = false; $("ui").hidden = true; if (net) { net.stop(); net = null; S = null; }
+    ArcAudio.music("menu");
+    const d = loadAll(), box = $("menuBody"); $("menu").hidden = false; $("ui").hidden = true; ArcVoice.stop(); if (net) { net.stop(); net = null; S = null; }
+    box.classList.toggle("wide", !!d.list.length && !creating);
     if (d.list.length && !creating) {
-      box.innerHTML = `<h2>Tus magos</h2><p class="dim">Elegí con cuál jugar. Cada uno tiene su escuela, su nivel y su equipo.</p><div class="chars">${d.list.map(p => { const s = D.SCHOOLS[p.school]; return `<div class="card big" data-id="${p.id}" style="--c:${s.color};border-color:${s.color}"><canvas width="64" height="96"></canvas><div><b class="pn" style="color:#fff"></b><br>${s.title} · Nivel ${p.lvl}${p.lvl >= D.MAXLVL ? " ★" : ""}<br><span class="dim">${p.kills || 0} derrotas · ${p.gold || 0} de oro</span></div><button class="ghost del" data-del="${p.id}">${delArmed === p.id ? "¿Seguro? Se borra" : "Borrar"}</button></div>`; }).join("")}</div>
-        ${d.list.length < MAXCHARS ? `<button id="newc" class="go">Crear otro mago</button>` : `<p class="dim">Llegaste al máximo de ${MAXCHARS} magos. Borrá uno para crear otro.</p>`}`;
-      box.querySelectorAll(".chars .card").forEach((c, i) => { c.querySelector(".pn").textContent = d.list[i].name; preview(c.querySelector("canvas"), d.list[i].school, d.list[i].look); });
-      box.querySelectorAll(".chars .card").forEach(c => c.onclick = e => {
-        const del = e.target.closest("[data-del]"); if (del) { e.stopPropagation(); if (delArmed !== del.dataset.del) { delArmed = del.dataset.del; showMenu(); } else { d.list = d.list.filter(x => x.id !== delArmed); writeAll(d); delArmed = null; showMenu(); } return; }
-        delArmed = null; showModes(d.list.find(x => x.id === c.dataset.id));
+      ArcRoster.show(box, d.list, {
+        max: MAXCHARS, play: p => { box.classList.remove("wide"); showModes(p); }, create: () => showMenu(true),
+        remove: id => { d.list = d.list.filter(x => x.id !== id); writeAll(d); showMenu(); }
       });
-      if ($("newc")) $("newc").onclick = () => { delArmed = null; showMenu(true); };
     } else {
       const O = ArcPixel.OPT, opt = (label, key, items, sw) => `<div class="opt"><span>${label}</span><div class="chips" data-k="${key}">${items.map((it, i) => sw ? `<i class="sw" data-i="${i}" style="background:${it}"></i>` : `<b class="chip" data-i="${i}">${it}</b>`).join("")}</div></div>`;
       curLook = Object.assign({}, ArcPixel.DEF); pvDir = "down";
-      box.innerHTML = `<h2>Crea tu mago</h2><div id="cwrap"><div id="cleft"><canvas id="pvLook" width="240" height="300"></canvas><span class="dim" style="font-size:11px">Clic en el mago para girarlo</span><button id="rndLook" class="ghost">Aspecto aleatorio</button></div><div id="cright"><input id="nm" maxlength="14" placeholder="Nombre de tu mago" autocomplete="off"><h3>Escuela <span class="dim" style="font-weight:normal">(es para siempre)</span></h3>
-        <div id="schools">${Object.keys(D.SCHOOLS).map(k => `<div class="card sc" data-s="${k}" style="--c:${D.SCHOOLS[k].color}"><canvas width="64" height="96"></canvas><b>${D.SCHOOLS[k].name}</b><span class="dim">${D.SCHOOLS[k].desc}</span><span class="sp">${D.SPELLS[k].map(x => x.n).join(" · ")}</span></div>`).join("")}</div>
-        <h3>Aspecto</h3>${opt("Piel", "s", O.skin, 1)}${opt("Barba", "b", O.beard)}${opt("Pelo", "hs", O.hairS)}${opt("Color de pelo", "hc", O.hairC, 1)}${opt("Ojos", "es", O.eyeS)}${opt("Color de ojos", "e", O.eyeC, 1)}${opt("Cara de Oscuridad", "sk", O.skull)}</div></div>
-        <button id="enter" class="go" disabled>Crear mago</button>${d.list.length ? `<button id="cancel" class="ghost">Volver a mis magos</button>` : ""}`;
+      box.classList.add("wide");
+      box.innerHTML = `<div id="creator">
+        <div class="chead">Crea tu mago<small>Nombre, escuela y aspecto</small></div>
+        <div class="ccol cprev"><canvas id="pvLook" width="240" height="260"></canvas><span class="dim">Tocá el mago para girarlo</span><button id="rndLook" class="ghost">🎲 Aspecto aleatorio</button></div>
+        <div class="ccol cmid"><input id="nm" maxlength="14" placeholder="Nombre de tu mago" autocomplete="off"><h3>Escuela <small>(es para siempre)</small></h3>
+          <div id="schools">${Object.keys(D.SCHOOLS).map(k => `<div class="card sc" data-s="${k}" style="--c:${D.SCHOOLS[k].color}"><canvas width="64" height="96"></canvas><b>${D.SCHOOLS[k].name}</b></div>`).join("")}</div>
+          <div id="schoolInfo">Elegí una escuela para ver sus poderes.</div>
+          <button id="enter" class="go" disabled>Crear mago</button>${d.list.length ? `<button id="cancel" class="ghost">Volver a mis magos</button>` : ""}</div>
+        <div class="ccol clook"><h3>Aspecto</h3>${opt("Piel", "s", O.skin, 1)}${opt("Barba", "b", O.beard)}${opt("Pelo", "hs", O.hairS)}${opt("Color de pelo", "hc", O.hairC, 1)}${opt("Ojos", "es", O.eyeS)}${opt("Color de ojos", "e", O.eyeC, 1)}${opt("Cara de Oscuridad", "sk", O.skull)}</div>
+      </div>`;
       chosen = null;
       const syncOpts = () => box.querySelectorAll(".chips").forEach(ch => ch.querySelectorAll("[data-i]").forEach(el => el.classList.toggle("sel", +el.dataset.i === curLook[ch.dataset.k])));
       box.querySelectorAll(".chips").forEach(ch => ch.onclick = e => { const el = e.target.closest("[data-i]"); if (el) { curLook[ch.dataset.k] = +el.dataset.i; syncOpts(); } });
       $("rndLook").onclick = () => { curLook = ArcPixel.random(Math.random); syncOpts(); };
       $("pvLook").onclick = () => { pvDir = { down: "right", right: "up", up: "left", left: "down" }[pvDir]; };
       syncOpts(); startPreview($("pvLook"));
-      box.querySelectorAll(".sc").forEach(c => { preview(c.querySelector("canvas"), c.dataset.s, null); c.onclick = () => { chosen = c.dataset.s; box.querySelectorAll(".sc").forEach(x => x.classList.toggle("sel", x === c)); upd(); }; });
+      box.querySelectorAll(".sc").forEach(c => { preview(c.querySelector("canvas"), c.dataset.s, null); c.onclick = () => { chosen = c.dataset.s; box.querySelectorAll(".sc").forEach(x => x.classList.toggle("sel", x === c)); schoolInfo(); upd(); }; });
+      const schoolInfo = () => { const k = D.SCHOOLS[chosen]; $("schoolInfo").style.setProperty("--c", k.color); $("schoolInfo").innerHTML = `<b>${k.title}</b> ${k.desc}<div class="pows">${D.SPELLS[chosen].map((sp, i) => `<span><img src="${ArcIcons.url(chosen, i)}" alt="">${sp.n}</span>`).join("")}</div>`; };
       const upd = () => { $("enter").disabled = !(chosen && $("nm").value.trim().length >= 2); };
       $("nm").oninput = upd; $("nm").onkeydown = e => { if (e.key === "Enter" && !$("enter").disabled) $("enter").click(); };
       $("enter").onclick = () => { const p2 = { id: uid(), name: $("nm").value.trim(), school: chosen, lvl: 1, look: Object.assign({}, curLook) }; d.list.push(p2); writeAll(d); showModes(p2); };
       if ($("cancel")) $("cancel").onclick = () => showMenu();
     }
   }
-  function preview(c, school, look) {
-    if (ArcPixel.has(school)) { const x = c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); ArcPixel.draw(x, school, look, {}, { x: c.width / 2, y: c.height - 4, dir: "down", t: 0, scale: c.height / 60 }); return; }
+  function preview(c, school, look, vis) {
+    if (ArcPixel.has(school)) { const x = c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); ArcPixel.draw(x, school, look, vis || {}, { x: c.width / 2, y: c.height - 4, dir: "down", t: 0, scale: c.height / 48 }); return; }
     const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 96); const im = ArcRender.wizard(school, {}, "down", 0, 0), k = Math.min(64 / (im.gw || im.width), 96 / (im.gh || im.height)), w = (im.gw || im.width) * k, h = (im.gh || im.height) * k; x.imageSmoothingEnabled = !!im.gw; x.drawImage(im, (64 - w) / 2, 96 - h, w, h); }
   let curLook = null, pvDir = "down", pvRaf = 0;
   function startPreview(cv) {                               // vista previa animada del aspecto
@@ -80,11 +84,12 @@
     }; loop();
   }
   function showModes(profile) {
-    const box = $("menuBody"), s = D.SCHOOLS[profile.school], maxed = profile.lvl >= D.MAXLVL; $("menu").hidden = false; $("ui").hidden = true;
-    const lock = `<span class="need">Requiere nivel máximo (${D.MAXLVL}). Tu nivel: ${profile.lvl}. Subí de nivel en la campaña.</span>`;
+    ArcRoster.select(profile.id); $("menuBody").classList.remove("wide");
+    const box = $("menuBody"), s = D.SCHOOLS[profile.school], maxed = profile.lvl >= D.ARENA_LVL; $("menu").hidden = false; $("ui").hidden = true;
+    const lock = `<span class="need">Requiere nivel ${D.ARENA_LVL}. Tu nivel: ${profile.lvl}. Subí de nivel en la campaña.</span>`;
     box.innerHTML = `<h2>Elegí cómo jugar</h2><p class="dim">${esc(profile.name)} · ${s.title} · Nivel ${profile.lvl}</p>
       <div id="modes">
-        <div class="card mode" data-m="coop"><b>Campaña cooperativa</b><span class="dim">El mundo común. Subí de nivel tranquilo, cazá monstruos, juntá objetos y mejorá tu mago. Formá un grupo de <b>3 escuelas distintas</b> para entrar a la mazmorra y vencer al jefe.</span><span class="sp">Tu progreso se guarda · sin combate entre magos</span></div>
+        <div class="card mode" data-m="coop"><b>Campaña cooperativa</b><span class="dim">El mundo común. Subí de nivel tranquilo, cazá monstruos, juntá objetos y mejorá tu mago. Formá un grupo de <b>al menos 2 magos</b> para entrar a la mazmorra y vencer al jefe.</span><span class="sp">Tu progreso se guarda · sin combate entre magos</span></div>
         <div class="card mode ${maxed ? "" : "locked"}" data-m="dm"><b>Todos contra todos</b><span class="dim">Arena de combate. Cada mago pelea por su cuenta. Gana quien llegue primero a 15 derrotas o tenga más a los 5 minutos.</span>${maxed ? `<span class="sp">Con todos tus poderes · reaparecés al instante</span>` : lock}</div>
         <div class="card mode ${maxed ? "" : "locked"}" data-m="team"><b>Clan contra clan</b><span class="dim">4 contra 4. Jugás solo con magos de tu clan contra el otro. Gana el clan con más derrotas.</span>${maxed ? `<span class="sp">Elegí tu clan:</span>
           <div class="clans"><button data-t="0" style="border-color:${CLAN[0].c};color:${CLAN[0].c}">${CLAN[0].n}</button><button data-t="1" style="border-color:${CLAN[1].c};color:${CLAN[1].c}">${CLAN[1].n}</button></div>` : lock}</div>
@@ -95,20 +100,20 @@
 
   // ---------- partida ----------
   function start(profile, md, team) {
-    if (md !== "coop" && profile.lvl < D.MAXLVL) { showModes(profile); return; }
+    if (md !== "coop" && profile.lvl < D.ARENA_LVL) { showModes(profile); return; }
     if (net) net.stop(); $("pauseBox").hidden = true;
     mode = md; curProf = profile; curTeam = team || 0; endShown = false; partyJson = "";
     net = ArcNet.local(profile, { mode: md, team: curTeam, seed: md === "coop" ? 1337 : 100 + Math.floor(Math.random() * 9000) }); myId = net.id; S = null; map = null; mapKey = ""; parts = []; disp.clear(); invJson = "";
-    net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; ArcAudio.music(s.z === 1 ? "dungeon" : s.z === 2 ? "arena" : mode === "coop" ? "world" : "arena"); onEvents(s.ev); });
+    net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; ArcAudio.music(mode === "coop" ? "z" + s.z : mode); onEvents(s.ev); });
     $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true;
     const sch = D.SCHOOLS[profile.school]; $("lvlB").hidden = true; $("lvlB").classList.remove("on"); hotJson = ""; $("deadBox").className = ""; deadKey = "";
     $("hotbar").innerHTML = [0, 1, 2, 3].map(i => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><img class="ic" alt=""><span class="k">${i + 1}</span><div class="tx"><b></b><small></small><em></em></div><div class="cd"></div></div>`).join("");
     $("hotbar").querySelectorAll(".slot").forEach(el => { if (TOUCH) { aimSlot(el, +el.dataset.i); el.onclick = null; } else el.onclick = () => cast(+el.dataset.i); if (!TOUCH) { el.onmouseenter = () => showSpellTip(+el.dataset.i, el); el.onmouseleave = () => { $("stip").hidden = true; }; } });
-    castAt.clear(); chg.clear(); shakeUntil = 0; talk = null; nextTalk = now() + 14000; talkLog.length = 0; $("talkBox").hidden = true; setTimeout(() => { if (S && net) mageSay(ArcMind.intro(mindCtx())); }, 2500); ctxAt = {}; tipSeen = []; tgtId = null; $("tgt").hidden = true; $("stip").hidden = true;
-    $("invBtn").hidden = md !== "coop"; $("partyBtn").hidden = md !== "coop";
-    $("help").textContent = md === "coop" ? "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos · E: portal · G: grupo · I: mochila · T: hablar con tu mago · Enter: chat" : "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos hacia el mouse · Enter: chat";
-    cvs.style.cursor = "url(" + ArcRender.cursorUrl(profile.school) + ") 16 16, crosshair";
-    say(md === "coop" ? (TOUCH ? "Mundo cooperativo: invitá magos con el botón Grupo y entrá al portal con 3 escuelas distintas." : "Mundo cooperativo: invitá magos con la tecla G y usá el portal (E) con un grupo de 3 escuelas distintas.") : md === "dm" ? "¡Todos contra todos! Gana quien llegue a 15 derrotas." : "¡Clan contra clan! Tu clan: " + CLAN[curTeam].n + ".", "#ffe27a");
+    ArcVoice.stop(); cvs.style.filter = ""; $("ghostBox").hidden = true; $("ui").classList.remove("spirit"); castAt.clear(); chg.clear(); lastForm.clear(); morph.clear(); status.clear(); shakeUntil = 0; talk = null; nextTalk = now() + 14000; talkLog.length = 0; $("talkBox").hidden = true; setTimeout(() => { if (S && net) mageSay(ArcMind.intro(mindCtx()), ArcVoice.LINES.intro); }, 2500); ctxAt = {}; tipSeen = []; tgtId = null; $("tgt").hidden = true; $("stip").hidden = true;
+    $("invBtn").hidden = md !== "coop"; $("worldBtn").hidden = md !== "coop"; $("world").hidden = true; $("vendor").hidden = true; duelUi.reset(); social.clear(); $("partyHud").hidden = true; $("partyBtn").hidden = md !== "coop";
+    $("help").textContent = md === "coop" ? "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos · E: portal · Clic en un mago: elegirlo · Clic derecho: duelo, grupo y mazmorra · V: mapa · G: grupo · I: mochila · T: hablar con tu mago · Enter: chat" : "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos hacia el mouse · Enter: chat";
+    baseCursor = "url(" + ArcRender.cursorUrl(profile.school) + ") 16 16, crosshair"; curCursor = ""; cvs.style.cursor = baseCursor;
+    say(md === "coop" ? (TOUCH ? "Mundo cooperativo: tocá un mago para retarlo o invitarlo; con un grupo de 2 se entra a la mazmorra." : "Mundo cooperativo: clic derecho en un mago para retarlo o invitarlo; con un grupo de 2 se entra a la mazmorra.") : md === "dm" ? "¡Todos contra todos! Gana quien llegue a 15 derrotas." : "¡Clan contra clan! Tu clan: " + CLAN[curTeam].n + ".", "#ffe27a");
     saveProf(); resize();
   }
   function cast(slot) { if (net && S && !S.you.dead) net.send({ t: "cast", slot, tx: cam.x + mouse.x, ty: cam.y + mouse.y }); }
@@ -124,21 +129,50 @@
     if (!net || $("menu").hidden === false) return;
     const k = e.key.toLowerCase(); if (k === "m") { ArcAudio.setMusic(); return; } if (k === "n") { ArcAudio.setSfx(); return; } if (!$("pauseBox").hidden) { if (k === "escape") togglePause(false); return; }
     if (k >= "1" && k <= "4") { cast(+k - 1); e.preventDefault(); return; }
-    if (k === "e") { net.send({ t: "use" }); return; }
+    if (k === "e") { if (S && S.you.ghost) net.send({ t: "reclaim" }); else if (S && S.you.nearVendor) vendorShop(); else net.send({ t: "use" }); return; }
+    if (k === "v") { worldMap(); return; }
+    if (k === "r") { if (social.selected) net.send({ t: "duel", id: social.selected }); else duelUi.challenge(); return; }
     if (k === "t") { openTalk(); e.preventDefault(); return; }
     if (k === "i" && mode === "coop") { panel("inv"); return; }
     if (k === "g" && mode === "coop") { panel("party"); return; }
     if (k === "enter") { $("chatIn").focus(); e.preventDefault(); return; }
-    if (k === "escape") { if (!$("inv").hidden || !$("party").hidden || !$("pow").hidden || !$("talkBox").hidden) { $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); } else togglePause(); return; }
+    if (k === "escape") { if (social.menuOpen || social.selected) { social.clear(); return; } if (!$("vendor").hidden) { vendorShop(false); return; } if (!$("world").hidden) { worldMap(false); return; } if (!$("inv").hidden || !$("party").hidden || !$("pow").hidden || !$("talkBox").hidden) { $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); } else togglePause(); return; }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) { keys[k] = true; e.preventDefault(); }
   });
   window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
   window.addEventListener("blur", () => { keys = {}; });
   cvs.addEventListener("mousemove", e => { const r = cvs.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * VW / r.width; mouse.y = (e.clientY - r.top) * VH / r.height; });
-  cvs.addEventListener("mousedown", e => { if (e.button === 0) cast(0); else if (e.button === 2) cast(1); });
+  cvs.addEventListener("mousedown", e => {
+    if (e.button === 0) { if (clickThing()) return; const m = mageAt(); if (m) { social.select(m.id); return; } social.clear(); cast(0); }
+    else if (e.button === 2) { const m = mageAt(); if (m) social.openMenu(m.id, e.clientX, e.clientY); else { social.closeMenu(); cast(1); } }
+  });
+  function mageAt(slack) {                                   // mago bajo el puntero (solo en el mundo comun)
+    if (!S || mode !== "coop" || S.you.dead || S.you.duel) return null;
+    const wx = cam.x + mouse.x, wy = cam.y + mouse.y, k = slack || 0; let best = null, bd = 1e9;
+    for (const p of S.players) { const dx = Math.abs(p.x - wx), dy = wy - p.y; if (dx < 11 + k && dy > -34 - k && dy < 6 + k) { const d = dx + Math.abs(dy + 14); if (d < bd) { bd = d; best = p; } } }
+    return best;
+  }
+  let hover = null, baseCursor = "crosshair", curCursor = "";
+  function thingAt(wx, wy, reach) {                          // moneda, objeto o mercader bajo el puntero
+    if (!S || !map || S.you.dead || S.you.duel || mode !== "coop") return null;
+    let best = null, bd = reach;
+    for (const d of S.drops) { const dist = Math.hypot(d.x - wx, d.y - wy - 3); if (dist < bd) { bd = dist; best = d; } }
+    if (best) return { id: best.id };
+    const v = map.vendor; return v && Math.abs(wx - v.x) < 24 && wy > v.y - 40 && wy < v.y + 8 ? { vendor: 1 } : null;
+  }
+  function clickThing(reach) {
+    const h = thingAt(cam.x + mouse.x, cam.y + mouse.y, reach || 10); if (!h) return false;
+    if (h.vendor) { if (S.you.nearVendor) vendorShop(true); else net.send({ t: "goVendor" }); } else net.send({ t: "pick", id: h.id });
+    return true;
+  }
+  function updateCursor() {
+    hover = TOUCH ? null : thingAt(cam.x + mouse.x, cam.y + mouse.y, 10);
+    const c = hover ? ArcScenery.cursor(hover.vendor ? "Comprar" : "Recoger") : !TOUCH && mageAt() ? ArcScenery.cursor("Elegir") : baseCursor;
+    if (c !== curCursor) { curCursor = c; cvs.style.cursor = c; }
+  }
   cvs.addEventListener("contextmenu", e => e.preventDefault());
   function togglePause(force) {
-    const on = force === undefined ? $("pauseBox").hidden : force; $("pauseBox").hidden = !on; if (net) net.pause(on); if (on) { keys = {}; lastIn = ""; net && net.send({ t: "input", mx: 0, my: 0 }); }
+    const on = force === undefined ? $("pauseBox").hidden : force; $("pauseBox").hidden = !on; if (on) ArcVoice.stop(); if (net) net.pause(on); if (on) { keys = {}; lastIn = ""; net && net.send({ t: "input", mx: 0, my: 0 }); }
   }
   $("pResume").onclick = () => togglePause(false);
   $("pSwitch").onclick = () => { saveProf(); togglePause(false); $("endBox").hidden = true; showMenu(); };
@@ -160,12 +194,12 @@
   function resize() {
     if (TOUCH) {                                                   // celular: el mundo se ve mas ancho para llenar la pantalla (sin barras negras)
       const vv = window.visualViewport, W = vv ? vv.width : innerWidth, H = vv ? vv.height : innerHeight;
-      VW = Math.max(384, Math.min(528, Math.round(VH * W / Math.max(1, H) / 2) * 2));
+      VW = Math.max(480, Math.min(660, Math.round(VH * W / Math.max(1, H) / 2) * 2));
       if (cvs.width !== VW * RES) cvs.width = VW * RES;
       sc = Math.max(0.5, Math.min(W / VW, H / VH));
       $("stage").style.width = Math.round(VW * sc) + "px"; $("stage").style.height = Math.round(VH * sc) + "px"; lbl.width = Math.round(VW * sc); lbl.height = Math.round(VH * sc); return;
     }
-    sc = TOUCH ? Math.max(0.5, Math.floor(Math.min(innerWidth / VW, innerHeight / VH) * 20) / 20) : Math.max(2, Math.floor(Math.min(innerWidth / VW, (innerHeight - 8) / VH) * 4) / 4); $("stage").style.width = Math.round(VW * sc) + "px"; $("stage").style.height = Math.round(VH * sc) + "px"; lbl.width = Math.round(VW * sc); lbl.height = Math.round(VH * sc); }
+    sc = TOUCH ? Math.max(0.5, Math.floor(Math.min(innerWidth / VW, innerHeight / VH) * 20) / 20) : Math.max(1.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - 8) / VH) * 4) / 4); $("stage").style.width = Math.round(VW * sc) + "px"; $("stage").style.height = Math.round(VH * sc) + "px"; lbl.width = Math.round(VW * sc); lbl.height = Math.round(VH * sc); }
 
   // ---------- efectos ----------
   const P = o => parts.push(Object.assign({ t0: now(), life: 500, vx: 0, vy: 0 }, o));
@@ -186,13 +220,15 @@
       sound(e);
       const s = e.s ? D.SCHOOLS[e.s] : null;
       switch (e.t) {
-        case "cast": burst(e.x, e.y, s.glow, 4, 24); castAt.set(e.id, now()); if (e.fin) finale(e); break;
-        case "charge": chg.set(e.id, { t0: now(), dur: e.dur, s: e.s, sl: e.sl, tx: e.tx, ty: e.ty, r: e.r, aim: e.aim }); burst(e.x, e.y, s.glow, 6, 20); break;
+        case "cast": burst(e.x, e.y, s.glow, 4, 24); castAt.set(e.id, now()); if (e.fin) finale(e); else shout(e); break;
+        case "charge": shout(e); chg.set(e.id, { t0: now(), dur: e.dur, s: e.s, sl: e.sl, tx: e.tx, ty: e.ty, r: e.r, aim: e.aim }); burst(e.x, e.y, s.glow, 6, 20); break;
         case "hit": num(e.x, e.y, e.a === 0 ? "bloq" : "-" + e.a, e.id === myId ? "#ff6a5a" : e.dot ? "#ffa44a" : "#ffffff"); break;
         case "heal": num(e.x, e.y, "+" + e.a, "#7aff8a"); break;
-        case "zone": ring(e.x, e.y, e.r, s.color); burst(e.x, e.y, s.glow, 12, 45); break;
-        case "imp": burst(e.x, e.y, s.color, e.h ? 7 : 4, 30); break;
-        case "die": deathFx(e); break;
+        case "zone": ring(e.x, e.y, e.r, s.color); burst(e.x, e.y, s.glow, 12, 45); if (e.s === "druida" || e.s === "hielo" || e.s === "fuego") P({ k: "erupt", x: e.x, y: e.y, r: e.r, s: e.s, life: e.s === "druida" ? 1500 : 800 }); break;
+        case "imp": burst(e.x, e.y, s.color, e.h ? 7 : 4, 30); if (e.b) P({ k: "golpe", x: e.x, y: e.y, s: e.s, a: e.a, life: 240 }); break;
+        case "ghost": for (let i = 0; i < 20; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 16, y: e.y + 8, vx: (Math.random() - 0.5) * 10, vy: -18 - Math.random() * 40, c: i % 2 ? "#bfe4ff" : "#ffffff", life: 800 + Math.random() * 500 }); ring(e.x, e.y + 8, 22, "#bfe4ff"); if (e.id === myId) { ArcAudio.sfx("raise"); say("Tu espíritu está en el cementerio. Buscá tu cuerpo para revivir entero.", "#bfe4ff"); } break;
+        case "elite": say("★ ¡Apareció una criatura dorada: " + e.name + "! Seguí la flecha dorada.", "#ffe27a"); ArcAudio.sfx("revive"); break;
+        case "die": deathFx(e); if (e.el) goldBurst(e.x, e.y); break;
         case "lvl": levelUp(e); break;
         case "claw": { const a = Math.atan2(e.dy, e.dx); for (let i = 0; i < 3; i++) { const o = (i - 1) * 4; P({ k: "slash", x: e.x - e.dy * o, y: e.y + e.dx * o, a, life: 260 }); } burst(e.x, e.y, "#ffffff", 5, 30); break; }
         case "shape": burst(e.x, e.y, "#7aff8a", 14, 40); ring(e.x, e.y, 14, "#7aff8a"); break;
@@ -206,8 +242,45 @@
         case "chat": say(e.n + ": " + e.text, "#ffffff"); break;
         case "shield": ring(e.x, e.y, 14, s.glow); break;
         case "resp": burst(e.x, e.y, "#ffffff", 10, 30); break;
+        case "duelreq": duelUi.ask(e); break;
+        case "coin": num(e.x, e.y - 6, "+" + e.a + " oro", "#ffe27a"); for (let i = 0; i < 9; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 8, y: e.y, vx: (Math.random() - 0.5) * 24, vy: -20 - Math.random() * 34, c: i % 2 ? "#ffe27a" : "#fff6c0", life: 380 + Math.random() * 260 }); ArcAudio.sfx("click"); break;
+        case "special": { const c = D.SCHOOLS[e.s]; num(e.x, e.y - 30, "¡" + e.n + "!", c.glow); ring(e.x, e.y, 20, c.color); ring(e.x, e.y, Math.max(34, e.r), c.glow); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; P({ k: "dot", x: e.x + Math.cos(a) * 30, y: e.y - 8 + Math.sin(a) * 20, vx: -Math.cos(a) * 36, vy: -Math.sin(a) * 24, c: i % 2 ? c.color : c.glow, life: e.dur * 1000 }); } say("¡Un monstruo usa " + e.n + "!", c.glow); shakeUntil = now() + 250; shakeAmp = 1.2; break; }
+        case "rage": ring(e.x, e.y + 6, e.r, "#ff4030"); ring(e.x, e.y + 6, e.r * 0.6, "#ff8a40"); break;
+        case "bless": { const c = ArcPixel.AURA[e.s]; for (let i = 0; i < 3; i++) ring(e.x, e.y + 16, 10 + i * 9, c[i]); for (let i = 0; i < 30; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 18, y: e.y + 14, vx: (Math.random() - 0.5) * 16, vy: -20 - Math.random() * 55, c: c[i % 3], life: 600 + Math.random() * 700 }); if (e.id === myId) { num(e.x, e.y - 14, "+" + e.n, c[1]); say("✦ " + e.name + (e.n === 5 ? " ¡empieza a brillar!" : e.n === D.MAX_PLUS ? " ¡brillo máximo!" : ""), c[1]); } break; }
       }
     }
+  }
+
+  function goldBurst(x, y) {                                // el dorado estalla en monedas y luz
+    P({ k: "beam", x, y: y + 6, life: 1300 }); ring(x, y, 30, "#ffe27a"); ring(x, y, 52, "#ffb800");
+    for (let i = 0; i < 40; i++) P({ k: "dot", x, y: y - 8, vx: (Math.random() - 0.5) * 110, vy: -30 - Math.random() * 80, gy: 150, c: ["#ffe27a", "#ffb800", "#fff6c0"][i % 3], life: 800 + Math.random() * 600 });
+    shakeUntil = now() + 300; shakeAmp = 2; ArcAudio.sfx("win");
+  }
+  function sparkles(px, py, w, h, t) {
+    ArcScenery.light(g, "#ffd21a", px, py - h / 2, h * 0.8 + 8, 0.3 + 0.08 * Math.sin(t / 200));
+    g.save();
+    for (let i = 0; i < 7; i++) {
+      const ph = (t / 700 + hsh(i, 41)) % 1, r = Math.sin(ph * Math.PI) * 3, x = Math.round(px + (hsh(i, 42) - 0.5) * (w + 14)), yy = Math.round(py - hsh(i, 43) * (h + 8));
+      g.fillStyle = i % 2 ? "#fff6c0" : "#ffd21a"; g.fillRect(x - r, yy, r * 2 + 1, 1); g.fillRect(x, yy - r, 1, r * 2 + 1);
+    }
+    g.restore();
+  }
+  // barra sobre la cabeza del mago que esta cargando un poder
+  function headCharge(c, px, topY, t) {
+    const k = Math.max(0, Math.min(1, (t - c.t0) / (c.dur * 1000))), s = D.SCHOOLS[c.s], sp = D.SPELLS[c.s][c.sl], w = 40, x = px - w / 2;
+    g.fillStyle = "#000"; g.fillRect(x - 2, topY - 2, w + 4, 9); g.fillStyle = s.glow; g.fillRect(x - 1, topY - 1, w + 2, 7); g.fillStyle = "#1a1226"; g.fillRect(x, topY, w, 5);
+    g.fillStyle = s.color; g.fillRect(x, topY, w * k, 5); g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(x, topY, w * k, 1.5);
+    if (k > 0 && k < 1) { g.fillStyle = "#fff"; g.fillRect(x + w * k - 1, topY - 1, 2, 7); }
+    label(sp.n + "…", px, topY - 4, s.glow, 11);
+  }
+  // barra grande de tu propio poder, encima de los botones
+  function castBar(t) {
+    const box = $("castBar"), c = S && S.you.chg && !S.you.dead ? chg.get(S.you.id) : null;
+    if (!c) { box.hidden = true; return; }
+    const k = Math.max(0, Math.min(1, (t - c.t0) / (c.dur * 1000))), s = D.SCHOOLS[c.s];
+    box.hidden = false; box.style.setProperty("--c", s.color); box.style.setProperty("--g", s.glow);
+    box.querySelector("b").textContent = D.SPELLS[c.s][c.sl].n; box.querySelector("em").textContent = Math.max(0, c.dur * (1 - k)).toFixed(1) + " s"; box.querySelector("i").style.width = 100 * k + "%";
+    box.classList.toggle("full", k > 0.85);
   }
 
   // cada escuela deja una muerte distinta: fuego reduce a cenizas, hielo congela y estalla, oscuridad absorbe el alma, luz se disuelve en luz, druida florece
@@ -240,7 +313,7 @@
   function drawCorpse(c, px0, py0, t) {
     g.save(); g.translate(Math.round(px0), Math.round(py0)); g.scale(1.4, 1.4); const px = 0, py = 0;
     const F = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(Math.round(px + x), Math.round(py + y), w, h); }, E = (col, x, y, rx, ry) => { g.fillStyle = col; g.beginPath(); g.ellipse(px + x, py + y, rx, ry, 0, 0, 7); g.fill(); };
-    switch (c.k) {
+    switch ((D.MOBS[c.k] || {}).base || c.k) {
       case "slime": E("#b0486a", 0, 0, 8, 3); E("#ff9ec0", 0, -0.5, 7, 2.4); E("#ffd0e0", -2, -1.2, 2.4, 0.9); F("#2a1018", -3, -1, 1, 1); F("#2a1018", 2, -1, 1, 1); F("#ffffff", 4, -2 - Math.round(Math.abs(Math.sin(t / 700))), 1, 1); break;
       case "zombi": E("rgba(0,0,0,.25)", 0, 1, 9, 2); F("#6a5a40", -6, -4, 11, 4); F("#8aa870", 5, -4, 4, 3); F("#8aa870", -9, -3, 3, 2); F("#3a4a30", 6, -5, 2, 1); F("#a04040", -2, -3, 2, 2); break;
       case "arana": E("rgba(0,0,0,.25)", 0, 1, 9, 2); E("#33233f", -1, -3, 6, 3); F("#c02a3a", -2, -4, 2, 2); for (const [x, y] of [[-8, -3], [-6, -6], [5, -6], [8, -3], [-8, 0], [8, 0]]) F("#2a1c34", x, y, 3, 1); break;
@@ -305,7 +378,7 @@
   const diffColor = d => d <= -5 ? "#a0a8a8" : d <= -2 ? "#7aff8a" : d <= 1 ? "#ffe27a" : d <= 3 ? "#ffa040" : "#ff5a4a";
   const diffWord = d => d <= -5 ? "trivial" : d <= -2 ? "fácil" : d <= 1 ? "parejo" : d <= 3 ? "difícil" : "muy peligroso";
   function hpNum(hp, max, x, y2) { L.push({ t: hp + "/" + max, x: x * sc, y: y2 * sc, c: "#fff", s: 10, a: 1, al: "left" }); }
-  const FXC = { aura: "#ff8a2a", burn: "#ff8a2a", poison: "#74d44e", slow: "#7fd8ff", root: "#8a6a3a", stun: "#ffe27a", curse: "#b36bff", haste: "#ffffff", hot: "#7aff8a" };
+  const FXC = { aura: "#ff8a2a", burn: "#ff8a2a", poison: "#74d44e", slow: "#7fd8ff", root: "#8a6a3a", stun: "#ffe27a", frozen: "#e8fbff", chill: "#7fd8ff", vines: "#74d44e", curse: "#b36bff", haste: "#ffffff", hot: "#7aff8a" };
   function fxIcons(list, x, y) { list.forEach((k, i) => { g.fillStyle = "#000"; g.fillRect(x - list.length * 2 + i * 4 - 0.5, y - 0.5, 4, 4); g.fillStyle = FXC[k] || "#fff"; g.fillRect(x - list.length * 2 + i * 4, y, 3, 3); }); }
   function nameColor(e, me) { if (me) return "#ffe27a"; if (mode === "team") return CLAN[e.team].c; if (mode === "dm") return "#ffd0d0"; return e.rel === 1 ? "#9affb0" : e.wait ? "#cfe8ff" : "#e8e8ff"; }
   // ---------- movimiento elastico: respirar, rebotar al caminar, estirarse al lanzar, flotar al cargar un poder ----------
@@ -346,8 +419,8 @@
   function mobElastic(m, id, t) {
     const off = hid(id); let ox = 0, oy = 0, sx = 1, sy = 1; const b = Math.sin(t / 420 + off);
     sy += b * 0.018; sx -= b * 0.012;
-    if (m.moving) { const w = Math.abs(Math.sin(t / (m.type === "slime" ? 120 : 160) + off)), land = 1 - w; if (m.type === "slime") { oy -= w * 3.4; sy *= 1 + (w - 0.5) * 0.12; sx *= 1 - (w - 0.5) * 0.1; } else { oy -= w * (m.type === "arana" || m.type === "gargola" ? 0.6 : 1.1); sy *= 1 - land * 0.025; } }
-    if (m.type === "gargola") oy -= 3 + Math.sin(t / 260 + off) * 1.6;
+    if (m.moving) { const w = Math.abs(Math.sin(t / ((D.MOBS[m.type].base || m.type) === "slime" ? 120 : 160) + off)), land = 1 - w; const kind = D.MOBS[m.type].base || m.type; if (kind === "slime") { oy -= w * 3.4; sy *= 1 + (w - 0.5) * 0.12; sx *= 1 - (w - 0.5) * 0.1; } else { oy -= w * (kind === "arana" || kind === "gargola" ? 0.6 : 1.1); sy *= 1 - land * 0.025; } }
+    if (["gargola", "murcielago", "fantasma", "ojo"].includes(D.MOBS[m.type].base || m.type)) oy -= 3 + Math.sin(t / 260 + off) * 1.6;
     return { ox, oy, sx, sy };
   }
   const chargeOf = (id, t, flag) => { const c = chg.get(id); if (!c) return null; if ((!flag && t - c.t0 > 400) || t - c.t0 > c.dur * 1000 + 800) { chg.delete(id); return null; } return c; };
@@ -370,7 +443,6 @@
         case "luz": for (let i = 0; i < 16; i++) { const h = hsh(i, 3), y2 = (tt * 30 * (0.6 + h) + i * 9) % 70; g.globalAlpha = 1 - y2 / 70; g.fillStyle = i % 2 ? "#fff6a0" : "#ffffff"; g.fillRect(px + (h - 0.5) * 30, py - 2 - y2, 2, 2); } g.globalAlpha = 0.5 + 0.5 * k; g.strokeStyle = "#ffe27a"; g.lineWidth = 1.4; g.beginPath(); g.ellipse(px, py - 46 - 6 * k, 7 + 6 * k, 2.6 + 1.6 * k, 0, 0, 7); g.stroke(); for (let i = 0; i < 6; i++) { const a = tt * 3 + i * 1.047; g.fillStyle = "#fff"; g.fillRect(px + Math.cos(a) * (9 + 6 * k) - 1, py - 46 - 6 * k + Math.sin(a) * 3, 2, 2); } break;
         case "druida": for (let i = 0; i < 14; i++) { const h = hsh(i, 4), a = tt * 3.6 + i * 0.9, r = 8 + (i % 4) * 3, y2 = (tt * 22 * (0.6 + h) + i * 11) % 50; g.globalAlpha = 1 - y2 / 60; g.fillStyle = i % 3 ? "#74d44e" : "#4aa040"; g.fillRect(px + Math.cos(a) * r, py - 2 - y2, 3, 1.6); g.fillRect(px + Math.cos(a) * r + 1, py - 1 - y2, 1, 2); } g.globalAlpha = 0.6; g.strokeStyle = "#4aa040"; g.lineWidth = 1.4; for (let i = 0; i < 5; i++) { const a = i * 1.257 + tt * 0.5, r = 14 + 6 * k; g.beginPath(); g.moveTo(px + Math.cos(a) * r, py + Math.sin(a) * r * 0.42); g.quadraticCurveTo(px + Math.cos(a) * r * 1.1, py - 8 * k, px + Math.cos(a + 0.4) * r * 0.9, py - 14 * k); g.stroke(); } break;
       }
-      g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(px - 13, py + 5, 26, 4); g.fillStyle = "#2a2234"; g.fillRect(px - 12, py + 6, 24, 2); g.fillStyle = s.glow; g.fillRect(px - 12, py + 6, 24 * k, 2);
     }
     g.restore();
   }
@@ -381,6 +453,68 @@
     shakeUntil = now() + 450; shakeAmp = e.id === myId ? 3.2 : 1.6;
     if (e.s === "luz" && e.id === myId) { $("flash").classList.remove("on"); void $("flash").offsetWidth; $("flash").classList.add("on"); }
   }
+  function shout(e) {                                       // el mago grita el nombre del poder: solo el tuyo, y el de tu rival en un duelo
+    const sp = D.SPELLS[e.s] && D.SPELLS[e.s][e.sl]; if (!sp || !S) return;
+    const mine = e.id === myId, rival = !mine && !!S.you.duel && S.players.some(p => p.id === e.id && p.duel === S.you.duel);
+    if (!mine && !rival) return;
+    ArcVoice.shout(e.s, sp.n, { id: e.id, slot: e.sl, mine, vol: mine ? 1 : 0.7 });
+  }
+  // estados que se ven: avisa cuando alguien queda congelado o atrapado, y cuando se libera
+  const status = new Map(), lastForm = new Map(), morph = new Map();
+  function statusOf(id, fx, x, y, h, t) {
+    let st = status.get(id); if (!st) { st = { frozen: 0, vines: 0, seen: t }; status.set(id, st); }
+    const stale = t - st.seen > 400; st.seen = t;
+    for (const k of ["frozen", "vines"]) {
+      const on = fx.includes(k);
+      if (on && !st[k]) {
+        st[k] = t;
+        if (k === "frozen") { num(x, y - h - 4, "¡Congelado!", "#bff0ff"); ring(x, y, 22, "#e8faff"); ring(x, y, 34, "#7fd8ff"); shards(x, y - h / 2, 14); ArcAudio.sfx("freeze"); }
+        else { ring(x, y, 20, "#74d44e"); ArcAudio.sfx("vines"); }
+      } else if (!on && st[k]) {
+        st[k] = 0; if (stale) continue;
+        if (k === "frozen") { shards(x, y - h / 2, 18); ArcAudio.sfx("thaw"); } else for (let i = 0; i < 10; i++) P({ k: "leaf", x: x + (rnd() - 0.5) * 16, y: y - rnd() * h * 0.6, vx: (rnd() - 0.5) * 26, vy: -10 - rnd() * 14, gy: 55, ph: rnd() * 6, c: i % 2 ? "#74d44e" : "#8a6a3a", life: 700 });
+      }
+    }
+    return st;
+  }
+  function shards(x, y, n) { for (let i = 0; i < n; i++) P({ k: "shard", x: x + (rnd() - 0.5) * 10, y: y + (rnd() - 0.5) * 12, vx: (rnd() - 0.5) * 90, vy: -20 - rnd() * 55, gy: 190, c: ["#dff8ff", "#7fd8ff", "#ffffff"][i % 3], life: 450 + rnd() * 350 }); }
+  // dibuja un cuerpo con sus estados encima. paint(ctx) dibuja solo el cuerpo.
+  function drawWithStatus(fx, st, px, py, w, h, t, paint, gold) {
+    const frozen = fx.includes("frozen"), burn = fx.includes("burn"), vine = fx.includes("vines") || fx.includes("root");
+    if (burn) ArcFx.flames(g, px, py, w, h, t, false);
+    if (vine) ArcFx.vines(g, px, py, w, h, t, st.vines ? t - st.vines : 999, false);
+    const big = h > 44 || w > 40;
+    if (frozen) ArcFx.tinted(g, px, py, paint, { big, color: "#79d8ff", a: 0.68, outline: "#e8fbff" });
+    else if (fx.includes("chill")) ArcFx.tinted(g, px, py, paint, { big, color: "#79d8ff", a: 0.45, outline: "#8fe4ff" });
+    else if (burn) ArcFx.tinted(g, px, py, paint, { big, color: "#ff6a10", a: 0.28 + 0.18 * Math.sin(t / 60), outline: "#ffb030" });
+    else if (gold) ArcFx.tinted(g, px, py, paint, { big, color: "#ffc81a", a: 0.55 + 0.1 * Math.sin(t / 220), outline: "#fff3a0" });
+    else paint(g);
+    if (vine) ArcFx.vines(g, px, py, w, h, t, st.vines ? t - st.vines : 999, true);
+    if (burn) { ArcFx.flames(g, px, py, w, h, t, true); ArcScenery.light(g, "#ff8a20", px, py - h / 2, h * 0.9, 0.22); }
+    if (frozen) ArcFx.ice(g, px, py, w, h, t, st.frozen ? t - st.frozen : 999);
+    else if (fx.includes("chill")) ArcFx.chill(g, px, py, w, h, t);
+  }
+  // transicion del druida: la forma vieja se envuelve en hojas, se vuelve luz y de ahi nace la nueva
+  function leafSwirl(px, py, k, t, front) {
+    const R = 22 * Math.sin(Math.PI * Math.min(1, k * 0.9 + 0.08));
+    g.save();
+    for (let i = 0; i < 22; i++) {
+      const a = t / 90 + i * 0.857, isFront = Math.sin(a) > 0; if (isFront !== front) continue;
+      const y = py - ((i / 22 * 40 + t / 14) % 40), x = px + Math.cos(a) * R * (1 - (i % 3) * 0.14);
+      g.save(); g.translate(x, y + Math.sin(a) * 5); g.rotate(a * 2); g.fillStyle = i % 4 === 0 ? "#d0ffb0" : i % 2 ? "#74d44e" : "#3f9a30"; g.beginPath(); g.ellipse(0, 0, 3.6, 1.8, 0, 0, 7); g.fill(); g.restore();
+    }
+    g.restore();
+  }
+  function drawMorph(m, px, py, t, paintForm) {
+    const k = Math.min(1, (t - m.t0) / ArcForms.DUR);
+    ArcScenery.light(g, "#a8ff70", px, py - 16, 46, 0.55 * Math.sin(Math.PI * k));
+    leafSwirl(px, py, k, t, false);
+    if (k < 0.45) { const u = k / 0.45; ArcFx.tinted(g, px, py, c => paintForm(c, m.from), { big: true, color: "#e0ffc0", a: u, outline: "#74d44e", sx: Math.max(0.12, (1 - u * 0.75) * (0.8 + 0.2 * Math.cos(u * u * 22))), sy: 1 + u * 0.18 }); }
+    else { const u = (k - 0.45) / 0.55, b = u - 1, pop = 1 + 2.7 * b * b * b + 1.7 * b * b; ArcFx.tinted(g, px, py, c => paintForm(c, m.to), { big: true, color: "#e0ffc0", a: 1 - u, outline: u < 0.8 ? "#d0ffb0" : null, sx: Math.max(0.12, pop), sy: Math.max(0.12, pop) }); }
+    if (!m.popped && k >= 0.45) { m.popped = true; const x = px + cam.x, y = py + cam.y; ring(x, y - 14, 30, "#d0ffb0"); ring(x, y - 14, 44, "#74d44e"); for (let i = 0; i < 20; i++) { const a = rnd() * 6.28; P({ k: "leaf", x, y: y - 14, vx: Math.cos(a) * (30 + rnd() * 40), vy: Math.sin(a) * (22 + rnd() * 26) - 14, gy: 45, ph: rnd() * 6, c: i % 2 ? "#74d44e" : "#d0ffb0", life: 700 + rnd() * 400 }); } }
+    leafSwirl(px, py, k, t, true);
+    if (k >= 1) morph.delete(m.id);
+  }
   const SIDES = [["up", 0, -1], ["down", 0, 1], ["left", -1, 0], ["right", 1, 0]];
   const tAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) ? 1 : map.t[ty * map.w + tx];
   function terrainExtras(v, tx, ty, px, py, t) {             // espuma en la orilla, pasto sobre el camino, adornos, antorchas
@@ -388,17 +522,20 @@
     if (v === 2) { for (const [n, dx, dy] of SIDES) { const o = tAt(tx + dx, ty + dy); if (o !== 2 && o !== 1) g.drawImage(E2.foam[n], px, py); } }
     else if (v === 0 || v === 6) {
       for (const [n, dx, dy] of SIDES) if (tAt(tx + dx, ty + dy) === 2) g.drawImage(E2.shore[n], px, py);
-      if (v === 0 && map.kind === "over") { const h = D.hash2(tx, ty, 17); if (h < 0.03) g.drawImage(T.deco.rock, px, py); else if (h < 0.055) g.drawImage(T.deco.mush, px, py); else if (h < 0.13) g.drawImage(T.deco.tuft[h < 0.09 ? 0 : 1], px, py); else if (h < 0.15) g.drawImage(T.deco.bloom, px, py); }
+      if (v === 0 && map.kind === "over") { const h = D.hash2(tx, ty, 17); if (h < 0.01) g.drawImage(T.deco.rock, px, py); else if (h < 0.055) g.drawImage(T.deco.mush, px, py); else if (h < 0.13) g.drawImage(T.deco.tuft[h < 0.09 ? 0 : 1], px, py); else if (h < 0.15) g.drawImage(T.deco.bloom, px, py); }
     }
     else if (v === 3) { for (const [n, dx, dy] of SIDES) { const o = tAt(tx + dx, ty + dy); if (o === 0 || o === 6) g.drawImage(E2.grass[n], px, py); } }
     else if (v === 8) { if (tAt(tx, ty - 1) === 9) g.drawImage(E2.wall, px, py); }
     else if (v === 12) { const h = D.hash2(tx, ty, 19); if (h < 0.022) g.drawImage(T.ashDeco[0], px, py); else if (h < 0.036) g.drawImage(T.ashDeco[1], px, py); else if (h < 0.07) g.drawImage(T.ashDeco[2], px, py); }
     else if (v === 9) { if (tAt(tx, ty + 1) === 8 && D.hash2(tx, ty, 41) > 0.8) g.drawImage(T.torch[Math.floor(t / 130) % 3], px, py); }
   }
+  const zoneName = z => D.ZONES[z].name + " (Nv " + D.ZONES[z].lv + ")";
+  const duelUi = ArcDuel.ui(c => { if (net) net.send(c); });
+  const social = ArcSocial.ui(c => { if (net) net.send(c); });
   function draw(t, dt) {
     g.setTransform(RES, 0, 0, RES, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = "#101810"; g.fillRect(0, 0, VW, VH); L = [];
     if (!S || !map) { lc.clearRect(0, 0, lbl.width, lbl.height); return; }
-    const y = S.you, me = smooth("me", y.x, y.y, dt), dun = map.kind === "dun" || map.kind === "wild";
+    const y = S.you, me = smooth("me", y.x, y.y, dt), dun = ["dun", "wild", "swamp", "cave", "grave", "abyss"].includes(map.kind);
     cam.x = Math.round(clamp(me.x - VW / 2, 0, map.w * TS - VW)); cam.y = Math.round(clamp(me.y - VH / 2, 0, map.h * TS - VH));
     if (shakeUntil > t) { const a = shakeAmp * (shakeUntil - t) / 450; cam.x += Math.round((rnd() - 0.5) * 2 * a); cam.y += Math.round((rnd() - 0.5) * 2 * a); }
     const x0 = Math.floor(cam.x / TS), x1 = Math.ceil((cam.x + VW) / TS), y0 = Math.floor(cam.y / TS), y1 = Math.ceil((cam.y + VH) / TS), wf = Math.floor(t / 500) % 2;
@@ -406,15 +543,19 @@
       if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) continue;
       const v = map.t[ty * map.w + tx], px = tx * TS - cam.x, py = ty * TS - cam.y;
       let im; if (v === 0) im = T.grass[Math.floor(D.hash2(tx, ty, 3) * 3)]; else if (v === 1) im = T.tree[Math.floor(D.hash2(tx, ty, 9) * 3)]; else if (v === 2) im = T.water[wf]; else if (v === 3) im = T.path; else if (v === 4) im = T.floor[Math.floor(D.hash2(tx, ty, 2) * 3)]; else if (v === 5) im = T.fence; else if (v === 6) im = T.flower[(tx + ty) & 1]; else if (v === 7) im = T.statue;
-      else if (v === 8) im = T.dfloor[(tx * 7 + ty * 3) & 1]; else if (v === 9) im = T.dwall; else if (v === 10) im = T.portal[Math.floor(t / 180) % 3]; else if (v === 12) im = T.ash[Math.floor(D.hash2(tx, ty, 6) * 3)]; else if (v === 13) im = T.deadtree; else if (v === 14) im = T.lava[wf]; else if (v === 15) im = T.boulder; else im = T.crystal;
+      else if (v === 8) im = T.dfloor[(tx * 7 + ty * 3) & 1]; else if (v === 9) im = T.dwall; else if (v === 10) im = T.portal[Math.floor(t / 180) % 3]; else if (v === 12) im = T.ash[Math.floor(D.hash2(tx, ty, 6) * 3)]; else if (v === 13) im = T.deadtree; else if (v === 14) im = T.lava[wf]; else if (v === 15) im = T.boulder; else if (v === 16) im = T.snow[Math.floor(D.hash2(tx, ty, 6) * 3)]; else if (v === 17) im = T.pine; else if (v === 18) im = T.ice[wf]; else if (v === 19) im = T.swamp[Math.floor(D.hash2(tx, ty, 6) * 3)]; else if (v === 20) im = T.swtree; else if (v === 21) im = T.bog[wf]; else if (v >= 22 && v <= 36) { const th = T.themes[Math.floor((v - 22) / 3)], k = (v - 22) % 3; im = k === 0 ? th.floor[Math.floor(D.hash2(tx, ty, 6) * 3)] : k === 1 ? th.wall : th.liquid[wf]; } else im = T.crystal;
+      if (ArcScenery.tall(v)) im = ArcScenery.floorFor(T, v, tx, ty);
       g.drawImage(im, px, py);
-      terrainExtras(v, tx, ty, px, py, t);
+      if (!ArcScenery.tall(v)) terrainExtras(v, tx, ty, px, py, t);
+      ArcScenery.ground(g, v, tx, ty, px, py, t, tAt);
     }
-    for (const [pt, txt, col] of [[map.portal, map.kind === "over" ? "Mazmorra" : "Volver", "#cfa8ff"], [map.portal2, "Tierras Malditas (Nv 8-15)", "#ff9a6a"]]) if (pt && pt.x > cam.x - 40 && pt.x < cam.x + VW + 40 && pt.y > cam.y - 20 && pt.y < cam.y + VH + 20) label(txt, pt.x - cam.x, pt.y - cam.y - 14, col, 11);
+    for (const d of S.duels || []) ArcDuel.floor(g, d, cam, t);
+    for (const [pt, txt, col] of [[map.portal, map.kind === "over" ? "Mazmorra" : "Volver", "#cfa8ff"], [map.portal2, zoneName(2), "#ff9a6a"], ...(map.gates || []).map(q => [q, zoneName(q.z), q.z === 3 ? "#bfeaff" : "#a8e070"])]) if (pt && pt.x > cam.x - 40 && pt.x < cam.x + VW + 40 && pt.y > cam.y - 20 && pt.y < cam.y + VH + 20) label(txt, pt.x - cam.x, pt.y - cam.y - 14, col, 11);
     for (const z of S.zones) { const c = D.SCHOOLS[z.s].color, k = 1 - z.left / Math.max(0.1, z.total); g.save(); g.globalAlpha = 0.12 + 0.25 * k; g.fillStyle = c; g.beginPath(); g.arc(z.x - cam.x, z.y - cam.y, z.r, 0, 7); g.fill(); g.globalAlpha = 0.8; g.strokeStyle = c; g.setLineDash([3, 3]); g.stroke(); g.restore(); }
     for (const r of S.rains || []) { g.save(); g.globalAlpha = 0.16; g.fillStyle = "#fff6a0"; g.beginPath(); g.arc(r.x - cam.x, r.y - cam.y, r.r, 0, 7); g.fill(); g.globalAlpha = 0.7; g.strokeStyle = "#fff6a0"; g.setLineDash([2, 3]); g.stroke(); g.setLineDash([]); g.fillStyle = "#fffbd0"; for (let i = 0; i < 14; i++) { const a = i * 2.4, rr = Math.sqrt((i + 1) / 14) * r.r * 0.9, dy = (t / 7 + i * 29) % 26; g.fillRect(r.x - cam.x + Math.cos(a) * rr, r.y - cam.y + Math.sin(a) * rr * 0.8 - 14 + dy, 1, 3); } g.restore(); }
     for (const c of S.corpses || []) drawCorpse(c, c.x - cam.x, c.y - cam.y, t);
     for (const d of S.drops) {                                  // objetos en el suelo: brillo segun rareza, sombra, destellos y nombre al acercarte
+      if (d.gold) { const px = Math.round(d.x - cam.x), gy = Math.round(d.y - cam.y), hv = hover && hover.id === d.id; ArcScenery.coins(g, d, px, gy, t, hv); if (hv || (TOUCH && Math.hypot(d.x - y.x, d.y - y.y) < 40)) label(d.gold + " de oro", px, gy - 10, "#ffe27a", 10); continue; }
       const rc = RAR[d.rar].c, bob = Math.sin(t / 250 + d.x) * 1.5, px = Math.round(d.x - cam.x), gy = Math.round(d.y - cam.y), pulse = 0.5 + 0.5 * Math.sin(t / 220 + d.x);
       const ic = ArcRender.itemIcon(d.slot, D.itemColor(d, y.school), rc, y.school, d.ci), iw = 30, ih = 30, top = gy + 3 + bob - ih;
       g.save();
@@ -429,19 +570,47 @@
     const ents = [];
     for (const m of S.mobs) ents.push({ k: "mob", e: m, y: m.y });
     for (const p of S.players) ents.push({ k: "pl", e: p, y: p.dead ? p.y - 100 : p.y });
-    ents.push({ k: "me", e: y, y: y.dead ? me.y - 100 : me.y });
+    ents.push({ k: "me", e: y, y: y.dead && !y.ghost ? me.y - 100 : me.y });
+    if (y.body) ents.push({ k: "body", y: y.body.y - 100 });
+    for (const q of S.graves || []) if (q.x > cam.x - 60 && q.x < cam.x + VW + 60 && q.y > cam.y - 40 && q.y < cam.y + VH + 50) ents.push({ k: "grave", x: q.x, y: q.y - 18 });
+    for (let ty = Math.max(0, y0); ty < Math.min(map.h, y1 + 3); ty++) for (let tx = Math.max(0, x0 - 1); tx < Math.min(map.w, x1 + 1); tx++) { const v = map.t[ty * map.w + tx]; if (ArcScenery.tall(v)) ents.push({ k: "tall", v, tx, ty, y: (ty + 1) * TS - 3 }); }
+    for (const [name, x, yy] of ArcScenery.baseProps(map)) ents.push({ k: "prop", name, x, y: yy });
     ents.sort((a, b) => a.y - b.y);
     for (const o of ents) {
+      if (o.k === "grave") { const gy = o.y + 18; ArcFx.graveyard(g, o.x - cam.x, gy - cam.y, t); if (Math.hypot(o.x - y.x, gy - y.y) < 90) label("Cementerio", o.x - cam.x, gy - cam.y - 40, "#cfd8ff", 11); continue; }
+      if (o.k === "body") { drawBody(y, t); continue; }
+      if (o.k === "tall") { ArcScenery.obstacle(g, o.v, o.tx, o.ty, cam, t, y.dead ? null : me); continue; }
+      if (o.k === "prop") { ArcScenery.drawProp(g, o.name, o.x, o.y, cam, t); if (o.name === "stall") label("Mercader", o.x - cam.x, o.y - cam.y - 44, "#8ae0ff", 11); continue; }
       const e = o.e, id = o.k === "me" ? "me" : e.id, d = o.k === "me" ? me : smooth(id, e.x, e.y, dt), px = Math.round(d.x - cam.x), py = Math.round(d.y - cam.y), fr = e.moving && Math.floor(t / 150) % 2 ? 1 : 0;
+      if (o.k === "me" && y.ghost) {                                          // tu espiritu: transparente y flotando
+        const bob = Math.sin(t / 330) * 2.5 - 4;
+        ArcScenery.light(g, "#bfe4ff", px, py - 18 + bob, 30, 0.5);     // halo suave; el cuerpo se ve a traves
+        ArcFx.tinted(g, px, py + bob, c => ArcPixel.draw(c, e.school, e.look, e.vis, { x: px, y: py + bob, dir: e.dir, t, moving: false }), { color: "#bfe4ff", a: 0.42, alpha: 0.62 + 0.08 * Math.sin(t / 200) });
+        if (Math.random() < 0.15) P({ k: "dot", x: d.x + (Math.random() - 0.5) * 14, y: d.y - 4, vx: 0, vy: -12 - Math.random() * 10, c: "#dff0ff", life: 700 });
+        label(e.name + " (espíritu)", px, py - 46 + bob, "#dff0ff"); continue;
+      }
       if (o.k !== "mob" && mode === "team") { g.save(); g.strokeStyle = CLAN[e.team].c; g.globalAlpha = 0.9; g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, py, 8, 3.4, 0, 0, 7); g.stroke(); g.restore(); }
       g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, o.k === "mob" ? (e.type === "boss" ? 16 : Math.max(8, ArcRender.mob(e.type, 0).width / 3)) : 9, 3.2, 0, 0, 7); g.fill();
       if (o.k === "mob") {
-        const im = ArcRender.mob(e.type, fr, e.ak), W2 = im.width, H2 = im.height, boss = e.type === "boss", mineM = e.own === myId, minion = !!e.own; const me2 = mobElastic(e, id, t); g.save(); g.translate(px + me2.ox, py + me2.oy); g.scale(me2.sx, me2.sy); g.translate(-px, -py); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -W2 / 2, py - H2 + 1); } else g.drawImage(im, px - W2 / 2, py - H2 + 1); g.restore();
-        const bw = boss ? 30 : 20, md = D.MOBS[e.type], dl = md.lvl - y.lvl; bar(px - bw / 2, py - H2 - 4, bw, e.hp / e.maxhp, boss ? "#c040ff" : minion ? "#5ad05a" : "#d04040"); hpNum(e.hp, e.maxhp, px + bw / 2 + 3, py - H2 - 1);
-        label(minion ? (mineM ? "Tu esbirro" : "Esbirro") : "Nv " + md.lvl + " " + md.n + (dl >= 4 ? " ☠" : ""), px, py - H2 - 8, boss ? "#f0c0ff" : minion ? "#b8f0b8" : diffColor(dl)); fxIcons(e.fx, px, py - H2 - 15);
+        const stiff = e.fx.includes("frozen"), im = ArcRender.mob(e.type, stiff ? 0 : fr, stiff ? 0 : e.ak), W2 = im.width, H2 = im.height, boss = e.type === "boss", mineM = e.own === myId, minion = !!e.own; const me2 = stiff ? { ox: 0, oy: 0, sx: 1, sy: 1 } : mobElastic(e, id, t);
+        const st = statusOf(id, e.fx, e.x, e.y, H2, t);
+        const big = e.el ? 1.25 : 1;
+        drawWithStatus(e.fx, st, px, py, Math.min(W2, H2 * 1.1) * 0.8 * big, H2 * 0.9 * big, t, c => { c.save(); c.translate(px + me2.ox, py + me2.oy); c.scale(me2.sx * big, me2.sy * big); c.translate(-px, -py); if (e.dir === "left") { c.translate(px, 0); c.scale(-1, 1); c.drawImage(im, -W2 / 2, py - H2 + 1); } else c.drawImage(im, px - W2 / 2, py - H2 + 1); c.restore(); }, e.el);
+        if (e.el) sparkles(px, py, W2 * big, H2 * big, t);
+        const lift = e.el ? Math.round(H2 * 0.25) : 0, bw = boss || e.el ? 30 : 20, md = D.MOBS[e.type], dl = md.lvl - y.lvl; bar(px - bw / 2, py - H2 - 4 - lift, bw, e.hp / e.maxhp, e.el ? "#ffc41a" : boss ? "#c040ff" : minion ? "#5ad05a" : "#d04040"); hpNum(e.hp, e.maxhp, px + bw / 2 + 3, py - H2 - 1 - lift);
+        if (e.rage) ArcScenery.light(g, "#ff3020", px, py - H2 / 2, H2 * 0.75, 0.35);
+        if (e.casting) { ArcScenery.light(g, "#ffe27a", px, py - H2 / 2, H2 * 0.8, 0.3 + 0.3 * Math.sin(t / 60)); label("❗", px, py - H2 - 26, "#ffe27a", 16); }
+        label(minion ? (mineM ? "Tu esbirro" : "Esbirro") : "Nv " + md.lvl + " " + md.n + (dl >= 4 ? " ☠" : ""), px, py - H2 - 8 - lift, boss ? "#f0c0ff" : minion ? "#b8f0b8" : diffColor(dl)); if (e.el) label("★ DORADO ★", px, py - H2 - 20 - lift, "#ffd21a", 13); fxIcons(e.fx, px, py - H2 - 15 - lift - (e.el ? 9 : 0));
       } else {
-        const s = D.SCHOOLS[e.school], dim = o.k === "me" ? y.invl > 0 : !!e.inv;
+        const s = D.SCHOOLS[e.school], dim = o.k === "me" ? y.invl > 0 && !y.duel : !!e.inv && !e.duel;
+        if (e.ko) { ArcPixel.draw(g, e.school, e.look, e.vis, { x: px, y: py - 2, dir: "down", t, dead: true }); label(e.name, px, py - 20, "#c8c0d8"); continue; }
+        if (e.dance) { ArcDuel.dance(g, e, px, py, t); label("¡" + e.name + " gana!", px, py - ArcPixel.TOP - 14, "#ffe27a"); continue; }
         const pup = ArcPixel.has(e.school) && !e.form;
+        if (e.dead || e.ko) { const did = o.k === "me" ? y.id : e.id; lastForm.set(did, 0); morph.delete(did); status.delete(did); }
+        if (mode === "coop" && !e.dead) {
+          if (o.k === "pl" && social.selected === e.id) ArcSocial.marker(g, px, py, t);
+          if (o.k === "me" ? !!S.party : e.rel === 1) ArcSocial.flag(g, px, py, t);
+        }
         if (e.dead && pup) { ArcPixel.draw(g, e.school, e.look, e.vis, { x: px, y: py - 2, dir: e.dir, t, dead: true, }); g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 18 + Math.round(Math.sin(t / 300) * 2), 2, 2); label(e.name + " (caído)", px, py - 20, "#d8b0ff"); continue; }
         if (e.dead) {                                                           // el mago caido queda tendido en el suelo
           g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; { const im = ArcRender.wizard(e.school, e.vis, "down", 0, 0), iw = im.gw || im.width, ih = im.gh || im.height; g.drawImage(im, -iw / 2, -ih / 2, iw, ih); } g.restore();
@@ -449,17 +618,34 @@
           label(e.name + " (caído)", px, py - 14, "#d8b0ff"); continue;
         }
         const cid = o.k === "me" ? y.id : e.id, cs = chargeOf(cid, t, o.k === "me" ? !!y.chg : !!e.ch); if (cs) drawCharge(cs, px, py, t, false);
-        const el = elastic(e, cid, t, cs); g.save(); g.translate(px + el.ox, py + el.oy); g.transform(1, 0, -el.lean, 1, 0, 0); g.scale(el.sx, el.sy); g.translate(-px, -py);
-        if (dim) g.globalAlpha = 0.55 + 0.25 * Math.sin(t / 80);
-        if (e.form) { const im = ArcRender.beast(e.form, fr); if (e.dir === "left") { g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, -im.width / 2, py - im.height + 1); } else g.drawImage(im, px - im.width / 2, py - im.height + 1); }
-        else if (pup) { if (e.moving && !cs) dustStep(cid, e, px, py, t); ArcPixel.draw(g, e.school, e.look, e.vis, { x: px, y: py, dir: e.dir, t, moving: e.moving && !cs, cast: e.cast || !!cs }); if (e.cast && (o.k === "me")) { /* brillo de lanzamiento lo da el baston */ } }
-        else { const bobY = e.moving || e.cast ? 0 : (Math.floor(t / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1); { const im = ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast || !!cs, e.moving && !cs); g.drawImage(im, px - (im.ax || 13), py - (im.ay || 41) + (im.ax ? 0 : bobY), im.gw || im.width, im.gh || im.height); } ambient(e, px, py, dt); } g.restore(); if (cs) drawCharge(cs, px, py, t, true);
+        const stiff = e.fx.includes("frozen"), form = e.form || 0, had = lastForm.get(cid);
+        if (had !== undefined && had !== form) morph.set(cid, { id: cid, t0: t, from: had, to: form });
+        lastForm.set(cid, form);
+        const st = statusOf(cid, e.fx, o.k === "me" ? y.x : e.x, o.k === "me" ? y.y : e.y, 34, t), at = stiff && st.frozen ? st.frozen : t, walking = e.moving && !cs && !stiff;
+        const el = stiff ? { ox: 0, oy: 0, sx: 1, sy: 1, lean: 0 } : elastic(e, cid, t, cs);
+        const paintForm = (c, fm) => {
+          c.save();
+          if (dim) c.globalAlpha = 0.55 + 0.25 * Math.sin(t / 80);
+          if (fm) ArcForms.draw(c, fm, { id: cid, x: px, y: py, dir: e.dir, t: at, moving: walking, attack: !!e.cast && !stiff });
+          else {
+            c.translate(px + el.ox, py + el.oy); c.transform(1, 0, -el.lean, 1, 0, 0); c.scale(el.sx, el.sy); c.translate(-px, -py);
+            if (ArcPixel.has(e.school)) ArcPixel.draw(c, e.school, e.look, e.vis, { x: px, y: py, dir: e.dir, t: at, moving: walking, cast: e.cast || !!cs });
+            else { const bobY = e.moving || e.cast ? 0 : (Math.floor(at / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1), im = ArcRender.wizard(e.school, e.vis, e.dir, stiff ? 0 : fr, e.cast || !!cs, walking); c.drawImage(im, px - (im.ax || 13), py - (im.ay || 41) + (im.ax ? 0 : bobY), im.gw || im.width, im.gh || im.height); }
+          }
+          c.restore();
+        };
+        if (pup && walking) dustStep(cid, e, px, py, t);
+        const mm = morph.get(cid), sz = form ? ArcForms.size(form) : { w: 18, h: 34 };
+        if (mm) drawMorph(mm, px, py, t, paintForm);
+        else { drawWithStatus(e.fx, st, px, py, sz.w, sz.h, t, c => paintForm(c, form)); if (!form && !ArcPixel.has(e.school)) ambient(e, px, py, dt); }
+        if (cs) drawCharge(cs, px, py, t, true);
         if (e.sh) { g.save(); g.strokeStyle = s.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
         const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp, ally = o.k === "me" || mode === "coop" || (mode === "team" && e.team === y.team);
-        const wimg = e.form || pup ? null : ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving), top = e.form ? ArcRender.beast(e.form, 0).height + 4 : pup ? ArcPixel.TOP : (wimg.gh ? wimg.gh - 3 : 46); bar(px - 10, py - top, 20, hp, ally ? "#5ad05a" : "#d04040"); hpNum(o.k === "me" ? y.hp : e.hp, o.k === "me" ? y.maxhp : e.maxhp, px + 13, py - top + 3); label((o.k === "me" || mode !== "coop" ? "" : "Nv " + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9);
+        const wimg = e.form || pup ? null : ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving), top = e.form ? ArcForms.size(e.form).h + 6 : pup ? ArcPixel.TOP : (wimg.gh ? wimg.gh - 3 : 46); bar(px - 10, py - top, 20, hp, ally ? "#5ad05a" : "#d04040"); hpNum(o.k === "me" ? y.hp : e.hp, o.k === "me" ? y.maxhp : e.maxhp, px + 13, py - top + 3); label((o.k === "me" || mode !== "coop" ? "" : "Nv " + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9); if (cs && (o.k === "me" ? y.chg : e.ch)) headCharge(cs, px, py - top - 18, t);
       }
     }
-    for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }
+    for (const d of S.duels || []) ArcDuel.front(g, d, cam, t);
+    for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; if (q.b) { ArcFx.basic(g, q.s, px, py, q.a, q.d, t + q.id * 137); continue; } g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }
     const tn = now();
     parts = parts.filter(p => tn - p.t0 < p.life);
     for (const p of parts) {
@@ -468,6 +654,8 @@
       if (p.k === "dot") { g.fillStyle = p.c; g.fillRect(px, py, 2, 2); }
       else if (p.k === "dust") { const z = 2 + Math.floor(k * 3); g.globalAlpha = 0.6 * (1 - k); g.fillStyle = p.c; g.fillRect(Math.round(px - z / 2), Math.round(py - z / 2), z, z); }
       else if (p.k === "ghost") drawGhost(p, k, px, py);
+      else if (p.k === "golpe") ArcFx.impact(g, p.s, px, py, p.a, k);
+      else if (p.k === "erupt") { g.globalAlpha = 1; ArcFx.eruption(g, px, py, p.r, p.s, k, tn); }
       else if (p.k === "shard") { g.fillStyle = p.c; g.fillRect(px, py, 3, 2); g.fillRect(px + 1, py + 2, 1, 2); }
       else if (p.k === "leaf") { g.fillStyle = p.c; g.fillRect(px + Math.sin(dts * 6 + p.ph) * 2.5, py, 2, 1); g.fillRect(px + Math.sin(dts * 6 + p.ph) * 2.5 + 1, py + 1, 1, 1); }
       else if (p.k === "flower") { g.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25; g.fillStyle = "#3a8a30"; g.fillRect(px, py - 3, 1, 3); g.fillStyle = p.c; g.fillRect(px - 1, py - 5, 3, 1); g.fillRect(px, py - 6, 1, 3); g.fillStyle = "#fff"; g.fillRect(px, py - 5, 1, 1); }
@@ -478,39 +666,55 @@
       g.restore();
     }
     if (TOUCH && S && !S.you.dead) drawAim(t);
-    const vg = g.createRadialGradient(VW / 2, VH / 2, dun ? 70 : 110, VW / 2, VH / 2, 250); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, dun ? "rgba(10,0,24,.6)" : "rgba(0,0,20,.35)"); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
+    ArcScenery.weather(g, map.kind === "over" && y.inBase ? "base" : map.kind, cam, t, VW, VH);
+    const vg = g.createRadialGradient(VW / 2, VH / 2, dun ? 90 : 140, VW / 2, VH / 2, 312); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, dun ? "rgba(10,0,24,.6)" : "rgba(0,0,20,.35)"); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
     lc.clearRect(0, 0, lbl.width, lbl.height); lc.textAlign = "center"; lc.lineJoin = "round";
     for (const l of L) { lc.textAlign = l.al || "center"; lc.globalAlpha = l.a; lc.font = "bold " + l.s + "px Georgia"; lc.lineWidth = 3; lc.strokeStyle = "rgba(0,0,0,.9)"; lc.strokeText(l.t, l.x, l.y); lc.fillStyle = l.c; lc.fillText(l.t, l.x, l.y); }
-    lc.globalAlpha = 1; lc.textAlign = "center"; drawTalk(me, cam);
+    lc.globalAlpha = 1; lc.textAlign = "center"; drawTalk(me, cam); eliteArrow(t);
+  }
+  function eliteArrow(t) { if (S.you.ghost) { if (S.you.body) arrowTo(S.you.body, "#cfeaff", "✝", t); } else if (S.elite) arrowTo(S.elite, "#ffd21a", "★", t); }
+  function arrowTo(m, color, mark, t) {                     // si esta fuera de la pantalla, una flecha marca para donde
+    const x = m.x - cam.x, y = m.y - cam.y - 12; if (x > 0 && x < VW && y > 0 && y < VH) return;
+    const a = Math.atan2(y - VH / 2, x - VW / 2), k = Math.min((VW / 2 - 30) / Math.abs(Math.cos(a) || 1e-6), (VH / 2 - 44) / Math.abs(Math.sin(a) || 1e-6)), bob = Math.sin(t / 160) * 3;
+    lc.save(); lc.translate((VW / 2 + Math.cos(a) * (k + bob)) * sc, (VH / 2 + Math.sin(a) * (k + bob)) * sc); lc.rotate(a);
+    lc.fillStyle = color; lc.strokeStyle = "#14102a"; lc.lineWidth = 3; lc.beginPath(); lc.moveTo(18, 0); lc.lineTo(-8, -13); lc.lineTo(-2, 0); lc.lineTo(-8, 13); lc.closePath(); lc.stroke(); lc.fill();
+    lc.rotate(-a); lc.font = "bold 18px Georgia"; lc.textAlign = "center"; lc.textBaseline = "middle"; lc.strokeText(mark, -Math.cos(a) * 24, -Math.sin(a) * 24); lc.fillText(mark, -Math.cos(a) * 24, -Math.sin(a) * 24); lc.restore();
+  }
+  function drawBody(y, t) {                                  // tu cuerpo, con una luz para encontrarlo
+    const px = Math.round(y.body.x - cam.x), py = Math.round(y.body.y - cam.y);
+    const gr = g.createLinearGradient(0, py - 80, 0, py); gr.addColorStop(0, "rgba(190,230,255,0)"); gr.addColorStop(1, "rgba(220,245,255,.75)"); g.fillStyle = gr; g.fillRect(px - 6, py - 80, 12, 80);
+    g.strokeStyle = "#e8f8ff"; g.lineWidth = 1; g.beginPath(); g.ellipse(px, py, 14 + Math.sin(t / 200) * 3, 6 + Math.sin(t / 200) * 1.5, 0, 0, 7); g.stroke();
+    ArcPixel.draw(g, y.school, y.look, y.vis, { x: px, y: py - 2, dir: "down", t, dead: true });
+    label("Tu cuerpo", px, py - 24 + Math.sin(t / 260) * 2, "#e8f8ff", 13);
   }
   function buildMini() {
-    mini = document.createElement("canvas"); mini.width = map.w; mini.height = map.h; const m = mini.getContext("2d"), col = ["#5a9a40", "#2f6a30", "#3a70c0", "#b89a5a", "#c8c0b0", "#7a5a3a", "#5a9a40", "#8a8478", "#4a4458", "#1a1424", "#b36bff", "#6a3aa8", "#5c525a", "#3a3036", "#d84a10", "#6a6470"];
+    mini = document.createElement("canvas"); mini.width = map.w; mini.height = map.h; const m = mini.getContext("2d"), col = ["#5a9a40", "#2f6a30", "#3a70c0", "#b89a5a", "#c8c0b0", "#7a5a3a", "#5a9a40", "#8a8478", "#4a4458", "#1a1424", "#b36bff", "#6a3aa8", "#5c525a", "#3a3036", "#d84a10", "#6a6470", "#dce8f4", "#3a6a5a", "#78b0dc", "#4a5a34", "#22361e", "#2e4a40", "#dcbc70", "#4a8a4a", "#3aa0b0", "#4a4660", "#9a6ad8", "#26507a", "#3a483e", "#a8acb4", "#26343a", "#4a2e2a", "#1c1216", "#e0560c", "#33204a", "#8a4ae0", "#0e0620"];
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { m.fillStyle = col[map.t[y * map.w + x]]; m.fillRect(x, y, 1, 1); }
     const mc = $("mini"); mc.width = map.w; mc.height = map.h; mc.style.height = Math.round(192 * map.h / map.w) + "px";
   }
 
   // ---------- interfaz (HTML) ----------
-  const tip = it => it.name + "\n" + RAR[it.rar].n + " · nivel " + it.lvl + "\n" + Object.keys(it.stats).map(k => "+" + it.stats[k] + D.STAT_U[k] + " " + D.STAT_N[k]).join("\n");
+  const tip = it => D.itemName(it) + "\n" + RAR[it.rar].n + " · nivel " + it.lvl + "\n" + Object.entries(D.itemStats(it)).map(([k, v]) => "+" + v + D.STAT_U[k] + " " + D.STAT_N[k]).join("\n");
   const mySch = () => S ? S.you.school : (curProf ? curProf.school : "fuego");
   const icons = new Map(), iconUrl = it => { const col = D.itemColor(it, mySch()), k = it.slot + col + it.rar + mySch() + (it.ci | 0); if (!icons.has(k)) icons.set(k, ArcRender.itemIcon(it.slot, col, RAR[it.rar].c, mySch(), it.ci).toDataURL()); return icons.get(k); };
-  const itemHtml = (it, extra) => `<div class="it" ${extra || ""} title="${tip(it)}"><img src="${iconUrl(it)}" alt=""><b style="color:${RAR[it.rar].c}">${it.name}</b><small><span style="color:${RAR[it.rar].c}">${RAR[it.rar].n}</span> · ${Object.keys(it.stats).map(k => "+" + it.stats[k] + D.STAT_U[k] + " " + D.STAT_N[k]).join(" · ")}</small></div>`;
+  const itemHtml = (it, extra) => `<div class="it${it.plus >= 5 ? " lit" : ""}" ${extra || ""} title="${tip(it)}" style="--a:${(ArcPixel.AURA || {})[mySch()] ? ArcPixel.AURA[mySch()][0] : "#ffe27a"}"><img src="${iconUrl(it)}" alt=""><b style="color:${RAR[it.rar].c}">${D.itemName(it)}</b><small><span style="color:${RAR[it.rar].c}">${RAR[it.rar].n}</span> · ${Object.entries(D.itemStats(it)).map(([k, v]) => "+" + v + D.STAT_U[k] + " " + D.STAT_N[k]).join(" · ")}</small></div>`;
   const fmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   function hud(t) {
     if (!S || t < hudAt) return; hudAt = t + 90; const y = S.you, sch = D.SCHOOLS[y.school];
     $("hName").textContent = y.name; $("hInfo").textContent = sch.title + " · Nivel " + y.lvl; $("hInfo").style.color = sch.color;
     $("hpF").style.width = 100 * y.hp / y.maxhp + "%"; $("mpF").style.width = 100 * y.mp / y.maxmp + "%"; $("xpF").style.width = (y.lvl >= D.MAXLVL || mode !== "coop" ? 100 : 100 * y.xp / y.need) + "%";
     $("hpT").textContent = y.hp + "/" + y.maxhp; $("mpT").textContent = y.mp + "/" + y.maxmp;
-    $("hGold").textContent = mode === "coop" ? "Oro " + y.gold + " · Derrotas " + y.kills + (y.school === "oscuridad" ? " · Esbirros " + y.minions : "") + (y.form ? " · Forma " + y.formLeft + " s" : "") : "Derrotas " + (S.match.rows.find(r => r.you) || { k: 0 }).k;
+    $("hGold").textContent = mode === "coop" ? "Oro " + y.gold + (y.bless ? " · Bless " + y.bless : "") + " · Derrotas " + y.kills + (y.school === "oscuridad" ? " · Esbirros " + y.minions : "") + (y.form ? " · Forma " + y.formLeft + " s" : "") : "Derrotas " + (S.match.rows.find(r => r.you) || { k: 0 }).k;
     $("safe").hidden = !(y.inBase && mode === "coop"); renderTarget(y); talkTick(t, y);
-    const hint = $("hint"); if (y.nearPortal && !y.dead) { hint.hidden = false; hint.textContent = S.z === 1 ? "E: salir de la mazmorra" : S.z === 2 ? "E: volver al mundo principal" : y.nearPortal === 2 ? "E: viajar a las Tierras Malditas (monstruos de nivel 8 a 15)" : "E: entrar a la mazmorra (grupo de 3 escuelas distintas)"; } else hint.hidden = true;
+    const hint = $("hint"); ghostHud(y); if (y.atBody) { hint.hidden = false; hint.textContent = "E: revivir en tu cuerpo"; } else if (y.nearVendor && !y.dead && !y.duel) { hint.hidden = false; hint.textContent = "E: hablar con el mercader"; } else if (y.nearPortal && !y.dead) { hint.hidden = false; hint.textContent = S.z === 1 ? "E: salir de la mazmorra" : S.z >= 2 ? "E: volver al mundo principal" : y.nearPortal >= 2 ? "E: viajar a " + zoneName(y.nearPortal) : "E: entrar a la mazmorra (grupo de 2 o más)"; } else hint.hidden = true;
     const hj = JSON.stringify([y.sp, !!y.form, y.lvl]); if (hj !== hotJson) { hotJson = hj; renderHot(); renderPow(); }
     if (powTab === "mob" && !$("pow").hidden && t > powAt) { powAt = t + 400; renderPow(); }
-    $("hotbar").querySelectorAll(".slot").forEach((el, i) => { const sp = y.sp[i]; el.querySelector(".cd").style.height = (y.cd[i] > 0 ? 100 * y.cd[i] / Math.max(0.3, i === 0 && y.form ? 0.5 : sp.cd) : 0) + "%"; el.classList.toggle("nomana", y.mp < sp.mana && !(i === 0 && y.form)); });
-    const dk = y.dead ? (!y.choose ? "a" : y.stay ? "s" : "c") : ""; $("deadBox").hidden = !y.dead || !!(S.match && S.match.over);
+    $("hotbar").querySelectorAll(".slot").forEach((el, i) => { const sp = y.sp[i]; showCooldown(el, y.cd[i], sp); el.classList.toggle("nomana", y.mp < sp.mana && !(i === 0 && y.form)); });
+    const dk = y.dead && !y.ghost ? (!y.choose ? "a" : y.stay ? "s" : "c") : ""; $("deadBox").hidden = !y.dead || !!y.ghost || !!(S.match && S.match.over);
     if (dk !== deadKey) {
       deadKey = dk; const db = $("deadBox"); db.className = dk === "s" ? "stay" : "";
-      if (dk === "c") db.innerHTML = `<h2>Has caído</h2><div class="dsub">Tu cuerpo queda en el suelo. ¿Qué querés hacer?</div><div class="dchoice"><button class="go" data-dead="home">Revivir en casa</button><button class="ghost" data-dead="stay">Dejar aquí (esperar a un mago de luz)</button></div>`;
-      else if (dk === "s") db.innerHTML = `<div class="dsub">Esperás tendido en el suelo a que un <b>mago de luz</b> te reviva…</div><div class="dchoice"><button class="go" data-dead="home">Mejor revivir en casa</button></div>`;
+      if (dk === "c") db.innerHTML = `<h2>Has caído</h2><div class="dsub">Tu cuerpo queda en el suelo. ¿Qué querés hacer?</div><div class="dchoice"><button class="go" data-dead="release">👻 Liberar el espíritu (ir a buscar tu cuerpo)</button><button class="ghost" data-dead="home">Revivir en la base</button><button class="ghost" data-dead="stay">Esperar a un mago de luz</button></div>`;
+      else if (dk === "s") db.innerHTML = `<div class="dsub">Esperás tendido en el suelo a que un <b>mago de luz</b> te reviva…</div><div class="dchoice"><button class="go" data-dead="release">👻 Liberar el espíritu</button><button class="ghost" data-dead="home">Revivir en la base</button></div>`;
       else if (dk === "a") db.innerHTML = `<h2>Has caído</h2><div>Reaparecés en <b id="deadT"></b></div>`;
     }
     if (dk === "a" && $("deadT")) $("deadT").textContent = Math.ceil(y.respIn) + " s";
@@ -523,10 +727,36 @@
       sb.hidden = false; const d = S.dun;
       sb.innerHTML = d.done ? "<b>¡Mazmorra completada!</b><br><small>Recogé el botín y volvé por el portal de salida</small>" : `<b>Mazmorra</b> · Enemigos: ${d.alive}` + (d.boss ? `<br><small>Archimago corrupto ${d.boss.hp}/${d.boss.max}</small><div class="bar boss"><i style="width:${100 * d.boss.hp / d.boss.max}%"></i></div>` : "");
     } else sb.hidden = true;
-    if (mode === "coop") { renderParty(); const j = JSON.stringify([y.inv, y.equip, y.gear, y.pow, y.def, y.maxhp, y.maxmp]); if (!$("inv").hidden && j !== invJson) { invJson = j; renderInv(); } }
+    if (mode === "coop") { renderParty(); const j = JSON.stringify([y.inv, y.equip, y.gear, y.pow, y.def, y.maxhp, y.maxmp, y.bless, y.gold >= D.BLESS_PRICE, Math.floor(y.gold / 50)]); if (!$("inv").hidden && j !== invJson) { invJson = j; renderInv(); } }
+    duelUi.update(S, mode); social.update(S, mode); hushTalk(); updateCursor(); if (!$("vendor").hidden) { if (!y.nearVendor || y.dead || y.duel) vendorShop(false); else renderVendor(); }
     const mc = $("mini").getContext("2d"); mc.drawImage(mini, 0, 0); mc.fillStyle = "#c0392b"; for (const m of S.mobs) mc.fillRect(m.x / TS, m.y / TS, 1, 1);
     for (const p of S.players) { mc.fillStyle = mode === "team" ? CLAN[p.team].c : mode === "coop" ? (p.rel === 1 ? "#9affb0" : "#ff9a3a") : "#ff9a3a"; mc.fillRect(p.x / TS - 1, p.y / TS - 1, 2, 2); }
+    mc.fillStyle = "#b8b4c8"; for (const q of S.graves || []) { mc.fillRect(q.x / TS - 1, q.y / TS - 2, 1, 4); mc.fillRect(q.x / TS - 2, q.y / TS - 1, 3, 1); }
+    if (y.body) { mc.fillStyle = Math.floor(t / 250) % 2 ? "#ffffff" : "#7fd8ff"; mc.fillRect(y.body.x / TS - 2, y.body.y / TS - 2, 5, 5); }
+    if (S.elite) { mc.fillStyle = Math.floor(t / 250) % 2 ? "#ffd21a" : "#fff6c0"; mc.fillRect(S.elite.x / TS - 2, S.elite.y / TS - 2, 5, 5); }
     mc.fillStyle = "#fff"; mc.fillRect(y.x / TS - 1, y.y / TS - 1, 3, 3); mc.strokeStyle = "rgba(255,255,255,.5)"; mc.strokeRect(cam.x / TS, cam.y / TS, VW / TS, VH / TS);
+  }
+
+  function ghostHud(y) {                                    // mientras sos espiritu: mundo gris y las dos salidas
+    const on = !!y.ghost, box = $("ghostBox");
+    if (box.hidden === on) { box.hidden = !on; $("ui").classList.toggle("spirit", on); cvs.style.filter = on ? "grayscale(.85) brightness(.92) contrast(1.08)" : ""; }
+    if (!on || !y.body) return;
+    const d = Math.round(Math.hypot(y.body.x - y.x, y.body.y - y.y) / TS);
+    box.querySelector("span").textContent = y.atBody ? "Estás junto a tu cuerpo." : "Tu cuerpo está a " + d + " pasos: seguí la flecha.";
+    box.querySelector('[data-dead="reclaim"]').disabled = !y.atBody;
+  }
+  $("ghostBox").addEventListener("click", e => { const b = e.target.closest("[data-dead]"); if (b && net) net.send({ t: b.dataset.dead }); });
+
+  // recarga: el poder se apaga, una sombra se va abriendo como un reloj, cuenta los segundos y destella al quedar listo
+  function showCooldown(el, left, sp) {
+    const box = el.querySelector(".cd"), prev = +el.dataset.left || 0;
+    if (left > prev + 0.05 || (left > 0 && !+el.dataset.max)) el.dataset.max = left;
+    el.dataset.left = left;
+    const max = +el.dataset.max || sp.cd, on = left > 0.05;
+    el.classList.toggle("cooling", on);
+    box.style.setProperty("--done", (on ? 360 * (1 - Math.min(1, left / max)) : 360) + "deg");
+    const txt = on && max >= 1 ? (left >= 1 ? String(Math.ceil(left)) : left.toFixed(1)) : ""; if (box.textContent !== txt) box.textContent = txt;
+    if (!on && prev > 0.05 && max >= 2) { el.classList.remove("ready"); void el.offsetWidth; el.classList.add("ready"); ArcAudio.sfx("ready"); }
   }
 
   // ---------- panel del enemigo: nivel, vida y cuantos golpes faltan ----------
@@ -623,29 +853,30 @@
   // ---------- el mago te habla: consejos de estrategia ----------
   const TIPS = ArcMind.TIPS, TIPS_GEN = ArcMind.GEN, TIPS_ARENA = ArcMind.ARENA;
   let talk = null, nextTalk = 0, ctxAt = {}, tipSeen = [];
-  function sayTip(text) { const y = S.you, s = D.SCHOOLS[y.school]; talk = { text, until: now() + 8500 }; say("💬 " + y.name + ": " + text, s.glow); logTalk("mage", text); }
+  function sayTip(text, spoken) { const y = S.you, s = D.SCHOOLS[y.school]; talk = { text, until: now() + 8500 }; say("💬 " + y.name + ": " + text, s.glow); logTalk("mage", text); ArcVoice.talk(y.school, spoken || text); }
   function pickTip(y) {
     const all = mode === "coop" ? TIPS[y.school].concat(TIPS_GEN) : TIPS[y.school].concat(TIPS_ARENA);
     let pool = all.filter(x => !tipSeen.includes(x)); if (!pool.length) { tipSeen = []; pool = all; }
     const tx = pool[Math.floor(Math.random() * pool.length)]; tipSeen.push(tx); return tx;
   }
-  function ctxTip(k, text, gap) { const t = now(); if (talk && t < talk.until) return false; if (ctxAt[k] && t - ctxAt[k] < gap) return false; ctxAt[k] = t; sayTip(text); nextTalk = t + 30000 + Math.random() * 20000; return true; }
+  function ctxTip(k, text, gap, spoken) { const t = now(); if (talk && t < talk.until) return false; if (ctxAt[k] && t - ctxAt[k] < gap) return false; ctxAt[k] = t; sayTip(text, spoken); nextTalk = t + 30000 + Math.random() * 20000; return true; }
   function talkTick(t, y) {
     if (!net || y.dead || !$("pauseBox").hidden || !$("menu").hidden || (S.match && S.match.over)) return;
-    if (y.hp < y.maxhp * 0.3 && !y.inBase && ctxTip("hp", mode === "coop" ? "¡Estoy muy herido! Alejémonos, usemos un escudo o volvamos a la base." : "¡Poca vida! Escondete detrás de algún obstáculo.", 40000)) return;
-    if (y.mp < y.maxmp * 0.15 && ctxTip("mp", "Casi no me queda maná: dejemos de lanzar un momento, se recupera solo.", 45000)) return;
+    if (y.hp < y.maxhp * 0.3 && !y.inBase && ctxTip("hp", ArcVoice.LINES[mode === "coop" ? "hp" : "hpArena"], 40000)) return;
+    if (y.mp < y.maxmp * 0.15 && ctxTip("mp", ArcVoice.LINES.mp, 45000)) return;
     const m = mode === "coop" ? S.mobs.find(q => !q.own && D.MOBS[q.type].lvl - y.lvl >= 4 && Math.hypot(q.x - y.x, q.y - y.y) < 120) : null;
-    if (m && ctxTip("strong", "Ese " + D.MOBS[m.type].n + " es de mucho más nivel que yo… mejor no acercarse todavía.", 60000)) return;
-    if (S.z === 1 && ctxTip("dun", "Cada elemental de la mazmorra tiene una debilidad: mirá el panel del enemigo y dejemos que lo ataque la escuela correcta.", 1e9)) return;
+    if (m && ctxTip("strong", "Ese " + D.MOBS[m.type].n + " es de mucho más nivel que yo… mejor no acercarse todavía.", 60000, ArcVoice.LINES.strong)) return;
+    if (S.z === 1 && ctxTip("dun", ArcVoice.LINES.dun, 1e9)) return;
     if (t >= nextTalk) { sayTip(pickTip(y)); nextTalk = t + 38000 + Math.random() * 30000; }
   }
   function drawTalk(me, cam2) {
-    if (!talk || now() > talk.until || !S || !view.talk) return;
+    if (!talk || now() > talk.until || !S || !view.talk || S.you.chg || S.you.dead) return;       // mientras carga, que se vea la barra
     const fs = 13, maxW = 230; lc.save(); lc.font = "bold " + fs + "px Georgia"; lc.textAlign = "left";
     const words = talk.text.split(" "), lines = []; let cur = "";
     for (const w of words) { const test = cur ? cur + " " + w : w; if (lc.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test; } lines.push(cur);
     const w = Math.max(...lines.map(l => lc.measureText(l).width)) + 18, h = lines.length * (fs + 3) + 12, a = Math.min(1, (talk.until - now()) / 400);
-    let x = (me.x - cam2.x) * sc - w / 2, yy = (me.y - cam2.y - (ArcPixel.TOP || 47) - 13) * sc - h - 9;     // justo sobre el nombre y la barra de vida x = clamp(x, 6, lbl.width - w - 6); yy = Math.max(6, yy);
+    let x = (me.x - cam2.x) * sc - w / 2, yy = (me.y - cam2.y - (ArcPixel.TOP || 47) - 13) * sc - h - 9;     // justo sobre el nombre y la barra de vida
+    x = clamp(x, 6, lbl.width - w - 6); yy = Math.max(6, yy);
     lc.globalAlpha = a; lc.fillStyle = "rgba(250,244,224,.96)"; lc.strokeStyle = "#3a2a5a"; lc.lineWidth = 2; lc.beginPath(); lc.roundRect(x, yy, w, h, 8); lc.fill(); lc.stroke();
     const tx = clamp((me.x - cam2.x) * sc, x + 12, x + w - 12); lc.beginPath(); lc.moveTo(tx - 6, yy + h); lc.lineTo(tx, yy + h + 9); lc.lineTo(tx + 6, yy + h); lc.fill();
     lc.fillStyle = "#2a1a3a"; lines.forEach((l, i) => lc.fillText(l, x + 9, yy + 6 + fs + i * (fs + 3) - 2)); lc.restore();
@@ -657,7 +888,8 @@
     if ($("talkBox").hidden || !S) return; const nm = esc(S.you.name), box = $("talkLog");
     box.innerHTML = talkLog.slice(-9).map(m => `<div class="m ${m.w}"><b>${m.w === "me" ? "Vos" : nm}:</b> ${esc(m.text)}</div>`).join(""); box.scrollTop = box.scrollHeight;
   }
-  function mageSay(text) { logTalk("mage", text); talk = { text, until: now() + 9500 }; }
+  function mageSay(text, spoken) { logTalk("mage", text); if (!(S && S.you.duel)) { talk = { text, until: now() + 9500 }; if (S) ArcVoice.talk(S.you.school, spoken || text); } }
+  const hushTalk = () => { if (S && S.you.duel) talk = null; };
   function targetInfo(y) {
     const m = pickTarget(y) || (tgtId ? S.mobs.find(x => x.id === tgtId) : null); if (!m || m.own) return null;
     const md = D.MOBS[m.type], mult = (md.weak && md.weak[y.school]) || (md.resist && md.resist[y.school]) || 1; let per = 0;
@@ -671,7 +903,7 @@
     setTimeout(() => { if (S && net) mageSay(ArcMind.answer(text, mindCtx())); }, 350 + Math.random() * 400);
   }
   function openTalk(force) {
-    if (!S) return; const b = $("talkBox"), on = force === undefined ? b.hidden : force; if (on) { $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; } b.hidden = !on;
+    if (!S) return; const b = $("talkBox"), on = force === undefined ? b.hidden : force; if (on) { $("world").hidden = true; $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; } b.hidden = !on;
     if (on) { const y = S.you; preview($("talkFace"), y.school, y.look); $("talkName").textContent = y.name; $("talkSub").textContent = D.SCHOOLS[y.school].title + " · Nivel " + y.lvl; if (!talkLog.length) logTalk("mage", "Decime, guía. ¿Qué querés saber?"); renderTalk(); setTimeout(() => $("talkIn").focus(), 30); }
     else $("talkIn").blur();
   }
@@ -698,39 +930,83 @@
   }
   function renderParty() {
     const y = S.you, pt = S.party, nb = S.nearby || [], j = JSON.stringify([pt, nb, y.id]); if ($("party").hidden || j === partyJson) return; partyJson = j;
-    const sch = new Set((pt ? pt.members : []).map(m => m.school)), lead = !pt || pt.leader === y.id;
-    $("partyBody").innerHTML = (pt ? `<div class="pcount ${sch.size >= 3 && pt.members.length >= 3 ? "okp" : ""}">Escuelas distintas: <b>${sch.size}/3</b> · Magos: <b>${pt.members.length}/4</b></div>` + pt.members.map(m => `<div class="pm"><i style="background:${D.SCHOOLS[m.school].color}"></i><b>${esc(m.name)}${m.id === pt.leader ? " ★" : ""}</b><small>${D.SCHOOLS[m.school].name} · ${m.hp}/${m.maxhp}</small></div>`).join("") + `<button data-leave="1" class="ghost">Salir del grupo</button>` : `<div class="dim">Todavía no tenés grupo. Acercate a otros magos e invitalos.</div>`)
-      + `<h3>Magos cercanos</h3>` + (nb.length ? nb.map(m => `<div class="pm"><i style="background:${D.SCHOOLS[m.school].color}"></i><b>${esc(m.name)}</b><small>${D.SCHOOLS[m.school].name}</small>${m.party ? "<small>ya tiene grupo</small>" : lead ? `<button data-inv="${m.id}">Invitar</button>` : ""}</div>`).join("") : `<div class="dim">No hay magos cerca.</div>`)
-      + `<p class="dim" style="margin-top:8px">La mazmorra necesita un grupo de al menos 3 magos de <b>escuelas distintas</b>. El líder abre el portal con E.</p>`;
+    const lead = !pt || pt.leader === y.id;
+    $("partyBody").innerHTML = (pt ? `<div class="pcount ${pt.members.length >= 2 ? "okp" : ""}">Magos: <b>${pt.members.length}/4</b></div>` + pt.members.map(m => `<div class="pm"><i style="background:${D.SCHOOLS[m.school].color}"></i><b>${esc(m.name)}${m.id === pt.leader ? " ★" : ""}</b><small>${D.SCHOOLS[m.school].name} · ${m.hp}/${m.maxhp}</small></div>`).join("") + `<button data-leave="1" class="ghost">Salir del grupo</button>` : `<div class="dim">Todavía no tenés grupo. Acercate a otros magos e invitalos.</div>`)
+      + `<h3>Magos cercanos</h3>` + (nb.length ? nb.map(m => `<div class="pm"><i style="background:${D.SCHOOLS[m.school].color}"></i><b>${esc(m.name)}</b><small>${D.SCHOOLS[m.school].name}</small>${m.party ? "<small>ya tiene grupo</small>" : lead ? `<button data-inv="${m.id}">Invitar</button>` : ""}<button data-duel="${m.id}">⚔ Duelo</button></div>`).join("") : `<div class="dim">No hay magos cerca.</div>`)
+      + `<p class="dim" style="margin-top:8px">La mazmorra necesita un grupo de al menos <b>2 magos</b>. El líder entra desde el portal, desde el panel PARTY o con clic derecho sobre un mago.</p>`;
   }
   function renderInv() {
     const y = S.you;
-    $("eq").innerHTML = D.SLOTS.map(sl => { const it = y.equip[sl]; return `<div class="eslot"><span>${D.SLOT_N[sl]}</span>${it ? itemHtml(it, `data-un="${sl}"`) : '<div class="empty">—</div>'}</div>`; }).join("");
+    $("eq").innerHTML = D.SLOTS.map(sl => { const it = y.equip[sl]; return `<div class="eslot"><span>${D.SLOT_N[sl]}</span>${it ? itemHtml(it, `data-un="${sl}"`) : '<div class="empty">—</div>'}${it ? (it.plus >= D.MAX_PLUS ? '<span class="maxed">MÁX</span>' : `<button class="up" data-up="${sl}"${y.bless ? "" : " disabled"} title="Usar 1 Bless">💎 +${(it.plus | 0) + 1}</button>`) : ""}</div>`; }).join("");
+    $("shop").innerHTML = `<span>🪙 <b>${y.gold}</b> oro</span><span>💎 <b>${y.bless}</b> Bless</span><small>En el <b>mercader</b> de la base se compran Bless y se venden objetos.</small>`;
     $("bag").innerHTML = y.inv.length ? y.inv.map(it => itemHtml(it, `data-eq="${it.id}"`).replace("</div>", `<u data-del="${it.id}" title="Tirar">×</u></div>`)).join("") : '<div class="empty">Tu mochila está vacía. Los monstruos dejan objetos.</div>';
+    const cv = $("invMage"), x = cv.getContext("2d"); x.clearRect(0, 0, cv.width, cv.height);
+    ArcPixel.draw(x, y.school, y.look, y.vis, { x: cv.width / 2, y: cv.height - 12, dir: "down", t: 0, scale: 3 });
     $("stats").textContent = `Poder +${Math.round((y.pow - 1) * 100)}%  ·  Defensa ${Math.round(y.def * 100)}%  ·  Vida ${y.maxhp}  ·  Maná ${y.maxmp}`;
   }
   $("inv").addEventListener("click", e => {
-    const del = e.target.closest("[data-del]"), eq = e.target.closest("[data-eq]"), un = e.target.closest("[data-un]"); if (!net) return;
+    const del = e.target.closest("[data-del]"), eq = e.target.closest("[data-eq]"), un = e.target.closest("[data-un]"), up = e.target.closest("[data-up]"); if (!net) return;
+    if (up) { net.send({ t: "bless", slot: up.dataset.up }); invJson = ""; return; }
     if (del) net.send({ t: "discard", id: del.dataset.del }); else if (eq) net.send({ t: "equip", id: eq.dataset.eq }); else if (un) net.send({ t: "unequip", slot: un.dataset.un });
     invJson = "";
   });
-  $("party").addEventListener("click", e => { const iv = e.target.closest("[data-inv]"), lv = e.target.closest("[data-leave]"); if (!net) return; if (iv) net.send({ t: "invite", id: iv.dataset.inv }); else if (lv) net.send({ t: "leave" }); partyJson = ""; });
+  $("party").addEventListener("click", e => { const iv = e.target.closest("[data-inv]"), lv = e.target.closest("[data-leave]"), du = e.target.closest("[data-duel]"); if (!net) return; if (du) { net.send({ t: "duel", id: du.dataset.duel }); $("party").hidden = true; return; } if (iv) net.send({ t: "invite", id: iv.dataset.inv }); else if (lv) net.send({ t: "leave" }); partyJson = ""; });
   // ventanas: se abre una por vez; cada una tiene su boton de cerrar (✕)
   function panel(id, force) {
     const el = $(id), on = force === undefined ? el.hidden : force;
+    if (on) ArcWorldMap.close();
     if (on) { for (const o of ["inv", "party", "pow"]) if (o !== id) $(o).hidden = true; if (id !== "talkBox" && !$("talkBox").hidden) openTalk(false); }
     el.hidden = !on; invJson = ""; partyJson = ""; if (id === "pow" && on) renderPow();
   }
+  let vendorHtml = "", vendorTab = "buy", sellId = null;
+  function sellHtml(y) {                                    // se toca un objeto para verlo y despues se confirma la venta
+    if (!y.inv.length) return `<div class="vsay">«Tu mochila está vacía. Traeme lo que encuentres por ahí.»</div><div class="vhave"><span>🪙 <b>${y.gold}</b> oro</span></div>`;
+    const sel = y.inv.find(i => i.id === sellId), common = y.inv.filter(i => i.rar === 0 && !i.plus), sum = common.reduce((a, i) => a + D.sellPrice(i), 0);
+    return `<div class="sellgrid">${y.inv.map(it => `<button data-pick="${it.id}" class="${it.id === sellId ? "sel" : ""}" style="border-color:${RAR[it.rar].c}" title="${tip(it)}"><img src="${iconUrl(it)}" alt=""><em>${D.sellPrice(it)} 🪙</em></button>`).join("")}</div>`
+      + (sel ? `<div class="sellone"><div><b style="color:${RAR[sel.rar].c}">${D.itemName(sel)}</b><small>${RAR[sel.rar].n} · ${Object.entries(D.itemStats(sel)).map(([k, v]) => "+" + v + D.STAT_U[k] + " " + D.STAT_N[k]).join(" · ")}</small></div><button data-sell="${sel.id}">Vender por ${D.sellPrice(sel)} 🪙</button></div>` : `<div class="vfoot">Tocá un objeto para ver qué es y venderlo.</div>`)
+      + `<div class="vbuy"><button data-sellc="1"${common.length ? "" : " disabled"}>Vender los comunes (${common.length}) · ${sum} 🪙</button></div><div class="vhave"><span>🪙 <b>${y.gold}</b> oro</span></div>`;
+  }
+  const drawVendorFace = () => { const c = $("vendorFace").getContext("2d"); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false; c.clearRect(0, 0, 96, 84); ArcScenery.drawProp(c, "stall", 24, 42, { x: 0, y: 0 }, 0); };
+  function renderVendor() {
+    const y = S.you, can = Math.floor(y.gold / D.BLESS_PRICE);
+    const tabs = `<div class="vtabs"><button data-vt="buy" class="${vendorTab === "buy" ? "sel" : ""}">Comprar</button><button data-vt="sell" class="${vendorTab === "sell" ? "sel" : ""}">Vender (${y.inv.length})</button></div>`;
+    const html = tabs + (vendorTab === "sell" ? sellHtml(y) : `<div class="vsay">${can ? "«¡Bless frescos, del mejor cristal! Con cada uno, una pieza tuya sube un nivel.»" : "«Volvé cuando juntes " + D.BLESS_PRICE + " de oro, viajero. Los monstruos andan cargados.»"}</div>
+      <div class="vitem"><i></i><div><b>Joya Bless</b><small>+1 a una pieza puesta (hasta +${D.MAX_PLUS})</small></div><em>${D.BLESS_PRICE} 🪙</em></div>
+      <div class="vhave"><span>🪙 <b>${y.gold}</b> oro</span><span>💎 <b>${y.bless}</b> Bless</span></div>
+      <div class="vbuy"><button data-n="1"${can ? "" : " disabled"}>Comprar 1</button><button data-n="5"${can >= 5 ? "" : " disabled"}>Comprar 5</button><button data-n="99"${can > 1 ? "" : " disabled"}>Máximo (${can})</button></div>
+      <div class="vfoot">Para usarlos, abrí la mochila y tocá <b>💎 +1</b> junto a la pieza.</div>`);
+    if (html !== vendorHtml) { vendorHtml = html; $("vendorBody").innerHTML = html; }
+  }
+  function vendorShop(force) {
+    const on = force === undefined ? $("vendor").hidden : force;
+    if (on) { if (!S || !S.you.nearVendor) return; $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); ArcWorldMap.close(); keys = {}; vendorHtml = ""; renderVendor(); drawVendorFace(); }
+    $("vendor").hidden = !on;
+  }
+  $("vendorX").onclick = () => vendorShop(false);
+  $("vendorBody").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b || !net || !S) return; const d = b.dataset;
+    if (d.n) net.send({ t: "buyBless", n: +d.n });
+    else if (d.vt) { vendorTab = d.vt; sellId = null; } else if (d.pick) sellId = d.pick;
+    else if (d.sell) { net.send({ t: "sell", id: d.sell }); sellId = null; } else if (d.sellc) { net.send({ t: "sellCommon" }); sellId = null; }
+    renderVendor();
+  });
+  function worldMap(force) {                                // mapa del mundo: elegir zona y viajar
+    if (!S || mode !== "coop") return; const on = force === undefined ? $("world").hidden : force;
+    if (!on) { ArcWorldMap.close(); return; }
+    $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); keys = {};
+    ArcWorldMap.open({ z: S.z === 1 ? 0 : S.z, inDun: S.z === 1, lvl: S.you.lvl, dead: S.you.dead }, z => { net.send(z === "dun" ? { t: "dungeon" } : { t: "travel", z }); ArcWorldMap.close(); });
+  }
+  $("worldBtn").onclick = () => worldMap(); $("worldX").onclick = () => worldMap(false);
   $("invBtn").onclick = () => panel("inv"); $("partyBtn").onclick = () => panel("party");
   $("powBtn").onclick = () => panel("pow"); $("powX").onclick = () => panel("pow", false);
   $("invX").onclick = () => panel("inv", false); $("partyX").onclick = () => panel("party", false);
 
   let last = now();
-  function frame() { const t = now(), dt = Math.min(0.1, (t - last) / 1000); last = t; sendInput(); draw(t, dt); hud(t); requestAnimationFrame(frame); }
+  function frame() { const t = now(), dt = Math.min(0.1, (t - last) / 1000); last = t; sendInput(); draw(t, dt); castBar(t); hud(t); requestAnimationFrame(frame); }
   setInterval(saveProf, 5000); window.addEventListener("beforeunload", saveProf);
   window.ARC = { get net() { return net; }, get S() { return S; }, get mode() { return mode; }, cast, start, showMenu, showModes };
   resize(); requestAnimationFrame(frame);
-  Promise.race([Promise.all([ArcRender.loadSheets(), ArcPixel.ready]), new Promise(r => setTimeout(r, 2500))]).then(() => showMenu());
+  Promise.race([Promise.all([ArcRender.loadSheets(), ArcPixel.ready, ArcForms.ready]), new Promise(r => setTimeout(r, 2500))]).then(() => showMenu());
 
   // ---------- controles tactiles (client/touch.js) ----------
   const DIRV = d => [/right/.test(d) ? 1 : /left/.test(d) ? -1 : 0, /up/.test(d) ? -1 : /down/.test(d) ? 1 : 0];
@@ -789,12 +1065,14 @@
   }
   window.ArcTouchApi = {
     joy(mx, my) { joyV.mx = mx; joyV.my = my; sendInput(); },
-    tap(clientX, clientY) { if (!net || !S) return; const r = cvs.getBoundingClientRect(); mouse.x = (clientX - r.left) * VW / r.width; mouse.y = (clientY - r.top) * VH / r.height; cast(0); },
-    use() { if (net) net.send({ t: "use" }); },
+    tap(clientX, clientY) { if (!net || !S) return; const r = cvs.getBoundingClientRect(); mouse.x = (clientX - r.left) * VW / r.width; mouse.y = (clientY - r.top) * VH / r.height; if (clickThing(18)) return; const m = mageAt(8); if (m) { social.select(m.id); return; } social.clear(); cast(0); },
+    use() { if (!net) return; if (S && S.you.ghost) net.send({ t: "reclaim" }); else if (S && S.you.nearVendor) vendorShop(true); else net.send({ t: "use" }); },
     pause() { if (net && $("menu").hidden) togglePause(); },
     chat() { const c = $("chatIn"); c.focus(); },
     say(text) { if (net && text.trim()) net.send({ t: "chat", text }); },
-    closeAll() { $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); },
+    world() { worldMap(); },
+    duel() { duelUi.challenge(); },
+    closeAll() { $("vendor").hidden = true; $("world").hidden = true; $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); },
     toggleView(k) { setView(k); },
     panel(id) { if (mode !== "coop" && (id === "inv" || id === "party")) return; panel(id); },
     talk() { openTalk(); }

@@ -19,8 +19,8 @@ Abrí `index.html` con doble clic (no necesita instalar nada), creá tu mago y e
 | Druida | corona de hojas con astas, túnica de hojas | báculo nudoso |
 
 **Poderes que crecen con el nivel.** Cada escuela tiene siempre 4 poderes y cada uno mejora de forma relacionada al subir de nivel (se ve con estrellas en la barra de hechizos; al pasar el mouse dice la próxima mejora). Ejemplos:
-- Fuego: la bola de fuego quema 1 s, luego 2, 3 y 4 s (y al final explota en área).
-- Druida: la forma animal pasa de gatito a gato montés, a tigre y a tigre alfa (en forma animal se ataca con zarpazos).
+- Fuego: la llamarada quema 1 s, luego 2, 3 y 4 s (y al final explota en área).
+- Druida: la forma animal pasa de gatito a oso, a tigre y a tigre alfa (en forma animal se ataca con zarpazos).
 - Luz: la curación sana a 1, luego a 2 aliados, luego hace una lluvia que cura por zona. Su 4.º poder **revive** aliados caídos.
 - Oscuridad: **levanta muertos** como esbirros que te siguen y pelean; se acumulan hasta un máximo que sube con el nivel.
 
@@ -31,7 +31,7 @@ Abrí `index.html` con doble clic (no necesita instalar nada), creá tu mago y e
 **Modos de juego**
 
 - **Campaña cooperativa (mundo común):** subí de nivel con calma, cazá monstruos, juntá objetos y mejorá tu mago (se guarda). No hay combate entre magos.
-  Con la tecla **G** armás un grupo de hasta 4 magos; para entrar a la **mazmorra** hacen falta al menos **3 escuelas distintas**.
+  Con la tecla **G** armás un grupo de hasta 4 magos; para entrar a la **mazmorra** hacen falta al menos **2 magos**.
   El líder abre el portal de la base con **E**. Los monstruos de la mazmorra sufren más daño de una escuela y resisten otra; al final hay un jefe.
 - **Todos contra todos:** arena. **Solo con un mago de nivel máximo (20).** Gana quien llegue a 15 derrotas o tenga más a los 5 minutos.
 - **Clan contra clan:** 4 contra 4, también solo con nivel máximo. Sin fuego amigo. Gana el clan con más derrotas.
@@ -42,6 +42,45 @@ Al subir de nivel aparece un efecto dorado (rayo de luz, anillos, destello) y un
 E: portal · G: grupo · I: mochila · Enter: chat.
 
 **En el celular** (horizontal): joystick en la mitad izquierda. Tocar un poder lo lanza al enemigo marcado con el círculo punteado; mantener y arrastrar muestra una guía para apuntar y al soltar sale hacia ahí (volver al centro y soltar cancela). Tocar la mitad derecha del juego lanza el poder 1 hacia ese punto.
+
+## Zonas
+- **Mundo común** (base segura en el oeste). Puertas: al **norte** las *Cumbres Heladas* (nivel 5 a 10), al **sur** el *Pantano Sombrío* (nivel 7 a 12) y al **este** las *Tierras Malditas* (nivel 8 a 15).
+- **Más allá**: *Desierto de las Dunas* (9 a 13), *Cavernas de Cristal* (11 a 15), *Bosque de las Ánimas* (13 a 16), *Volcán Ardiente* (15 a 18) y *El Abismo* (17 a 20).
+- **Mapa del mundo** (tecla **V** o botón *Mundo*): muestra cada zona con su nivel y permite viajar directo.
+- **Mazmorra** desde el portal de la base, y **arenas**.
+- Como máximo **3 monstruos** atacan de cerca a un mismo mago; el resto espera a distancia.
+
+## Duelos
+Acercate a otro mago y apretá **R** (o el botón *Retar*). Si acepta, se abre un coliseo sin monstruos en el mismo lugar. Nadie muere: el que gana baila y los dos vuelven a donde estaban. Los bots a veces te retan.
+
+## Niveles y apariencia
+- Nivel máximo **30**: en 25 *Maestría* (recarga 15% más rápida) y en 30 *Leyenda* (+20% de poder y halo). Las arenas piden nivel 20.
+- El equipo cambia cómo se ve el mago: sombrero, capucha o corona; túnica, manto o hábito; báculo, vara, cetro o libro; anillo, amuleto o sello. La rareza agrega adornos.
+
+## Oro y Bless
+Los monstruos dan mucho oro y pocos objetos. El oro compra **Bless** (en la mochila, 300 cada uno); cada Bless mejora **+1** una pieza puesta, hasta **+7**. Desde **+5** la pieza brilla con los colores de la escuela del mago.
+
+## Oro, mercader y poderes raros
+- Los monstruos dejan el **oro en el suelo**: se junta pasando por encima o con clic (cursor *Recoger*).
+- Los **Bless** solo se compran al **mercader** de la base (tecla **E** o clic en su puesto).
+- Desde nivel 5 los monstruos tienen un **poder especial** que usan muy de vez en cuando, con un aviso corto.
+
+## Magos, grupo y mazmorra
+- **Clic** sobre un mago lo elige (muestra su ficha). **Clic derecho** abre el menú: duelo, invitar al grupo, ir a la mazmorra. En el celular alcanza con tocarlo.
+- En grupo aparece el panel **PARTY** con la vida de cada uno, y una bandera *PARTY* en la espalda de los integrantes.
+- La **mazmorra** pide un grupo de al menos **2 magos**.
+
+## Efectos y voces
+- El hielo **congela** (bloque celeste) o escarcha al que frena; las **raíces** del druida y las **llamas** se ven sobre el cuerpo.
+- Formas del druida con sprites propios (`assets/sprites/formas-druida`) y transición de hojas.
+- Los magos gritan el nombre del poder y dicen en voz alta sus consejos (botón **Voces** o tecla **B**). Los audios se generan con `python tools/generar-voces.py` (Windows, voz *Microsoft Pablo*, `pip install imageio-ffmpeg`).
+
+## Música
+Los temas están en `assets/sonidos/musica`. Cuál suena en cada pantalla se elige en `PANTALLAS`, en `client/audio.js`.
+
+## Muerte y venta
+- Al caer podés **liberar el espíritu**: aparecés como fantasma en el cementerio del mismo mapa y, si llegás a tu cuerpo, revivís con la vida y el maná llenos. También podés volver a la base o esperar a un mago de luz.
+- Los objetos de la mochila se **venden** al mercader de la base (pestaña *Vender*).
 
 ## Estructura
 

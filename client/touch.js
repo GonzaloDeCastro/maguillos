@@ -60,8 +60,8 @@
   let lastTap = 0;
   document.addEventListener("click", e => { if (performance.now() - lastTap < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
   const tap = (b, fn) => { b.onclick = null; b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); lastTap = performance.now(); fn(); }); };
-  [["invBtn", "🎒", "Mochila", () => ArcTouchApi.panel("inv")], ["talkBtn", "🧙", "Hablar", () => ArcTouchApi.talk()], ["partyBtn", "👥", "Grupo", () => ArcTouchApi.panel("party")], ["powBtn", "📖", "Guía", () => ArcTouchApi.panel("pow")]].forEach(([id, ic, t, fn]) => { const b = $(id); b.textContent = ic; b.title = t; b.dataset.l = t; b.classList.add("tround"); tap(b, () => { if (inGame()) fn(); }); });
-  ["invX", "partyX", "powX", "talkX"].forEach(id => tap($(id), () => ArcTouchApi.closeAll()));
+  [["invBtn", "🎒", "Mochila", () => ArcTouchApi.panel("inv")], ["talkBtn", "🧙", "Hablar", () => ArcTouchApi.talk()], ["partyBtn", "👥", "Grupo", () => ArcTouchApi.panel("party")], ["worldBtn", "🗺️", "Mundo", () => ArcTouchApi.world()], ["powBtn", "📖", "Guía", () => ArcTouchApi.panel("pow")]].forEach(([id, ic, t, fn]) => { const b = $(id); b.textContent = ic; b.title = t; b.dataset.l = t; b.classList.add("tround"); tap(b, () => { if (inGame()) fn(); }); });
+  ["invX", "partyX", "powX", "talkX", "worldX", "vendorX"].forEach(id => tap($(id), () => ArcTouchApi.closeAll()));
 
   // tocar la vida la achica (solo barras) y tocarla de nuevo la agranda; tocar el mapa lo esconde y queda un boton 🗺️ para volver a verlo
   const bM = el("button", "mapBtn", "tbtn", "🗺️"); bM.title = "Mostrar mapa"; bM.dataset.l = "Mapa"; $("ui").appendChild(bM);
@@ -73,11 +73,11 @@
   function sync() {
     const playing = !$("ui").hidden && $("menu").hidden, paused = playing && !$("pauseBox").hidden;
     html.classList.toggle("ingame", playing);
-    html.classList.toggle("sheet-open", playing && (!$("inv").hidden || !$("party").hidden || !$("pow").hidden || !$("talkBox").hidden));
+    html.classList.toggle("sheet-open", playing && (!$("inv").hidden || !$("party").hidden || !$("pow").hidden || !$("world").hidden || !$("vendor").hidden || !$("talkBox").hidden));
     if (!playing || paused) html.classList.remove("chat-open");
     const home = paused ? pbox : stage; if (aud.parentNode !== home) home.appendChild(aud);
     const near = playing && !hint.hidden; if (bE.hidden === near) bE.hidden = !near;               // portal: solo cuando hay uno al lado
-    if (near) { const h = hint.textContent.toLowerCase(), l = /salir/.test(h) ? "Salir" : /volver/.test(h) ? "Volver" : /viajar/.test(h) ? "Viajar" : "Entrar"; if (bE.dataset.l !== l) bE.dataset.l = l; }
+    if (near) { const h = hint.textContent.toLowerCase(), l = /revivir/.test(h) ? "Revivir" : /salir/.test(h) ? "Salir" : /volver/.test(h) ? "Volver" : /viajar/.test(h) ? "Viajar" : /mercader/.test(h) ? "Comprar" : "Entrar"; if (bE.dataset.l !== l) bE.dataset.l = l; }
   }
   new MutationObserver(sync).observe(stage, { subtree: true, attributes: true, attributeFilter: ["hidden"] }); sync();
 
@@ -94,5 +94,5 @@
   // evitar gestos del navegador (zoom, recargar al deslizar, menu contextual)
   document.addEventListener("gesturestart", e => e.preventDefault());
   document.addEventListener("contextmenu", e => e.preventDefault());
-  document.addEventListener("touchmove", e => { if (e.target.closest("#inv, #party, #pow, #menu, #talkLog, #talkQ, #endBox, .pbox")) return; e.preventDefault(); }, { passive: false });
+  document.addEventListener("touchmove", e => { if (e.target.closest("#inv, #party, #pow, #world, #vendor, #menu, #talkLog, #talkQ, #endBox, .pbox")) return; e.preventDefault(); }, { passive: false });
 })();

@@ -1,25 +1,24 @@
-// Sonido y musica generados por codigo con WebAudio (no hay archivos). Musica y efectos se silencian por separado.
-// ArcAudio.init() (al primer clic/tecla) · ArcAudio.music("world"|"dungeon"|"arena"|null) · ArcAudio.sfx(nombre, volumen)
+// Efectos generados por codigo con WebAudio y musica desde archivos. Musica y efectos se silencian por separado.
+// ArcAudio.init() (al primer clic/tecla) · ArcAudio.music("menu"|"z0".."z9"|"dm"|"team"|null) · ArcAudio.sfx(nombre, volumen)
 (function () {
   "use strict";
   const KEY = "arcanos_audio_v1";
   let st = { music: true, sfx: true }; try { Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
-  let ctx = null, master, musG, sfxG, verb, noiseBuf, timer = null, track = null, want = null, nextT = 0, step = 0, lastSfx = {};
-  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  let ctx = null, master, sfxG, verb, noiseBuf, timer = null, track = null, want = null, lastSfx = {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 
   function init() {
     if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.85; master.connect(ctx.destination);
-    musG = ctx.createGain(); sfxG = ctx.createGain(); musG.connect(master); sfxG.connect(master);
+    sfxG = ctx.createGain(); sfxG.connect(master);
     const len = ctx.sampleRate * 2, ir = ctx.createBuffer(2, len, ctx.sampleRate);                       // reverb simple: ruido que se apaga
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
-    verb = ctx.createConvolver(); verb.buffer = ir; const wet = ctx.createGain(); wet.gain.value = 0.35; verb.connect(wet); wet.connect(musG);
+    verb = ctx.createConvolver(); verb.buffer = ir; const wet = ctx.createGain(); wet.gain.value = 0.35; verb.connect(wet); wet.connect(sfxG);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    apply(); timer = setInterval(tick, 90); if (want) music(want);
+    apply(); timer = setInterval(fade, 60); if (want) music(want);
   }
-  function apply() { if (!ctx) return; musG.gain.setTargetAtTime(st.music ? 0.5 : 0, ctx.currentTime, 0.15); sfxG.gain.setTargetAtTime(st.sfx ? 0.8 : 0, ctx.currentTime, 0.05); }
+  function apply() { if (!ctx) return; sfxG.gain.setTargetAtTime(st.sfx ? 0.8 : 0, ctx.currentTime, 0.05); }
   function setMusic(v) { st.music = v === undefined ? !st.music : !!v; save(); apply(); ui(); return st.music; }
   function setSfx(v) { st.sfx = v === undefined ? !st.sfx : !!v; save(); apply(); ui(); return st.sfx; }
   function ui() { const a = document.getElementById("aMus"), b = document.getElementById("aSfx"); if (a) a.classList.toggle("off", !st.music); if (b) b.classList.toggle("off", !st.sfx); }
@@ -66,6 +65,10 @@
     die_druida: t => { noise(t, 0.5, 0.18, "bandpass", 2200, 700, sfxG, 1.2); tone(400, t + 0.3, 0.2, "triangle", 0.1, sfxG, { to: 700 }); },
     die_default: t => { noise(t, 0.25, 0.25, "lowpass", 1200, 150, sfxG); tone(160, t, 0.25, "sine", 0.2, sfxG, { to: 60 }); },
     levelup: t => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.1, i > 5 ? 0.5 : 0.14, "triangle", 0.2, sfxG, { rel: 0.5, send: 0.25 })); tone(262, t, 1, "sine", 0.18, sfxG, { rel: 0.6 }); },
+    freeze: t => { [2200, 2900, 3600].forEach((f, i) => tone(f, t + i * 0.03, 0.08, "triangle", 0.13, sfxG, { to: f * 0.8, rel: 0.25, send: 0.2 })); noise(t, 0.3, 0.22, "highpass", 6000, 2500, sfxG); },
+    thaw: t => { noise(t, 0.18, 0.3, "highpass", 3500, 1500, sfxG); [1900, 1500].forEach((f, i) => tone(f, t + i * 0.04, 0.05, "triangle", 0.1, sfxG, { to: 700 })); },
+    vines: t => { noise(t, 0.45, 0.28, "bandpass", 300, 900, sfxG, 2.5); tone(110, t, 0.3, "sawtooth", 0.1, sfxG, { to: 180, vib: 16 }); },
+    ready: t => { tone(880, t, 0.05, "sine", 0.1, sfxG, { rel: 0.12 }); tone(1320, t + 0.05, 0.06, "sine", 0.09, sfxG, { rel: 0.18 }); },
     portal: t => { tone(200, t, 0.8, "sine", 0.2, sfxG, { to: 900, rel: 0.3, vib: 14 }); noise(t, 0.8, 0.12, "bandpass", 500, 3000, sfxG); },
     win: t => { [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.14, 0.3, "triangle", 0.2, sfxG, { rel: 0.6, send: 0.3 })); }
   };
@@ -75,42 +78,42 @@
     const t = n + 0.005; if (vol === undefined || vol >= 1) SFX[name](t); else { const old = sfxG.gain.value; SFX[name](t); }
   }
 
-  // ---------- musica ----------
-  const TRACKS = {
-    world: { bpm: 74, root: 62, chords: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], bassRoot: [0, -3, -7, -5], scale: [0, 2, 4, 7, 9], pad: "sine", lead: "triangle", mel: 0.62, arp: 0.5, perc: 0 },
-    dungeon: { bpm: 56, root: 57, chords: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], bassRoot: [0, -4, -2, -5], scale: [0, 3, 5, 7, 10], pad: "sawtooth", lead: "sine", mel: 0.3, arp: 0.18, perc: 0, bell: 1 },
-    arena: { bpm: 116, root: 52, chords: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], bassRoot: [0, -4, -2, -5], scale: [0, 3, 5, 7, 10], pad: "sawtooth", lead: "square", mel: 0.7, arp: 0.35, perc: 1 }
+  // ---------- musica: los temas del usuario (assets/sonidos/musica), repartidos por pantalla ----------
+  const TEMAS = { plaza: "Glimmering Town Square.mp3", campo: "Gathering at the Field.mp3", campo2: "Gathering at the Field 2.mp3" };
+  const PANTALLAS = {
+    menu: "plaza",
+    z0: "campo",      // mundo comun
+    z1: "campo2",     // mazmorra
+    z2: "plaza",      // Tierras Malditas
+    z3: "campo2",     // Cumbres Heladas
+    z4: "campo2",     // Pantano Sombrio
+    z5: "plaza",      // Desierto
+    z6: "campo2",     // Cavernas
+    z7: "campo",      // Bosque de las Animas
+    z8: "plaza",      // Volcan
+    z9: "campo2",     // Abismo
+    dm: "campo2", team: "plaza"
   };
-  function music(name) {
-    want = name; if (!ctx) return; if (name === track) return;
-    track = name; step = 0; nextT = ctx.currentTime + 0.15; if (!name) return;
+  const VOL = 0.34, VOL_VOZ = 0.13;                        // baja mientras habla un mago
+  const players = {};
+  function player(k) {
+    if (!players[k]) { const a = new Audio("assets/sonidos/musica/" + encodeURIComponent(TEMAS[k])); a.loop = true; a.preload = "auto"; a.volume = 0; players[k] = a; }
+    return players[k];
   }
-  function tick() {
-    if (!ctx || !track || !st.music) { if (ctx && track) nextT = Math.max(nextT, ctx.currentTime); return; }
-    const T = TRACKS[track], beat = 60 / T.bpm, sub = beat / 2;
-    while (nextT < ctx.currentTime + 0.5) { play(T, step, nextT, beat); nextT += sub; step++; }
-  }
-  function play(T, s, t, beat) {
-    const bar = Math.floor(s / 8) % T.chords.length, pos = s % 8, ch = T.chords[bar], root = T.root;
-    if (pos === 0) {                                                                // pad: acorde largo
-      for (const n of ch) tone(mtof(root + n), t, beat * 3.8, T.pad, T.pad === "sawtooth" ? 0.028 : 0.07, musG, { att: 0.5, rel: 1.2, send: 0.4 });
-      tone(mtof(root + T.bassRoot[bar] - 12), t, beat * 3.6, "sine", 0.16, musG, { att: 0.05, rel: 0.6 });
+  function music(name) { want = name; track = PANTALLAS[name] || null; if (track && ctx) player(track); }
+  function fade() {                                         // funde de un tema al otro; cada tema sigue donde habia quedado
+    if (!ctx) return;                                       // hasta el primer clic el navegador no deja sonar nada
+    const top = window.ArcVoice && ArcVoice.speaking ? VOL_VOZ : VOL;
+    if (track) player(track);
+    for (const k in players) {
+      const a = players[k], goal = st.music && k === track && !document.hidden ? top : 0;
+      if (goal > 0 && a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => {}); }
+      const v = a.volume + Math.max(-0.025, Math.min(0.018, goal - a.volume)); a.volume = Math.max(0, Math.min(1, v));
+      if (goal === 0 && a.volume < 0.005 && !a.paused) a.pause();
     }
-    if (T.perc) {                                                                   // arena: bombo, platillo y bajo marcado
-      if (pos % 2 === 0) { tone(110, t, 0.12, "sine", 0.3, musG, { to: 45, rel: 0.05 }); }
-      if (pos % 2 === 1) noise(t, 0.05, 0.06, "highpass", 7000, 8000, musG);
-      tone(mtof(root + T.bassRoot[bar] - 12), t, beat * 0.4, "sawtooth", 0.07, musG, { rel: 0.05 });
-    }
-    if (!T.perc && pos % 2 === 0 && Math.random() < T.arp) { const n = ch[(pos / 2 + bar) % ch.length | 0]; tone(mtof(root + n + 12), t, 0.1, "triangle", 0.08, musG, { rel: 0.5, send: 0.5 }); }       // arpegio de arpa
-    if (T.perc && pos % 2 === 0) { const n = ch[(pos / 2) % ch.length | 0]; tone(mtof(root + n + 12), t, 0.1, "square", 0.025, musG, { rel: 0.1 }); }
-    if (pos % 2 === 0 && Math.random() < T.mel) {                                   // melodia al azar sobre la escala
-      const oct = Math.random() < 0.3 ? 24 : 12, n = T.scale[Math.floor(Math.random() * T.scale.length)], len = [0.5, 1, 1, 1.5, 2][Math.floor(Math.random() * 5)] * beat;
-      tone(mtof(root + n + oct), t, len, T.lead, T.lead === "square" ? 0.04 : 0.1, musG, { att: 0.04, rel: 0.5, vib: 5.5, send: 0.55 });
-    }
-    if (T.bell && pos === 0 && Math.random() < 0.5) tone(mtof(root + T.scale[Math.floor(Math.random() * 5)] + 36), t + beat, 0.05, "sine", 0.06, musG, { rel: 2, send: 0.8 });
   }
 
-  window.ArcAudio = { init, music, sfx, setMusic, setSfx, get state() { return st; }, get running() { return ctx ? ctx.state : "none"; } };
+  window.ArcAudio = { init, music, sfx, setMusic, setSfx, get playing() { return Object.keys(players).filter(k => !players[k].paused).map(k => k + " " + players[k].volume.toFixed(2)); }, get state() { return st; }, get running() { return ctx ? ctx.state : "none"; } };
   window.addEventListener("DOMContentLoaded", () => { ui(); const a = document.getElementById("aMus"), b = document.getElementById("aSfx"); if (a) a.onclick = () => { init(); setMusic(); }; if (b) b.onclick = () => { init(); setSfx(); }; });
   ["pointerdown", "keydown"].forEach(ev => window.addEventListener(ev, () => init(), { once: false, passive: true }));
 })();
