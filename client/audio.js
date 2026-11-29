@@ -19,7 +19,7 @@
     apply(); timer = setInterval(fade, 60); if (want) music(want);
   }
   function apply() { if (!ctx) return; sfxG.gain.setTargetAtTime(st.sfx ? 0.8 : 0, ctx.currentTime, 0.05); }
-  function setMusic(v) { st.music = v === undefined ? !st.music : !!v; save(); apply(); ui(); return st.music; }
+  function setMusic(v) { st.music = v === undefined ? !st.music : !!v; save(); apply(); ui(); if (!st.music) for (const k in players) players[k].pause(); return st.music; }
   function setSfx(v) { st.sfx = v === undefined ? !st.sfx : !!v; save(); apply(); ui(); return st.sfx; }
   function ui() { const a = document.getElementById("aMus"), b = document.getElementById("aSfx"); if (a) a.classList.toggle("off", !st.music); if (b) b.classList.toggle("off", !st.sfx); }
 
@@ -109,7 +109,8 @@
       const a = players[k], goal = st.music && k === track && !document.hidden && !window.ArcIntroPlaying ? top : 0;
       if (goal > 0 && a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => {}); }
       const v = a.volume + Math.max(-0.025, Math.min(0.018, goal - a.volume)); a.volume = Math.max(0, Math.min(1, v));
-      if (goal === 0 && a.volume < 0.005 && !a.paused) a.pause();
+      const fixed = Math.abs(a.volume - Math.max(0, Math.min(1, v))) > 0.001;   // iPhone: el volumen no se deja cambiar
+      if (goal === 0 && !a.paused && (a.volume < 0.005 || fixed || !st.music)) a.pause();
     }
   }
 

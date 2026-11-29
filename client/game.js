@@ -402,6 +402,7 @@
     let d = disp.get(id); if (!d) { d = { x, y }; disp.set(id, d); }
     const k = Math.min(1, dt * 16); d.x += (x - d.x) * k; d.y += (y - d.y) * k; if (Math.abs(x - d.x) > 40 || Math.abs(y - d.y) > 40) { d.x = x; d.y = y; } return d;
   }
+  const txt = () => TOUCH ? clamp(sc / 1.7, 0.72, 0.9) : 1;     // tamaño de las letras sobre el mundo
   const label = (text, x, y, c, s) => L.push({ t: text, x: x * sc, y: y * sc, c, s: s || 12, a: 1 });
   function bar(x, y, w, v, c) { g.fillStyle = "#000"; g.fillRect(x - 1, y - 1, w + 2, 5); g.fillStyle = "#3a0e0e"; g.fillRect(x, y, w, 3); g.fillStyle = c; g.fillRect(x, y, Math.max(0, Math.min(1, v)) * w, 3); g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x, y, Math.max(0, Math.min(1, v)) * w, 1); }
   const diffColor = d => d <= -5 ? "#a0a8a8" : d <= -2 ? "#7aff8a" : d <= 1 ? "#ffe27a" : d <= 3 ? "#ffa040" : "#ff5a4a";
@@ -705,13 +706,13 @@
     ArcScenery.weather(g, map.kind === "over" && y.inBase ? "base" : map.kind, cam, t, VW, VH);
     const vg = g.createRadialGradient(VW / 2, VH / 2, dun ? 90 : 140, VW / 2, VH / 2, 312); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, dun ? "rgba(10,0,24,.6)" : "rgba(0,0,20,.35)"); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
     lc.clearRect(0, 0, lbl.width, lbl.height); lc.textAlign = "center"; lc.lineJoin = "round";
-    for (const l of L) { lc.textAlign = l.al || "center"; lc.globalAlpha = l.a; lc.font = "bold " + l.s + "px Georgia"; lc.lineWidth = 3; lc.strokeStyle = "rgba(0,0,0,.9)"; lc.strokeText(l.t, l.x, l.y); lc.fillStyle = l.c; lc.fillText(l.t, l.x, l.y); }
+    for (const l of L) { lc.textAlign = l.al || "center"; lc.globalAlpha = l.a; lc.font = "bold " + l.s * txt() + "px Georgia"; lc.lineWidth = 3 * txt(); lc.strokeStyle = "rgba(0,0,0,.9)"; lc.strokeText(l.t, l.x, l.y); lc.fillStyle = l.c; lc.fillText(l.t, l.x, l.y); }
     lc.globalAlpha = 1; lc.textAlign = "center"; drawTalk(me, cam); eliteArrow(t);
   }
   function eliteArrow(t) { if (S.you.ghost) { if (S.you.body) arrowTo(S.you.body, "#cfeaff", "✝", t); } else if (S.elite) arrowTo(S.elite, "#ffd21a", "★", t); }
   function arrowTo(m, color, mark, t) {                     // si esta fuera de la pantalla, una flecha marca para donde
     const x = m.x - cam.x, y = m.y - cam.y - 12; if (x > 0 && x < VW && y > 0 && y < VH) return;
-    const a = Math.atan2(y - VH / 2, x - VW / 2), k = Math.min((VW / 2 - 30) / Math.abs(Math.cos(a) || 1e-6), (VH / 2 - 44) / Math.abs(Math.sin(a) || 1e-6)), bob = Math.sin(t / 160) * 3;
+    const a = Math.atan2(y - VH / 2, x - VW / 2), k = Math.min((VW / 2 - 30) / Math.abs(Math.cos(a) || 1e-6), (VH / 2 - (TOUCH ? 62 : 44)) / Math.abs(Math.sin(a) || 1e-6)), bob = Math.sin(t / 160) * 3;
     lc.save(); lc.translate((VW / 2 + Math.cos(a) * (k + bob)) * sc, (VH / 2 + Math.sin(a) * (k + bob)) * sc); lc.rotate(a);
     lc.fillStyle = color; lc.strokeStyle = "#14102a"; lc.lineWidth = 3; lc.beginPath(); lc.moveTo(18, 0); lc.lineTo(-8, -13); lc.lineTo(-2, 0); lc.lineTo(-8, 13); lc.closePath(); lc.stroke(); lc.fill();
     lc.rotate(-a); lc.font = "bold 18px Georgia"; lc.textAlign = "center"; lc.textBaseline = "middle"; lc.strokeText(mark, -Math.cos(a) * 24, -Math.sin(a) * 24); lc.fillText(mark, -Math.cos(a) * 24, -Math.sin(a) * 24); lc.restore();
@@ -787,7 +788,8 @@
     if (box.hidden === on) { box.hidden = !on; $("ui").classList.toggle("spirit", on); cvs.style.filter = on ? "grayscale(.85) brightness(.92) contrast(1.08)" : ""; }
     if (!on || !y.body) return;
     const d = Math.round(Math.hypot(y.body.x - y.x, y.body.y - y.y) / TS);
-    box.querySelector("span").textContent = y.atBody ? "Estás junto a tu cuerpo." : "Tu cuerpo está a " + d + " pasos: seguí la flecha.";
+    box.querySelector("span").textContent = TOUCH ? (y.atBody ? "👻 Estás junto a tu cuerpo" : "👻 Cuerpo a " + d + " pasos") : y.atBody ? "Estás junto a tu cuerpo." : "Tu cuerpo está a " + d + " pasos: seguí la flecha.";
+    if (TOUCH) box.querySelector('[data-dead="reclaim"]').textContent = "Revivir";
     box.querySelector('[data-dead="reclaim"]').disabled = !y.atBody;
   }
   $("ghostBox").addEventListener("click", e => { const b = e.target.closest("[data-dead]"); if (b && net) net.send({ t: b.dataset.dead }); });
