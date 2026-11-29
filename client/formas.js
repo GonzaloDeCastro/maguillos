@@ -25,16 +25,23 @@
 
   // una forma por rango: gatito, oso, tigre y tigre alfa (el tigre mas grande y con aura)
   const FORM = [null,
-    { img: "gatito", map: GATITO, k: 0.5, h: 30, w: 22, step: 120 },
-    { img: "osito", map: OSO, k: 0.75, h: 37, w: 40, step: 170 },
-    { img: "tigre", map: TIGRE, k: 0.75, h: 28, w: 44, step: 100 },
-    { img: "tigre", map: TIGRE, k: 1, h: 38, w: 58, step: 95, aura: "#b8ff6a" }];
+    { img: "gatito", map: GATITO, k: 0.28, h: 16, w: 13, step: 120 },     // referencia: lobo 27 x 22, mago 18 x 23
+    { img: "osito", map: OSO, k: 0.48, h: 24, w: 28, step: 170 },
+    { img: "tigre", map: TIGRE, k: 0.5, h: 19, w: 30, step: 100 },
+    { img: "tigre", map: TIGRE, k: 0.6, h: 23, w: 36, step: 95, aura: "#b8ff6a" }];
 
   const imgs = {};
   const ready = Promise.all(["gatito", "osito", "tigre"].map(n => new Promise(res => { const im = new Image(); im.onload = () => { imgs[n] = im; res(); }; im.onerror = () => res(); im.src = "assets/sprites/formas-druida/" + n + ".png"; })));
 
   const lastSide = new Map(), hitAt = new Map();
   const old = form => ArcRender.beast(form, 0);
+  const smallCache = {};
+  function shrunk(name, k) {                                // reduce la hoja una sola vez, con suavizado, para que no se pierdan lineas
+    const key = name + k; if (smallCache[key]) return smallCache[key];
+    const im = imgs[name], cell = Math.round(CELL * k * 2), c = document.createElement("canvas"); c.width = c.height = cell * 4;
+    const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height); c.cell = cell;
+    return (smallCache[key] = c);
+  }
   const size = form => { const F = FORM[form]; return imgs[F.img] ? { w: F.w, h: F.h } : { w: old(form).width, h: old(form).height }; };
 
   // o: { id, x, y (pies), dir, t, moving, attack }
@@ -52,12 +59,12 @@
     const [r, c, mirror] = list[i], k = F.k, breath = !o.moving && !o.attack ? Math.sin(o.t / 330) * 0.02 : 0;
     g.save(); g.translate(o.x, o.y); g.imageSmoothingEnabled = false;
     if (F.aura) {
-      g.globalAlpha = 0.28 + 0.12 * Math.sin(o.t / 180); const gr = g.createRadialGradient(0, -14, 3, 0, -14, 36); gr.addColorStop(0, F.aura); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -14, 38, 26, 0, 0, 7); g.fill();
-      g.globalAlpha = 0.8; g.strokeStyle = F.aura; g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, 24, 7, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
+      g.globalAlpha = 0.28 + 0.12 * Math.sin(o.t / 180); const gr = g.createRadialGradient(0, -9, 2, 0, -9, 24); gr.addColorStop(0, F.aura); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -9, 25, 17, 0, 0, 7); g.fill();
+      g.globalAlpha = 0.8; g.strokeStyle = F.aura; g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, 17, 5, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
     }
     if (mirror) g.scale(-1, 1);
     g.scale(1 - breath * 0.5, 1 + breath);
-    g.drawImage(im, c * CELL, r * CELL, CELL, CELL, -CELL / 2 * k, -(F.map.base[r] - 1) * k, CELL * k, CELL * k);
+    const s = shrunk(F.img, k); g.drawImage(s, c * s.cell, r * s.cell, s.cell, s.cell, -CELL / 2 * k, -(F.map.base[r] - 1) * k, CELL * k, CELL * k);
     g.restore();
   }
   window.ArcForms = { ready, draw, size, DUR: 850 };

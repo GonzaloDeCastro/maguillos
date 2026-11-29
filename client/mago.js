@@ -17,7 +17,7 @@
   const TIPS = {
     fuego: ["Soy frágil, así que prefiero lanzar llamaradas y retroceder mientras el enemigo se quema.", "La Nova ígnea es para cuando me rodean; no la gastes contra uno solo.", "El Meteoro tarda en caer: apuntalo un poco adelante de un enemigo que camina hacia nosotros.", "Activá mi Armadura de brasas ANTES de pelear: absorbe daño y, desde el rango 3, quema a los que se acercan.", "Mi fuego casi no daña a los elementales de fuego, pero destroza a los de hielo y a los espíritus de raíz.", "Cuidá mi maná: la bola de fuego es barata, el meteoro no."],
     hielo: ["Primero ralentizo con la Lanza de hielo y después nos alejamos: un enemigo lento no nos alcanza.", "La Prisión de hielo inmoviliza: usala para escapar o para pelear de a uno.", "Pongamos la Escarcha en el camino por donde vienen: frena a varios a la vez.", "La Barrera helada se usa antes de quedar casi muerto, no después.", "Los elementales de fuego sufren muchísimo con mi hielo; los de hielo ni lo sienten."],
-    oscuridad: ["Mi Hoz de sombras me devuelve vida: peleo mejor de cerca que huyendo.", "Lanzo la Maldición antes de los golpes fuertes: así el enemigo recibe más daño de todos.", "Levantar muertos necesita cadáveres: primero matamos, después convoco. Mis esbirros distraen mientras lanzo.", "Drenar almas rinde cuando nos rodean varios: me cura según el daño.", "Las sombras resisten mi magia: que peleen mis esbirros y un aliado de luz."],
+    oscuridad: ["Mi Hoz de sombras me devuelve vida: peleo mejor de cerca que huyendo.", "Lanzo la Maldición antes de los golpes fuertes: así el enemigo recibe más daño de todos.", "Levantar muertos necesita cadáveres: primero matamos, después convoco. Mi esbirro distrae mientras lanzo.", "Drenar almas rinde cuando nos rodean varios: me cura según el daño.", "Las sombras resisten mi magia: que peleen mi esbirro y un aliado de luz."],
     luz: ["Prefiero curar antes de estar al límite: Curación sobre mí o sobre un aliado cercano.", "El Destello aturde a todos alrededor: nos da un respiro cuando nos rodean.", "En grupo soy lo más valioso: cuidá mi maná para curar y revivir.", "Las sombras sufren muchísimo mi luz: dejame el trabajo contra ellas.", "La Resurrección revive caídos: me conviene quedarme cerca del grupo."],
     druida: ["Raíces y Látigo de espinas: inmovilizo y enveneno, gano por desgaste.", "En forma animal soy rápido y resistente, pero no puedo lanzar hechizos mientras tanto.", "Mi Regeneración rinde más antes de pelear que en medio del combate.", "Los espíritus de raíz resisten mi magia: mejor que los queme un aliado de fuego.", "Con los rangos altos, mi Regeneración también cura a los aliados."]
   };
@@ -34,7 +34,7 @@
   const COMBO = {
     fuego: "Abro con Llamarada para quemar, uso Nova ígnea si nos rodean y suelto el Meteoro (carga 1,3 s: quedo quieto) cuando el enemigo está frenado o lejos. La Armadura de brasas va antes de pelear.",
     hielo: "Lanza de hielo para ralentizar, Prisión de hielo para frenar al más peligroso, Escarcha (carga 1 s) en el camino de varios y Barrera helada cuando baja mi vida.",
-    oscuridad: "Maldición primero, Hoz de sombras para recuperar vida, levanto esbirros de los caídos y uso Drenar almas (carga 1 s) cuando estoy rodeado.",
+    oscuridad: "Maldición primero, Hoz de sombras para recuperar vida, levanto mi esbirro de un caído y uso Drenar almas (carga 1 s) cuando estoy rodeado.",
     luz: "Rayo sagrado para dañar, Curación a tiempo, Destello para aturdir cuando nos rodean y Resurrección (carga 1,5 s) para levantar compañeros caídos.",
     druida: "Raíces para inmovilizar, Látigo de espinas para envenenar de lejos, Regeneración antes de pelear y Forma animal (carga 0,9 s) para combatir cuerpo a cuerpo."
   };
@@ -89,7 +89,7 @@
     else if (y.lvl >= 3) out.push("Cacemos lobos cerca de la base; ya nos ganan menos.");
     else out.push("Empecemos con los slimes cerca de la base: son lentos y dan lo justo para subir los primeros niveles.");
     const bi = betterItem(y); if (bi) out.push("Ah, y en la mochila tenés «" + bi.it.name + "»: me serviría más que lo que llevo puesto. Equipámelo.");
-    let up = null; for (let i = 0; i < 4; i++) { const n = c.D.spellFor(s, i, y.lvl).nl; if (n && (!up || n < up.n)) up = { n, name: sp(y, i) }; }
+    let up = null; for (let i = 0; i < 4; i++) { const n = c.D.spellFor(s, i, y.lvl, y.sub).nl; if (n && (!up || n < up.n)) up = { n, name: sp(y, i) }; }
     if (up) out.push("Además, a nivel " + up.n + " mejora " + up.name + ".");
     return say(s, out.join(" "));
   }
@@ -107,7 +107,7 @@
   function progreso(c) {
     const y = c.y, s = y.school; if (c.mode !== "coop") return say(s, "En las arenas ya tengo todos mis poderes al máximo, no se sube de nivel acá.");
     if (y.lvl >= c.D.MAXLVL) return say(s, "Estoy en el nivel máximo (30). ¡Tengo todos mis poderes mejorados!");
-    let up = null; for (let i = 0; i < 4; i++) { const n = c.D.spellFor(s, i, y.lvl).nl; if (n && (!up || n < up.n)) up = { n, name: sp(y, i) }; }
+    let up = null; for (let i = 0; i < 4; i++) { const n = c.D.spellFor(s, i, y.lvl, y.sub).nl; if (n && (!up || n < up.n)) up = { n, name: sp(y, i) }; }
     return say(s, "Soy nivel " + y.lvl + " y me falta " + Math.max(0, y.need - y.xp) + " de experiencia para el " + (y.lvl + 1) + "." + (up ? " A nivel " + up.n + " mejora " + up.name + "." : "") + (y.lvl < 8 ? " Con los esqueletos subimos más rápido." : " Las Tierras Malditas dan la experiencia más grande."));
   }
   function objetos(c) {

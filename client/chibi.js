@@ -478,7 +478,49 @@
   }
 
   // g, escuela, aspecto, equipo (no se usa), {x, y (pies), dir, t, moving, cast, scale, dead}
+  // subclases: colores propios y un adorno que se reconoce de lejos
+  const SUBLOOK = { piromante: { h: "#7a1008", b: "#9a1a0c" }, fenix: { h: "#d8861a", b: "#e0701a" }, criomante: { h: "#bfe8ff", b: "#9ad4f6" }, caballero: { h: "#56708e", b: "#40587a" }, cambiaformas: { h: "#6a4422", b: "#7a5430" }, bosque: { h: "#24582a", b: "#2c6a32" }, nigromante: { h: "#1e3a30", b: "#27493c" }, invocador: { h: "#4a0e1c", b: "#661428" }, sacerdote: { h: "#f6f2e6", b: "#f6f2e6" }, monje: { h: "#a84a10", b: "#d8701a" } };
+  function emblem(g, fr, sub, view, s, t) {                // coordenadas en celdas del dibujo (17 x 23)
+    const P = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect((x + 1 + MX - fr.ax) * s, (y + fr.oy + MY - fr.ay) * s, w * s + 0.3, h * s + 0.3); };
+    const glow = (c, x, y) => { P(c, x, y, 1.4, 1.4); g.globalAlpha = 0.35; P(c, x - 0.7, y - 0.7, 2.8, 2.8); g.globalAlpha = 1; };
+    const orbit = (n, col, sp) => { for (let i = 0; i < n; i++) { const a = t / sp + i * 6.283 / n; glow(col, 7.5 + Math.cos(a) * 10, 15 + Math.sin(a) * 3); } };
+    if (sub === "piromante") {                             // corona de llamas
+      for (let i = 0; i < 5; i++) { const h = 2 + (i % 2 ? 0 : 1.4) + Math.sin(t / 90 + i * 2) * 0.8; P("#e8300c", 4 + i * 1.8, 5 - h, 1.6, h); P("#ffb020", 4.4 + i * 1.8, 5.6 - h * 0.7, 0.8, h * 0.6); }
+      P("#ffd24a", 4, 5, 9, 1); orbit(2, "#ff7a1a", 420);
+    } else if (sub === "fenix") {                          // plumas doradas a los lados y gema solar
+      for (const [x, d] of [[3, -1], [12, 1]]) for (let i = 0; i < 3; i++) { P(i % 2 ? "#ffd24a" : "#ff6a1a", x + d * i * 1.2, 5 - i * 1.4, 1.4, 4 - i * 0.6); P("#fff3a0", x + d * i * 1.2, 5 - i * 1.4, 1.4, 1); }
+      if (view !== "back") { P("#8a1a08", 6.5, 5.5, 3, 3); glow("#ffe45a", 7.2, 6.2); }
+    } else if (sub === "criomante") {                      // tiara y cristales flotantes
+      for (const [x, h] of [[5, 2.4], [7.2, 4.4], [9.4, 2.4]]) { P("#2f7ac0", x - 0.2, 5 - h, 1.8, h + 0.6); P("#e8fbff", x + 0.2, 5.4 - h, 0.9, h); }
+      orbit(4, "#bff0ff", 700);
+    } else if (sub === "caballero") {                      // yelmo, hombreras y espada de hielo
+      P("#1c2838", 3.5, 3.5, 9, 5.4); P("#7a94b0", 4, 4, 8, 4); P("#c8dcf0", 4.5, 4.4, 3, 1.2); P("#1c2838", 7.5, 1.5, 1.4, 2.4); P("#8fe0ff", 7.7, 0.5, 1, 2.4);
+      if (view !== "back") { P("#0c1420", 5, 7, 6, 1.2); P("#8fe0ff", 6, 7.2, 1, 0.8); P("#8fe0ff", 9, 7.2, 1, 0.8); }
+      for (const x of [2.5, 11]) { P("#1c2838", x, 11.5, 3.6, 3); P("#a8c0d8", x + 0.4, 12, 2.8, 1.8); }
+      P("#1c4a70", 0.4, 7, 2, 11); P("#bff0ff", 0.9, 7.5, 1, 9.5); P("#c8a24a", -0.4, 17, 3.6, 1.2); P("#6a4a2a", 0.9, 18, 1, 2.5);
+    } else if (sub === "cambiaformas") {                   // orejas de bestia y collar de colmillos
+      for (const [x, d] of [[3.5, 0], [10.5, 1]]) { P("#1a0e06", x - 0.4, 2, 3, 4); P("#a86a2a", x, 2.6, 2.2, 3); P("#f0c090", x + 0.6, 3.4, 1, 1.8); }
+      if (view !== "back") for (let i = 0; i < 4; i++) P("#f4efe0", 5 + i * 1.7, 14 + (i === 1 || i === 2 ? 0.8 : 0), 0.8, 1.6);
+    } else if (sub === "bosque") {                         // corona de flores y mariposas
+      for (let i = 0; i < 6; i++) { P("#1e4a1c", 3.5 + i * 1.5, 4.2 + (i % 2) * 0.6, 1.8, 1.8); P(["#fff3a0", "#ffb0d0", "#e8fbff"][i % 3], 4 + i * 1.5, 4.5 + (i % 2) * 0.6, 0.9, 0.9); }
+      orbit(3, "#b8ff6a", 900);
+    } else if (sub === "nigromante") {                            // calavera en el gorro y fuegos verdes que lo rondan
+      if (view !== "back") { P("#140c18", 5.5, 4.5, 5, 5); P("#e8e4d0", 6, 5, 4, 3); P("#e8e4d0", 7, 8, 2, 1); P("#1a3a24", 6.5, 6, 1, 1); P("#1a3a24", 8.5, 6, 1, 1); }
+      for (let i = 0; i < 3; i++) { const a = t / 600 + i * 2.1; glow("#8affb0", 7.5 + Math.cos(a) * 10, 15 + Math.sin(a) * 3); }
+    } else if (sub === "invocador") {                      // cuernos y brasas
+      for (const [x, d] of [[3.5, -1], [11.5, 1]]) { P("#14080a", x - 0.5, 3.5, 2, 5); P("#14080a", x + d * 1.2 - 0.5, 1.5, 2, 3); P("#e8d0a8", x, 4, 1, 4); P("#e8d0a8", x + d * 1.2, 2, 1, 2.5); P("#fff0d0", x + d * 2, 0.8, 1, 1.4); }
+      for (let i = 0; i < 3; i++) { const a = -t / 500 + i * 2.1; glow(i % 2 ? "#ff5a2a" : "#ff2a6a", 7.5 + Math.cos(a) * 10, 17 + Math.sin(a) * 3); }
+    } else if (sub === "sacerdote") {                      // mitra blanca y dorada y estola
+      P("#8a6a14", 4.5, -0.5, 7, 7); P("#fffaf0", 5, 1, 6, 5); P("#fffaf0", 6, 0, 4, 1); P("#f0b820", 5, 5, 6, 1.4); P("#f0b820", 7.4, 0.5, 1.2, 4.5); P("#f0b820", 6, 2, 4, 1.2);
+      if (view !== "back") { P("#f0b820", 5.5, 13, 1.4, 8); P("#f0b820", 9.1, 13, 1.4, 8); P("#c02a3a", 5.5, 17, 1.4, 1.4); P("#c02a3a", 9.1, 17, 1.4, 1.4); }
+    } else if (sub === "monje") {                          // vincha, cinta y puños encendidos
+      P("#3a0808", 3.5, 7, 9, 2.4); P("#e8302a", 4, 7.4, 8, 1.4); P("#e8302a", 2, 8, 2, 1.2); P("#e8302a", 1, 9.5 + Math.sin(t / 150), 2, 1.2);
+      P("#f0c850", 4, 17, 8, 1.4);
+      for (const x of [2, 13]) glow("#fff3a0", x + Math.sin(t / 130 + x) * 0.3, 15 + Math.cos(t / 170 + x) * 0.4);
+    }
+  }
   function draw(g, school, look, vis, o) {
+    const sl = vis && vis.sub && SUBLOOK[vis.sub]; if (sl) vis = Object.assign({}, vis, sl);
     const dir = o.dir || "down", t = o.t || 0, flip = /left$/.test(dir), view = dir === "down" ? "front" : dir.indexOf("up") === 0 ? "back" : (dir === "left" || dir === "right" || !/^down/.test(dir)) ? "side" : "side";
     const step = o.moving ? [1, 0, 2, 0][Math.floor(t / 120) % 4] : 0, blink = !o.moving && !o.cast && t % 4300 > 4150, fr = frame(school, look, view, step, !!o.cast, vis, Math.floor(t / 420) % 2, blink), s = (o.scale || SC0) * (SIZE / SC0);
     g.save(); g.imageSmoothingEnabled = false; g.translate(o.x, o.y);
@@ -488,6 +530,7 @@
     if (ring) { const cols = AURA[school]; for (let i = 0; i < ring; i++) { g.globalAlpha = 0.5 + 0.3 * Math.sin(t / 180 + i * 2); g.strokeStyle = cols[i]; g.lineWidth = Math.max(1, s * 0.8); g.beginPath(); g.ellipse(0, -0.5 * s, (8 + i * 2.4) * s, (2.6 + i * 0.8) * s, 0, 0, 7); g.stroke(); } g.globalAlpha = 1; }
     if (lit.length) halo(g, fr, school, lit, s, t);
     g.drawImage(fr, -fr.ax * s, -fr.ay * s, PW * s, PH * s);
+    if (sl) emblem(g, fr, vis.sub, view, s, t);
     if (lit.length) shine(g, fr, school, lit, s, t);
     g.restore();
   }

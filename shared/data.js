@@ -76,8 +76,8 @@
         { dmg: 6, fx: { curse: { amp: 0.25, dur: 5 } } }, { dmg: 8, fx: { curse: { amp: 0.3, dur: 6 } } }, { dmg: 10, fx: { curse: { amp: 0.35, dur: 8 } }, splash: 26 }, { dmg: 12, fx: { curse: { amp: 0.4, dur: 10 } }, splash: 40 }],
         d: ["El enemigo recibe 25 % más de daño", "30 % más de daño durante 6 s", "Maldice también a los cercanos", "40 % más de daño en un área grande"] },
       { n: "Levantar muertos", kind: "raise", mana: 24, cd: 6, range: 110, ranks: [
-        { count: 1, cap: 2, power: 0.6 }, { count: 1, cap: 3, power: 0.75 }, { count: 2, cap: 4, power: 0.9 }, { count: 3, cap: 6, power: 1.1 }],
-        d: ["Levanta 1 cadáver como esbirro (máx. 2)", "Esbirros más fuertes (máx. 3)", "Levanta 2 a la vez (máx. 4)", "Levanta 3 a la vez (máx. 6)"] },
+        { count: 1, tier: 1, hp: 1.3, power: 1.3 }, { count: 1, tier: 2, hp: 2.6, power: 2.2, def: 0.25 }, { count: 1, tier: 3, hp: 2.2, power: 3, ranged: 1 }, { count: 1, tier: 4, hp: 4.5, power: 4.4, def: 0.2, steal: 0.25 }],
+        d: ["Levanta un esqueleto que pelea a tu lado (uno solo)", "Tu esbirro pasa a ser un guerrero con espada y escudo", "Tu esbirro se vuelve un hechicero que ataca a distancia", "Tu esbirro es el Segador de almas: su guadaña te cura"] },
       { n: "Drenar almas", kind: "aoe_s", mana: 24, cd: 8, charge: 1, delay: 0.2, ranks: [
         { r: 46, dmg: 12, heal: 0.5 }, { r: 54, dmg: 16, heal: 0.6 }, { r: 62, dmg: 20, heal: 0.7 }, { r: 72, dmg: 26, heal: 0.8 }],
         d: ["Daña alrededor y te cura 50 %", "Área mayor, cura 60 %", "Área grande, cura 70 %", "Área enorme, cura 80 %"] }
@@ -110,17 +110,103 @@
         d: ["Te convertís en un gatito ágil", "Oso: grande y fuerte", "Tigre: veloz y muy resistente", "Tigre alfa: la forma definitiva"] }
     ]
   };
+  const MINIONS = [null, "Esqueleto", "Esqueleto guerrero", "Esqueleto hechicero", "Segador de almas"];   // el esbirro segun el rango
+  // ---------- subclases: desde el nivel 10. Conservan los poderes 1 y 2; cambian el 3 y/o el 4 ----------
+  const SUB_LVL = 10, RESPEC_PRICE = 500;
+  const SUBS = {
+    oscuridad: { nigromante: { n: "Nigromante", desc: "Manda a los muertos: tu esqueleto que evoluciona y, además, alzás al monstruo caído." },
+                 invocador: { n: "Invocador", desc: "Pacta con demonios: no necesita cadáveres y puede abrir un portal al abismo." } },
+    luz: { sacerdote: { n: "Sacerdote", desc: "Cura y protege: escudos sagrados para los aliados y resurrección." },
+           monje: { n: "Monje", desc: "Pelea cuerpo a cuerpo: embiste con luz y golpea en ráfaga, curándose." } },
+    fuego: { piromante: { n: "Piromante", desc: "Daño en área: meteoros y muros de fuego que cortan el paso." },
+             fenix: { n: "Guardián del Fénix", desc: "Aguanta y renace: vuela dejando llamas y se levanta una vez al caer." } },
+    hielo: { criomante: { n: "Criomante", desc: "Control: prisiones de hielo y ventiscas que congelan grupos." },
+             caballero: { n: "Caballero de escarcha", desc: "Pelea de cerca: filo helado y una coraza que enfría al que pega." } },
+    druida: { cambiaformas: { n: "Cambiaformas", desc: "La bestia: rugido que paraliza y forma animal." },
+              bosque: { n: "Guardián del bosque", desc: "Aliados y cura: un ent que pelea por vos y un bosque sagrado." } }
+  };
+  const L = [10, 14, 20, 26];
+  const L3 = [10, 15, 20, 28];
+  const SUB_SPELLS = {
+    piromante: { 3: { n: "Muro de fuego", kind: "wall", mana: 28, cd: 14, range: 130, lv: L3,
+      ranks: [{ len: 70, dps: 14, dur: 5 }, { len: 90, dps: 19, dur: 6 }, { len: 110, dps: 25, dur: 7 }, { len: 140, dps: 34, dur: 8 }],
+      d: ["Levanta un muro de fuego que quema al que lo cruza", "Muro más largo y ardiente", "Quema mucho más durante 7 s", "Muro enorme durante 8 s"] } },
+    fenix: {
+      2: { n: "Alas de fuego", kind: "dash", mana: 16, cd: 7, range: 100, lv: L,
+        ranks: [{ dmg: 18, fx: { burn: { dps: 3, dur: 2 } }, trail: { dps: 8, dur: 3 } }, { dmg: 24, fx: { burn: { dps: 4, dur: 2 } }, trail: { dps: 11, dur: 3.5 } }, { dmg: 32, fx: { burn: { dps: 5, dur: 3 } }, trail: { dps: 15, dur: 4 } }, { dmg: 44, fx: { burn: { dps: 7, dur: 3 } }, trail: { dps: 20, dur: 5 } }],
+        d: ["Volás hacia adelante dejando un rastro de llamas", "Rastro más ardiente", "Quema mucho más", "El vuelo del fénix"] },
+      3: { n: "Renacer", kind: "rebirth", mana: 35, cd: 60, lv: L3,
+        ranks: [{ hp: 0.35, dur: 20, dmg: 40 }, { hp: 0.5, dur: 25, dmg: 60 }, { hp: 0.65, dur: 30, dmg: 85 }, { hp: 0.85, dur: 40, dmg: 130 }],
+        d: ["Si caés en los próximos 20 s, renacés con 35% de vida", "Renacés con 50% y estallás", "Renacés con 65%", "Renacés casi entero en una gran explosión"] } },
+    criomante: { 3: { n: "Ventisca", kind: "storm", mana: 34, cd: 18, charge: 1, range: 140, lv: L3,
+      ranks: [{ r: 46, dmg: 7, dur: 4, fx: { slow: { m: 0.5, dur: 1.5 } }, freeze: 1 }, { r: 54, dmg: 10, dur: 5, fx: { slow: { m: 0.4, dur: 1.5 } }, freeze: 1.3 }, { r: 62, dmg: 13, dur: 5, fx: { slow: { m: 0.35, dur: 1.5 } }, freeze: 1.6 }, { r: 76, dmg: 18, dur: 6, fx: { slow: { m: 0.3, dur: 1.5 } }, freeze: 2 }],
+      d: ["Una tormenta que frena y congela", "Más grande y dura", "Congela más tiempo", "Ventisca devastadora"] } },
+    caballero: {
+      2: { n: "Filo helado", kind: "cleave", mana: 10, cd: 3, lv: L,
+        ranks: [{ dmg: 30, r: 36, fx: { root: { dur: 0.7 } } }, { dmg: 40, r: 40, fx: { root: { dur: 0.9 } } }, { dmg: 54, r: 44, fx: { root: { dur: 1.1 } } }, { dmg: 72, r: 50, fx: { root: { dur: 1.4 } } }],
+        d: ["Tajo de hielo cercano que congela", "Tajo más amplio", "Congela más tiempo", "Tajo glacial"] },
+      3: { n: "Coraza glacial", kind: "self", mana: 26, cd: 20, lv: L3,
+        ranks: [{ shield: { amt: 60, dur: 8 }, thorns: { dmg: 6 } }, { shield: { amt: 90, dur: 9 }, thorns: { dmg: 10 } }, { shield: { amt: 120, dur: 10 }, thorns: { dmg: 15 } }, { shield: { amt: 170, dur: 12 }, thorns: { dmg: 24 } }],
+        d: ["Armadura de hielo que enfría a quien te pega", "Coraza más dura", "El frío lastima más", "Coraza eterna"] } },
+    cambiaformas: { 2: { n: "Rugido", kind: "aoe_s", mana: 14, cd: 10, delay: 0.15, inForm: 1, lv: L,
+      ranks: [{ r: 50, dmg: 8, fx: { stun: { dur: 0.7 } } }, { r: 58, dmg: 12, fx: { stun: { dur: 0.9 } } }, { r: 66, dmg: 18, fx: { stun: { dur: 1.2 } } }, { r: 78, dmg: 26, fx: { stun: { dur: 1.5 } } }],
+      d: ["Un rugido que paraliza alrededor (también en forma animal)", "Rugido más amplio", "Paraliza más tiempo", "Rugido ancestral"] } },
+    bosque: {
+      2: { n: "Llamar al ent", kind: "summon", prefix: "e", mana: 28, cd: 14, lv: L,
+        ranks: [{ tier: 1, hp: 2.4, power: 1, def: 0.2, taunt: 1, spd: 52 }, { tier: 2, hp: 3.8, power: 1.5, def: 0.3, taunt: 1, spd: 50 }, { tier: 3, hp: 5.5, power: 2.1, def: 0.35, taunt: 1, spd: 48 }, { tier: 4, hp: 7.5, power: 2.9, def: 0.4, taunt: 1, splash: 24, spd: 48 }],
+        d: ["Un brote vivo que pelea y atrae a los monstruos", "Crece: ent joven", "Ent de corteza dura", "Ent anciano que golpea en área"] },
+      3: { n: "Bosque sagrado", kind: "grove", mana: 36, cd: 24, range: 130, lv: L3,
+        ranks: [{ r: 46, hps: 10, dmg: 4, dur: 5, freeze: 0.8 }, { r: 54, hps: 14, dmg: 6, dur: 6, freeze: 1 }, { r: 64, hps: 20, dmg: 9, dur: 7, freeze: 1.2 }, { r: 78, hps: 28, dmg: 13, dur: 8, freeze: 1.5 }],
+        d: ["Un claro que cura aliados y enreda enemigos", "Más grande y curativo", "Cura mucho", "Santuario del bosque"] } },
+    nigromante: { 3: { n: "Alzar al caído", kind: "revenant", mana: 30, cd: 18, charge: 1, range: 110, lv: L,
+      ranks: [{ hp: 0.7, power: 0.9, dur: 20 }, { hp: 0.9, power: 1.1, dur: 25 }, { hp: 1.1, power: 1.3, dur: 30 }, { hp: 1.4, power: 1.6, dur: 40 }],
+      d: ["El monstruo caído vuelve como muerto vivo durante 20 s", "Vuelve más fuerte durante 25 s", "Vuelve con toda su fuerza durante 30 s", "Vuelve más fuerte que en vida durante 40 s"] } },
+    invocador: {
+      2: { n: "Pacto abisal", kind: "summon", mana: 26, cd: 10, lv: L,
+        ranks: [{ tier: 1, hp: 1.2, power: 1.6, ranged: 1 }, { tier: 2, hp: 2.4, power: 2.3, spd: 80 }, { tier: 3, hp: 4.5, power: 2.4, def: 0.35 }, { tier: 4, hp: 5.5, power: 3.4, def: 0.4, splash: 22 }],
+        d: ["Invoca un diablillo que ataca a distancia", "Invoca un sabueso infernal, veloz y feroz", "Invoca un demonio guardián, muy resistente", "Invoca un guardián mayor que golpea en área"] },
+      3: { n: "Portal abisal", kind: "gate", mana: 45, cd: 35, charge: 1.2, range: 110, lv: [10, 15, 20, 28],
+        ranks: [{ hp: 5, power: 3, dur: 10, splash: 28 }, { hp: 6, power: 3.6, dur: 12, splash: 32 }, { hp: 7, power: 4.2, dur: 14, splash: 36 }, { hp: 8, power: 5, dur: 18, splash: 42 }],
+        d: ["Un señor demonio pelea 10 segundos", "Pelea 12 segundos", "Pelea 14 segundos", "Pelea 18 segundos y arrasa en área"] } },
+    sacerdote: { 2: { n: "Escudo sagrado", kind: "ward", mana: 22, cd: 10, range: 130, lv: L,
+      ranks: [{ amt: 45, dur: 8, targets: 1 }, { amt: 60, dur: 9, targets: 2 }, { amt: 75, dur: 10, targets: 3 }, { amt: 100, dur: 12, targets: 5 }],
+      d: ["Protege con un escudo al aliado más herido (o a vos)", "Escuda a 2 aliados", "Escuda a 3 aliados", "Escudo enorme para todo el grupo"] } },
+    monje: {
+      2: { n: "Embestida de luz", kind: "dash", mana: 14, cd: 6, range: 90, lv: L,
+        ranks: [{ dmg: 22, fx: { stun: { dur: 0.8 } } }, { dmg: 30, fx: { stun: { dur: 1 } } }, { dmg: 40, fx: { stun: { dur: 1.2 } } }, { dmg: 52, fx: { stun: { dur: 1.5 } } }],
+        d: ["Saltás hacia adelante y aturdís lo que atravesás", "Embestida más fuerte", "Aturde más tiempo", "Embestida demoledora"] },
+      3: { n: "Mil puños", kind: "flurry", mana: 24, cd: 12, lv: [10, 15, 20, 28],
+        ranks: [{ hits: 6, dmg: 9, r: 34, steal: 0.3 }, { hits: 8, dmg: 10, r: 36, steal: 0.3 }, { hits: 10, dmg: 12, r: 38, steal: 0.35 }, { hits: 14, dmg: 13, r: 42, steal: 0.4 }],
+        d: ["Ráfaga de 6 golpes que te cura", "8 golpes", "10 golpes más fuertes", "14 golpes devastadores"] } }
+  };
+  const subOf = (school, sub) => (SUBS[school] && SUBS[school][sub]) ? sub : null;
+  const MINION_NAMES = { s1: "Esqueleto", s2: "Esqueleto guerrero", s3: "Esqueleto hechicero", s4: "Segador de almas", d1: "Diablillo", d2: "Sabueso infernal", d3: "Demonio guardián", d4: "Guardián mayor", dl: "Señor demonio", e1: "Brote", e2: "Ent joven", e3: "Ent", e4: "Ent anciano" };
+  // ---------- mazmorras ----------
+  const DUNGEONS = [
+    { k: 0, n: "Cripta del Archimago", lv: "6-10", min: 1, boss: "boss", desc: "Elementales, sombras y raíces. La puerta de entrada.", lists: [["fuegoel", "hieloel"], ["sombra", "raiz"], ["fuegoel", "hieloel", "sombra", "raiz"]] },
+    { k: 1, n: "Hondonada de Escarcha", lv: "11-16", min: 10, boss: "boss_hielo", desc: "Gólems, ánimas y yetis en la oscuridad helada.", lists: [["murcielago", "yeti"], ["golem", "fantasma"], ["yeti", "fantasma", "golem", "momia"]] },
+    { k: 2, n: "Trono del Dragón", lv: "17-30", min: 18, boss: "boss_dragon", desc: "Magma, liches y caballeros del abismo. Solo para los mejores.", lists: [["golem_magma", "liche"], ["caballero_abismal", "ojo"], ["dragon", "caballero_abismal", "liche"]] }
+  ];
+  const DUN_MODS = [
+    { k: "normal", n: "", desc: "" },
+    { k: "maldita", n: "Mazmorra maldita", desc: "monstruos con más vida, cofres más ricos" },
+    { k: "oro", n: "Fiebre del oro", desc: "los monstruos y cofres dan el doble de oro" },
+    { k: "enjambre", n: "Enjambre", desc: "muchos más monstruos, pero más débiles" },
+    { k: "bendita", n: "Bendición antigua", desc: "tus poderes golpean un 20% más" }
+  ];
+
   // formas animales del druida: velocidad, reduccion de dano y zarpazo
   const FORMS = [null,
     { n: "Gatito",      spd: 1.2,  red: 0.10, claw: { dmg: 10, r: 16 } },
     { n: "Oso",         spd: 1.3,  red: 0.20, claw: { dmg: 16, r: 20 } },
     { n: "Tigre",       spd: 1.4,  red: 0.30, claw: { dmg: 24, r: 24 } },
     { n: "Tigre alfa",  spd: 1.5,  red: 0.40, claw: { dmg: 34, r: 28 } }];
-  function spellFor(school, slot, lvl) {
-    const t = SPELLS[school] && SPELLS[school][slot]; if (!t) return null; const r = rankOf(lvl, slot) - 1;
-    return Object.assign({}, t, t.ranks[r], { rank: r + 1, desc: t.d[r], nl: RANK_LVLS[slot][r + 1] || 0, ranks: undefined, d: undefined });
+  function spellFor(school, slot, lvl, sub) {
+    const own = sub && subOf(school, sub) && SUB_SPELLS[sub][slot], t = own || (SPELLS[school] && SPELLS[school][slot]); if (!t) return null;
+    const steps = t.lv || RANK_LVLS[slot], r = t.lv ? Math.max(0, t.lv.filter(v => lvl >= v).length - 1) : rankOf(lvl, slot) - 1;
+    return Object.assign({}, t, t.ranks[r], { rank: r + 1, desc: t.d[r], nl: steps[r + 1] || 0, sub: own ? sub : null, ranks: undefined, d: undefined, lv: undefined });
   }
-  const spellsFor = (school, lvl) => [0, 1, 2, 3].map(i => spellFor(school, i, lvl));
+  const spellsFor = (school, lvl, sub) => [0, 1, 2, 3].map(i => spellFor(school, i, lvl, sub));
 
   const MOBS = {
     slime:     { n: "Slime",     lvl: 1, hp: 34,  dmg: 5,  spd: 26, aggro: 60, reach: 12, atkcd: 1.1, xp: 10, gold: [1, 4],  drop: 0.30, color: "#ff9ec0" },
@@ -158,7 +244,10 @@
     caballero_abismal: { n: "Caballero del abismo", base: "caballero", tint: ["#6a1ac0", 0.5], lvl: 19, hp: 1600, dmg: 72, spd: 40, aggro: 110, reach: 16, atkcd: 1.1, xp: 950, gold: [65, 110], drop: 0.7, luck: 0.18, color: "#5a2a9a", weak: { luz: 1.6 }, resist: { oscuridad: 0.3 } },
     dragon_vacio:  { n: "Dragón del vacío",   base: "dragon", tint: ["#3a10a0", 0.62], lvl: 20, hp: 1900, dmg: 80, spd: 44, aggro: 115, reach: 19, atkcd: 1.2, xp: 1150, gold: [80, 140], drop: 0.75, luck: 0.2, color: "#5a20b8", weak: { luz: 1.5 }, resist: { oscuridad: 0.4 } },
     esbirro:   { n: "Esbirro", lvl: 1, hp: 40, dmg: 8, spd: 40, aggro: 110, reach: 13, atkcd: 1.0, xp: 0, gold: [0, 0], drop: 0, color: "#9a6ae0" },
-    boss:      { n: "Archimago corrupto",  lvl: 10, hp: 1100, dmg: 0, spd: 26, aggro: 240, reach: 0, atkcd: 0, xp: 500, gold: [90, 140], drop: 1, color: "#c040ff", boss: true }
+    boss:      { n: "Archimago corrupto",  lvl: 10, hp: 3600, dmg: 0, spd: 26, aggro: 240, reach: 0, atkcd: 0, xp: 500, gold: [90, 140], drop: 1, color: "#c040ff", boss: true, elem: "oscuridad", shot: 15, zone: 34, adds: "sombra" },
+    boss_hielo:  { n: "Coloso de escarcha", base: "ogro", tint: ["#8fd0ff", 0.6], scale: 1.1, lvl: 16, hp: 10000, dmg: 0, spd: 24, aggro: 240, reach: 0, atkcd: 0, xp: 1800, gold: [200, 300], drop: 1, color: "#bfeaff", boss: true, elem: "hielo", shot: 34, zone: 68, fx: { slow: { m: 0.5, dur: 2 } }, adds: "murcielago", weak: { fuego: 1.4 }, resist: { hielo: 0.4 } },
+    boss_dragon: { n: "Dragón anciano",     base: "dragon", tint: ["#c01020", 0.4], scale: 1.7, lvl: 22, hp: 27000, dmg: 0, spd: 30, aggro: 260, reach: 0, atkcd: 0, xp: 4200, gold: [400, 600], drop: 1, color: "#ff6a2a", boss: true, elem: "fuego", shot: 70, zone: 135, fx: { burn: { dps: 8, dur: 3 } }, adds: "slime_lava", weak: { hielo: 1.35 }, resist: { fuego: 0.4 } },
+    mimico:      { n: "Cofre mímico",       lvl: 9, hp: 320, dmg: 22, spd: 44, aggro: 130, reach: 15, atkcd: 0.9, xp: 220, gold: [60, 100], drop: 0.9, luck: 0.2, color: "#a86a2a" }
   };
 
   // tiles: 0 pasto, 1 arbol, 2 agua, 3 camino, 4 piso de la base, 5 cerca, 6 flores, 7 estatua
@@ -231,30 +320,42 @@
   }
 
   // ---- mazmorra: cadena de salas con un jefe al final ----
+  // la semilla lleva la dificultad en la ultima cifra, asi el cliente arma el mismo mapa
   function genDungeon(seed) {
-    const w = 100, h = 52, t = new Uint8Array(w * h).fill(9), r = mulberry32(seed * 13 + 5), rooms = [];
-    const defs = [{ w: 10, h: 10, type: "start" }, { w: 16, h: 14, type: "c" }, { w: 16, h: 15, type: "c" }, { w: 18, h: 15, type: "c" }, { w: 20, h: 20, type: "boss" }];
-    let x = 3;
-    for (const d of defs) { const y = clamp(Math.floor(h / 2 - d.h / 2 + (r() - 0.5) * 8), 2, h - d.h - 2); rooms.push({ x, y, w: d.w, h: d.h, type: d.type }); x += d.w + 3; }
+    const w = 112, h = 76, t = new Uint8Array(w * h).fill(9), r = mulberry32(seed * 13 + 5), rooms = [], d = seed % 10;
     const floor = (x0, y0, x1, y1) => { for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) if (xx > 0 && yy > 0 && xx < w - 1 && yy < h - 1) t[yy * w + xx] = 8; };
-    for (const rm of rooms) floor(rm.x, rm.y, rm.x + rm.w - 1, rm.y + rm.h - 1);
-    for (let i = 0; i < rooms.length - 1; i++) {
-      const a = rooms[i], b = rooms[i + 1], ay = a.y + Math.floor(a.h / 2), by = b.y + Math.floor(b.h / 2), ax = a.x + a.w - 1, bx = b.x, mid = Math.floor((ax + bx) / 2);
-      floor(ax, ay - 2, mid, ay + 2); floor(mid - 2, Math.min(ay, by) - 2, mid + 2, Math.max(ay, by) + 2); floor(mid, by - 2, bx, by + 2);
-    }
-    for (const rm of rooms) if (rm.type !== "start") for (let i = 0; i < 4; i++) { const px2 = rm.x + 3 + Math.floor(r() * (rm.w - 6)), py2 = rm.y + 2 + Math.floor(r() * (rm.h - 4)); t[py2 * w + px2] = 11; }
-    const s0 = rooms[0], cy = s0.y + Math.floor(s0.h / 2);
-    t[cy * w + s0.x + 1] = 10;
-    return { w, h, t, kind: "dun", seed, base: null, rooms, entrance: { x: (s0.x + 3.5) * TS, y: (cy + 0.5) * TS }, portal: { x: (s0.x + 1.5) * TS, y: (cy + 0.5) * TS } };
+    const room = (type, cx, cy, rw, rh) => { const rm = { x: Math.floor(cx - rw / 2), y: Math.floor(cy - rh / 2), w: rw, h: rh, type }; rooms.push(rm); floor(rm.x, rm.y, rm.x + rw - 1, rm.y + rh - 1); return rm; };
+    const mid = rm => ({ x: rm.x + Math.floor(rm.w / 2), y: rm.y + Math.floor(rm.h / 2) }), pick = (a, b) => a + Math.floor(r() * (b - a + 1));
+    const hall = (a, b) => {                                  // pasillo en L de 5 casilleros de ancho
+      const p = mid(a), q = mid(b);
+      if (Math.abs(p.x - q.x) >= Math.abs(p.y - q.y)) { const m = Math.floor((p.x + q.x) / 2); floor(Math.min(p.x, m), p.y - 2, Math.max(p.x, m), p.y + 2); floor(m - 2, Math.min(p.y, q.y) - 2, m + 2, Math.max(p.y, q.y) + 2); floor(Math.min(m, q.x), q.y - 2, Math.max(m, q.x), q.y + 2); }
+      else floor(p.x - 2, Math.min(p.y, q.y), p.x + 2, Math.max(p.y, q.y));
+    };
+    // recorrido en U: arriba de izquierda a derecha y abajo de vuelta, hasta el jefe
+    const main = [room("start", 10, 17 + pick(-2, 2), 11, 11)];
+    for (const [type, cx, cy, rw, rh] of [["c", 33, 17, 17, 15], ["c", 61, 17, 19, 16], ["c", 93, 18, 19, 17], ["c", 93, 56, 19, 17], ["c", 64, 57, 19, 17], ["boss", 25, 55, 27, 26]])
+      main.push(room(type, cx + (type === "boss" ? 0 : pick(-2, 2)), cy + (type === "boss" ? 0 : pick(-3, 3)), rw - pick(0, 3), rh - pick(0, 3)));
+    for (let i = 0; i < main.length - 1; i++) hall(main[i], main[i + 1]);
+    // cuartos escondidos a los costados: uno abierto y una camara cerrada con llave
+    const [open, locked] = [[1, 2], [2, 1], [1, 5], [5, 1]][Math.floor(r() * 4)];       // de que salas cuelgan (combinaciones que no se tocan)
+    const hang = (i, type) => { const a = mid(main[i]), rm = room(type, a.x, 36, 11, 9); const top = a.y < 36; floor(a.x - 1, top ? a.y : rm.y + rm.h - 1, a.x + 1, top ? rm.y : a.y); return { rm, top, x: a.x }; };
+    hang(open, "side"); const v = hang(locked, "vault"), door = [];
+    const dy = v.top ? v.rm.y - 1 : v.rm.y + v.rm.h;
+    for (let x = v.x - 1; x <= v.x + 1; x++) { door.push(dy * w + x); t[dy * w + x] = 11; }
+    for (const rm of main) if (rm.type !== "start") for (let i = 0; i < 4; i++) { const px2 = rm.x + 3 + Math.floor(r() * (rm.w - 6)), py2 = rm.y + 3 + Math.floor(r() * (rm.h - 6)); t[py2 * w + px2] = 11; }
+    const s0 = main[0], c0 = mid(s0);
+    t[c0.y * w + s0.x + 1] = 10;
+    return { w, h, t, kind: "dun", seed, d, base: null, rooms, door, entrance: { x: (s0.x + 3.5) * TS, y: (c0.y + 0.5) * TS }, portal: { x: (s0.x + 1.5) * TS, y: (c0.y + 0.5) * TS } };
   }
-  function dungeonSpawns(map, rnd) {
-    const out = [], lists = [["fuegoel", "hieloel"], ["sombra", "raiz"], ["fuegoel", "hieloel", "sombra", "raiz"]];
-    map.rooms.forEach((rm, i) => {
-      if (rm.type === "c") {
-        const n = 3 + i, list = lists[i - 1];
-        for (let k = 0, g = 0; k < n && g < 200; g++) { const tx = rm.x + 3 + Math.floor(rnd() * (rm.w - 4)), ty = rm.y + 1 + Math.floor(rnd() * (rm.h - 2)); if (SOLID[map.t[ty * map.w + tx]]) continue; out.push({ type: list[k % list.length], x: (tx + 0.5) * TS, y: (ty + 0.5) * TS }); k++; }
-      } else if (rm.type === "boss") out.push({ type: "boss", x: (rm.x + rm.w - 4) * TS, y: (rm.y + rm.h / 2) * TS });
-    });
+  function dungeonSpawns(map, rnd, mult) {
+    const out = [], D0 = DUNGEONS[map.d] || DUNGEONS[0];
+    const put = (rm, list, n) => { for (let k = 0, g = 0; k < n && g < 300; g++) { const tx = rm.x + 2 + Math.floor(rnd() * (rm.w - 4)), ty = rm.y + 2 + Math.floor(rnd() * (rm.h - 4)); if (SOLID[map.t[ty * map.w + tx]]) continue; out.push({ type: list[k % list.length], x: (tx + 0.5) * TS, y: (ty + 0.5) * TS }); k++; } };
+    let i = 0;
+    for (const rm of map.rooms) {
+      if (rm.type === "c") { put(rm, D0.lists[Math.min(2, Math.floor(i / 2))], Math.round((3 + Math.floor(i / 2)) * (mult || 1))); i++; }
+      else if (rm.type === "side" || rm.type === "vault") put(rm, D0.lists[2], 2);
+      else if (rm.type === "boss") out.push({ type: D0.boss, x: (rm.x + 6) * TS, y: (rm.y + rm.h / 2) * TS });
+    }
     return out;
   }
   // ---------- Tierras Malditas: zona abierta de monstruos dificiles (tierra de ceniza, arboles muertos, lava) ----------
@@ -356,6 +457,7 @@
     slime: SP("Salto aplastante", "blast", "druida", { r: 34, fx: { stun: { dur: 0.6 } } }),
     slime_toxico: SP("Charco tóxico", "blast", "druida", { r: 42, mul: 1, fx: { poison: { dps: 8, dur: 4 } } }),
     slime_lava: SP("Erupción de lava", "nova", "fuego", { r: 58, fx: { burn: { dps: 14, dur: 3 } } }),
+    mimico: SP("Mordisco sorpresa", "blink", "oscuridad", { mul: 1.4 }),
     lobo: SP("Aullido feroz", "howl", "oscuridad", { r: 110 }),
     lobo_nieve: SP("Aliento helado", "fan", "hielo", { shots: 3, mul: 0.9, fx: { slow: { m: 0.5, dur: 3 } } }),
     lobo_sombrio: SP("Zarpazo desde las sombras", "blink", "oscuridad", { mul: 1.5 }),
@@ -409,5 +511,5 @@
   }
   const xpNeed = l => Math.round(30 * Math.pow(l, 1.6));
 
-  return { TS, MW, MH, SCHOOLS, SPELLS, FORMS, RANK_LVLS, rankOf, spellFor, spellsFor, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, migrateItem, itemColor, PALETTE, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, genWild, wildSpawns, ZONES, genZone, zoneSpawns, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 30, ARENA_LVL: 20, visOf, BASES, GOLD_MULT, DROP_MULT, BLESS_PRICE, MAX_PLUS, itemStats, itemName, sellPrice, SPECIALS, specialOf };
+  return { TS, MW, MH, SCHOOLS, SPELLS, FORMS, MINIONS, MINION_NAMES, SUBS, SUB_SPELLS, SUB_LVL, RESPEC_PRICE, subOf, DUNGEONS, DUN_MODS, RANK_LVLS, rankOf, spellFor, spellsFor, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, migrateItem, itemColor, PALETTE, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, genWild, wildSpawns, ZONES, genZone, zoneSpawns, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 30, ARENA_LVL: 20, visOf, BASES, GOLD_MULT, DROP_MULT, BLESS_PRICE, MAX_PLUS, itemStats, itemName, sellPrice, SPECIALS, specialOf };
 });

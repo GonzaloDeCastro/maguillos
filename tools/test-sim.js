@@ -108,10 +108,11 @@ console.log("\n== Rangos, esbirros, muerte y resurreccion, formas ==");
   me.cd[3] = 0; cast(w, me, 3, me.x, me.y); ok(me.form === 0, "volver a usar la forma te devuelve a mago");
   // esbirros
   outside(w, nec); nec.mp = nec.maxmp; w.corpses.push({ x: nec.x + 30, y: nec.y, z: 0, until: w.t + 40 }, { x: nec.x + 34, y: nec.y, z: 0, until: w.t + 40 }, { x: nec.x + 28, y: nec.y + 4, z: 0, until: w.t + 40 });
-  cast(w, nec, 2, nec.x + 30, nec.y); ok(w.minionsOf(nec).length === 2, "nivel 14: levanta 2 esbirros a la vez (" + w.minionsOf(nec).length + ")");
-  nec.cd[2] = 0; nec.mp = nec.maxmp; cast(w, nec, 2, nec.x + 30, nec.y); ok(w.minionsOf(nec).length === 3, "los esbirros se acumulan");
-  const foe = w.addMob("lobo", nec.x + 60, nec.y, 0); foe.hp = foe.maxhp; run(w, 8); ok(foe.dead || foe.hp < foe.maxhp, "los esbirros atacan a los monstruos");
-  ok(!w.players.get(nec.id).dead && w.snapshot(nec.id).you.minions >= 1, "snapshot informa los esbirros");
+  cast(w, nec, 2, nec.x + 30, nec.y); let mi = w.minionsOf(nec); ok(mi.length === 1 && mi[0].tier === 3 && mi[0].ranged === 1, "nivel 14: un solo esbirro, el hechicero");
+  nec.cd[2] = 0; nec.mp = nec.maxmp; cast(w, nec, 2, nec.x + 30, nec.y); ok(w.minionsOf(nec).length === 1, "volver a levantar no acumula");
+  ok([1, 8, 12, 18].map(l => D.spellFor("oscuridad", 2, l).tier).join() === "1,2,3,4", "el esbirro evoluciona en 4 etapas");
+  const foe = w.addMob("lobo", nec.x + 60, nec.y, 0); foe.hp = foe.maxhp; run(w, 8); ok(foe.dead || foe.hp < foe.maxhp, "el esbirro ataca a los monstruos");
+  ok(!w.players.get(nec.id).dead && w.snapshot(nec.id).you.minions >= 1, "snapshot informa el esbirro");
   // muerte: se queda en el suelo, elige
   me.hp = 1; me.invUntil = 0; me.shield = 0; w.damage(me, 50, "x", {}); ok(me.dead && me.respawnAt > 1e8, "al morir queda en el suelo esperando que elijas");
   run(w, 20); ok(me.dead, "no revive solo");
@@ -175,7 +176,9 @@ console.log("\n== Zonas nuevas, espacio y anti-encierro ==");
   let good = true;
   for (let s = 1; s <= 25; s++) {
     const o = D.genMap(s); if (!reach(o, { x: (o.base.x + 7.5) * 16, y: (o.base.y + 3.5) * 16 }, [o.portal, o.portal2, ...o.gates])) { good = false; console.log("mundo", s); }
-    for (const k of ["wild", "snow", "swamp", "dun"]) { const m = D.genMapFor(k, s); const to = [m.portal]; if (m.rooms) { const r = m.rooms[m.rooms.length - 1]; to.push({ x: (r.x + 1.5) * 16, y: (r.y + 1.5) * 16 }); } if (!reach(m, m.entrance, to)) { good = false; console.log(k, s); } }
+    for (const k of ["wild", "snow", "swamp", "dun"]) { const m = D.genMapFor(k, s); const to = [m.portal]; const mid = r => ({ x: (r.x + Math.floor(r.w / 2) + 0.5) * 16, y: (r.y + Math.floor(r.h / 2) + 0.5) * 16 });
+      const free = r => { for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (!D.SOLID[m.t[y * m.w + x]]) return { x: (x + 0.5) * 16, y: (y + 0.5) * 16 }; return mid(r); };
+      if (m.rooms) for (const r of m.rooms) { if (r.type !== "vault") to.push(free(r)); else if (reach(m, m.entrance, [free(r)])) { good = false; console.log("camara abierta", s); } } if (!reach(m, m.entrance, to)) { good = false; console.log(k, s); } }
   }
   ok(good, "en 25 semillas se llega caminando a todas las puertas y salas");
   // solo 3 monstruos pegan de cerca a la vez
@@ -349,5 +352,67 @@ console.log("== Cementerio y venta ==");
   const v = w.maps[0].vendor; me.x = v.x; me.y = v.y + 10; w.command(me.id, { t: "sell", id: "c" });
   ok(me.inv.length === 2 && me.gold === D.sellPrice(it("c", 2)) && me.gold > 200, "vender un epico da " + me.gold + " de oro");
   const g0 = me.gold; w.command(me.id, { t: "sellCommon" }); ok(!me.inv.length && me.gold === g0 + 2 * D.sellPrice(it("a", 0)), "se pueden vender todos los comunes juntos");
+}
+console.log("== Camara cerrada en muchas semillas ==");
+{
+  let bad = 0; for (let s = 1; s <= 600; s++) {
+    const m = D.genDungeon(s), id = p => Math.floor(p.y / 16) * m.w + Math.floor(p.x / 16), seen = new Set([id(m.entrance)]), q = [id(m.entrance)];
+    while (q.length) { const c = q.pop(); for (const n of [c - 1, c + 1, c - m.w, c + m.w]) if (n >= 0 && n < m.t.length && !seen.has(n) && !D.SOLID[m.t[n]]) { seen.add(n); q.push(n); } }
+    for (const r of m.rooms) { let inside = false; for (let y = r.y; y < r.y + r.h && !inside; y++) for (let x = r.x; x < r.x + r.w; x++) if (seen.has(y * m.w + x)) { inside = true; break; } if (inside === (r.type === "vault")) { bad++; break; } }
+  }
+  ok(bad === 0, "600 mazmorras: se llega a todas las salas y la camara solo se abre con la llave (fallas: " + bad + ")");
+}
+console.log("== Subclases ==");
+{
+  const w = new World(5, { mode: "coop" }), nig = w.addPlayer({ name: "N", school: "oscuridad", lvl: 9 }); const out = p => { const s = w.randSpot(false); p.x = s.x; p.y = s.y; p.invUntil = 0; p.mp = p.maxmp; p.cd = [0, 0, 0, 0]; };
+  const go = (p, slot, x, y) => { p.mp = p.maxmp; p.cd[slot] = 0; w.command(p.id, { t: "cast", slot, tx: x, ty: y }); for (let i = 0; i < 60; i++) w.step(1 / 30); };
+  w.command(nig.id, { t: "sub", sub: "invocador" }); ok(!nig.sub, "antes del nivel 10 no se elige");
+  nig.lvl = 14; w.recalc(nig); w.command(nig.id, { t: "sub", sub: "monje" }); ok(!nig.sub, "no se puede tomar la subclase de otra escuela");
+  w.command(nig.id, { t: "sub", sub: "invocador" }); ok(nig.sub === "invocador" && w.spellsOf(nig)[2].kind === "summon" && w.spellsOf(nig)[3].kind === "gate", "invocador: pacto y portal");
+  out(nig); go(nig, 2, nig.x + 20, nig.y); let m = w.minionsOf(nig); ok(m.length === 1 && m[0].mk === "d2", "invoca un demonio sin cadaver (" + (m[0] && m[0].mk) + ")");
+  nig.invUntil = 1e9; go(nig, 3, nig.x + 30, nig.y); ok(w.minionsOf(nig).some(o => o.mk === "dl" && o.temp), "el portal trae un señor demonio por un rato");
+  ok(w.snapshot(nig.id).you.sub === "invocador" && w.exportProfile(nig.id).sub === "invocador", "la subclase se guarda");
+  w.command(nig.id, { t: "sub", sub: "nigromante" }); ok(nig.sub === "invocador", "cambiar lejos del mercader no se puede");
+  const v = w.maps[0].vendor; nig.x = v.x; nig.y = v.y + 10; nig.gold = 100; w.command(nig.id, { t: "sub", sub: "nigromante" }); ok(nig.sub === "invocador", "sin oro no se cambia");
+  nig.gold = 700; w.command(nig.id, { t: "sub", sub: "nigromante" }); ok(nig.sub === "nigromante" && nig.gold === 200 && !w.minionsOf(nig).length, "cambiar cuesta 500 de oro y despide al demonio");
+  out(nig); w.corpses.push({ x: nig.x + 30, y: nig.y, z: 0, k: "ogro", until: w.t + 40 }); go(nig, 3, nig.x + 30, nig.y); m = w.minionsOf(nig);
+  ok(m.length === 1 && m[0].type === "ogro" && m[0].rv === 1, "el nigromante alza al ogro caido");
+  const monk = w.addPlayer({ name: "Mo", school: "luz", lvl: 14, sub: "monje" }); out(monk); const x0 = monk.x; const foe = w.addMob("slime", monk.x + 40, monk.y, 0); foe.hp = foe.maxhp = 999;
+  go(monk, 2, monk.x + 80, monk.y); ok(monk.x > x0 + 20 && foe.hp < 999, "monje: la embestida avanza y daña");
+  foe.x = monk.x + 18; foe.y = monk.y; const h = foe.hp; monk.hp = 20; go(monk, 3, foe.x, foe.y - 8); ok(foe.hp < h - 20 && monk.hp > 20, "mil puños golpea varias veces y cura");
+  const pr = w.addPlayer({ name: "Sa", school: "luz", lvl: 14, sub: "sacerdote" }); out(pr); go(pr, 2, pr.x, pr.y); ok(pr.shield > 0 && w.spellsOf(pr)[3].kind === "revive", "sacerdote: escudo y conserva la resurreccion");
+}
+console.log("== Mazmorras ==");
+{
+  const w = new World(21, { mode: "coop" }), a = w.addPlayer({ name: "A", school: "fuego", lvl: 5 }), b = w.addPlayer({ name: "B", school: "luz", lvl: 5 }, { bot: true, waiting: true });
+  b.x = a.x + 10; b.y = a.y; w.command(a.id, { t: "invite", id: b.id });
+  w.command(a.id, { t: "dungeon", d: 2 }); ok(a.z === 0, "la mazmorra dificil pide nivel");
+  a.lvl = 20; w.recalc(a); w.command(a.id, { t: "dungeon", d: 2 }); ok(a.z === 1 && [...w.mobs.values()].some(m => m.z === 1 && m.type === "boss_dragon"), "cada mazmorra tiene su jefe (dragon)");
+  const du = w.dun, mobs = () => [...w.mobs.values()].filter(m => m.z === 1);
+  ok(du.props.filter(q => q.k === "gold").length === 2 && du.props.some(q => q.k === "chest"), "hay cofres y una camara con tesoro");
+  const key = mobs().find(m => m.key); ok(key && w.maps[1].door.every(i => w.maps[1].t[i] === 11), "un monstruo lleva la llave y la camara esta cerrada");
+  w.kill(key, a.id); ok(du.open && w.maps[1].door.every(i => w.maps[1].t[i] === 8), "al matarlo se abre");
+  const gold = du.props.find(q => q.k === "gold"); a.x = gold.x; a.y = gold.y; w.drops = []; w.command(a.id, { t: "use" }); ok(gold.used && w.drops.filter(d => d.item).length === 2, "abrir el tesoro da 2 objetos y oro");
+  const boss = w.mobs.get(du.bossId); a.invUntil = 1e9; w.kill(boss, a.id); ok(du.done && du.exit && Math.hypot(du.exit.x - boss.x, du.exit.y - boss.y) < 40 && du.props.some(q => q.k === "royal"), "al caer el jefe se abre un portal ahi mismo y aparece su cofre");
+  a.x = du.exit.x; a.y = du.exit.y; w.command(a.id, { t: "use" }); ok(a.z === 0 && b.z === 0, "el portal del jefe devuelve al grupo");
+}
+console.log("== Subclases: fuego, hielo y druida ==");
+{
+  const w = new World(5, { mode: "coop" }); let n = 0;
+  const mk = (school, sub) => { const p = w.addPlayer({ name: "p" + n, school, sub, lvl: 20 }); const m = w.maps[0], x = 30 + n * 7; n++; for (let y = 8; y < 20; y++) for (let k = x - 4; k < x + 8; k++) m.t[y * m.w + k] = 0; p.x = x * 16; p.y = 14 * 16; p.invUntil = 0; return p; };
+  const go = (p, slot, dx, secs) => { p.mp = p.maxmp; p.cd[slot] = 0; w.command(p.id, { t: "cast", slot, tx: p.x + dx, ty: p.y - 8 }); for (let i = 0; i < (secs || 2) * 30; i++) w.step(1 / 30); };
+  const foe = (p, dx) => { for (const [id] of [...w.mobs]) { const o = w.mobs.get(id); if (!o.owner && Math.hypot(o.x - p.x, o.y - p.y) < 200) w.mobs.delete(id); } const m = w.addMob("ogro", p.x + dx, p.y, 0); m.maxhp = m.hp = 99999; return m; };
+  ok(Object.keys(D.SCHOOLS).every(s => Object.keys(D.SUBS[s]).length === 2), "las 5 escuelas tienen 2 subclases");
+  ok(Object.keys(D.SCHOOLS).every(s => Object.keys(D.SUBS[s]).every(k => [1, 10, 30].every(l => D.spellsFor(s, l, k).every(sp => sp && sp.n && sp.kind && sp.desc)))), "todos los poderes de subclase estan completos");
+  let p = mk("fuego", "piromante"), f = foe(p, 70); p.invUntil = 1e9; go(p, 3, 70); ok(f.hp < 99999 && w.walls.length > 0 || f.hp < 99999, "piromante: el muro de fuego quema");
+  p = mk("fuego", "fenix"); f = foe(p, 60); let x0 = p.x; p.invUntil = 1e9; go(p, 2, 90); ok(p.x > x0 + 40 && f.hp < 99999, "fenix: las alas avanzan y queman");
+  go(p, 3, 0, 0.2); p.invUntil = 0; p.shield = 0; w.damage(p, 99999, "x", {}); ok(!p.dead && p.hp > p.maxhp * 0.5, "fenix: renace en vez de caer (" + p.hp + ")");
+  p.invUntil = 0; w.damage(p, 99999, "x", {}); ok(p.dead, "fenix: solo renace una vez");
+  p = mk("hielo", "criomante"); f = foe(p, 70); p.invUntil = 1e9; go(p, 3, 70, 3.2); ok(f.hp < 99999 && f.fx.some(e => e.k === "root"), "criomante: la ventisca daña y congela");
+  p = mk("hielo", "caballero"); f = foe(p, 24); p.invUntil = 1e9; go(p, 2, 24, 0.2); ok(f.hp < 99999 && f.fx.some(e => e.k === "root"), "caballero: el filo helado congela");
+  go(p, 3, 0, 0.2); f.fx = []; p.invUntil = 0; const h = f.hp; w.damage(p, 10, f.id, {}); ok(p.shield > 0 && f.fx.some(e => e.k === "slow") && f.hp < h, "caballero: la coraza enfria al que pega");
+  p = mk("druida", "cambiaformas"); f = foe(p, 30); p.invUntil = 1e9; p.form = 2; p.formUntil = w.t + 30; go(p, 2, 30, 0.5); ok(f.hp < 99999 && f.fx.some(e => e.k === "stun") && p.form === 2, "cambiaformas: ruge tambien en forma animal");
+  p = mk("druida", "bosque"); f = foe(p, 50); p.invUntil = 1e9; go(p, 2, 20, 2); const e = w.minionsOf(p)[0]; ok(e && e.mk === "e3" && f.tgt === e.id, "bosque: el ent atrae al monstruo");
+  f.x = p.x + 80; f.y = p.y; p.hp = 20; p.x += 0; go(p, 3, 0, 3); ok(p.hp > 20, "bosque: el claro sagrado cura");
 }
 console.log(fails ? "\nHAY " + fails + " FALLOS" : "\nTODO BIEN");

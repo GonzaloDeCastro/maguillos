@@ -104,17 +104,35 @@
     if (net) net.stop(); $("pauseBox").hidden = true;
     mode = md; curProf = profile; curTeam = team || 0; endShown = false; partyJson = "";
     net = ArcNet.local(profile, { mode: md, team: curTeam, seed: md === "coop" ? 1337 : 100 + Math.floor(Math.random() * 9000) }); myId = net.id; S = null; map = null; mapKey = ""; parts = []; disp.clear(); invJson = "";
-    net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; ArcAudio.music(mode === "coop" ? "z" + s.z : mode); onEvents(s.ev); });
+    net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; syncDoor(); offerSub(); ArcAudio.music(mode === "coop" ? "z" + s.z : mode); onEvents(s.ev); });
     $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true;
     const sch = D.SCHOOLS[profile.school]; $("lvlB").hidden = true; $("lvlB").classList.remove("on"); hotJson = ""; $("deadBox").className = ""; deadKey = "";
     $("hotbar").innerHTML = [0, 1, 2, 3].map(i => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><img class="ic" alt=""><span class="k">${i + 1}</span><div class="tx"><b></b><small></small><em></em></div><div class="cd"></div></div>`).join("");
     $("hotbar").querySelectorAll(".slot").forEach(el => { if (TOUCH) { aimSlot(el, +el.dataset.i); el.onclick = null; } else el.onclick = () => cast(+el.dataset.i); if (!TOUCH) { el.onmouseenter = () => showSpellTip(+el.dataset.i, el); el.onmouseleave = () => { $("stip").hidden = true; }; } });
-    ArcVoice.stop(); cvs.style.filter = ""; $("ghostBox").hidden = true; $("ui").classList.remove("spirit"); castAt.clear(); chg.clear(); lastForm.clear(); morph.clear(); status.clear(); shakeUntil = 0; talk = null; nextTalk = now() + 14000; talkLog.length = 0; $("talkBox").hidden = true; setTimeout(() => { if (S && net) mageSay(ArcMind.intro(mindCtx()), ArcVoice.LINES.intro); }, 2500); ctxAt = {}; tipSeen = []; tgtId = null; $("tgt").hidden = true; $("stip").hidden = true;
+    ArcVoice.stop(); ArcPaneles.close(); subAsked = false; seenMap = null; cvs.style.filter = ""; $("ghostBox").hidden = true; $("ui").classList.remove("spirit"); castAt.clear(); chg.clear(); lastForm.clear(); morph.clear(); status.clear(); shakeUntil = 0; talk = null; nextTalk = now() + 14000; talkLog.length = 0; $("talkBox").hidden = true; setTimeout(() => { if (S && net) mageSay(ArcMind.intro(mindCtx()), ArcVoice.LINES.intro); }, 2500); ctxAt = {}; tipSeen = []; tgtId = null; $("tgt").hidden = true; $("stip").hidden = true;
     $("invBtn").hidden = md !== "coop"; $("worldBtn").hidden = md !== "coop"; $("world").hidden = true; $("vendor").hidden = true; duelUi.reset(); social.clear(); $("partyHud").hidden = true; $("partyBtn").hidden = md !== "coop";
     $("help").textContent = md === "coop" ? "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos · E: portal · Clic en un mago: elegirlo · Clic derecho: duelo, grupo y mazmorra · V: mapa · G: grupo · I: mochila · T: hablar con tu mago · Enter: chat" : "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos hacia el mouse · Enter: chat";
     baseCursor = "url(" + ArcRender.cursorUrl(profile.school) + ") 16 16, crosshair"; curCursor = ""; cvs.style.cursor = baseCursor;
     say(md === "coop" ? (TOUCH ? "Mundo cooperativo: tocá un mago para retarlo o invitarlo; con un grupo de 2 se entra a la mazmorra." : "Mundo cooperativo: clic derecho en un mago para retarlo o invitarlo; con un grupo de 2 se entra a la mazmorra.") : md === "dm" ? "¡Todos contra todos! Gana quien llegue a 15 derrotas." : "¡Clan contra clan! Tu clan: " + CLAN[curTeam].n + ".", "#ffe27a");
     saveProf(); resize();
+  }
+  function syncDoor() {                                     // la camara del tesoro se abre cuando cae el portador de la llave
+    if (!S.dun || !S.dun.open || !map.door || map.opened) return; map.opened = true; for (const i of map.door) map.t[i] = 8; buildMini();
+  }
+  let subAsked = false;
+  function offerSub(force) {                                // al nivel 10 se ofrece la subclase
+    const y = S.you; if (mode !== "coop" || !D.SUBS[y.school] || y.lvl < D.SUB_LVL || y.dead || y.duel) return;
+    if (!force && (y.sub || subAsked)) return; subAsked = true; keys = {};
+    ArcPaneles.subclase({ school: y.school, look: y.look, lvl: y.lvl, current: y.sub, gold: y.gold }, sub => net && net.send({ t: "sub", sub }));
+  }
+  function dungeonMenu() {
+    if (!S || mode !== "coop" || S.you.dead || S.z === 1) return; keys = {}; ArcWorldMap.close();
+    ArcPaneles.mazmorra({ lvl: S.you.lvl, size: S.party ? S.party.members.length : 1, lead: !S.party || S.party.leader === S.you.id }, d => net && net.send({ t: "dungeon", d: +d }));
+  }
+  const atDungeonDoor = () => S && mode === "coop" && S.z === 0 && S.you.nearPortal === 1;
+  function useKey() {                                       // la tecla E sirve para todo lo que tengas al lado
+    if (!net || !S) return;
+    if (S.you.ghost) net.send({ t: "reclaim" }); else if (S.you.nearVendor) vendorShop(); else if (atDungeonDoor() && !S.you.dead) dungeonMenu(); else net.send({ t: "use" });
   }
   function cast(slot) { if (net && S && !S.you.dead) net.send({ t: "cast", slot, tx: cam.x + mouse.x, ty: cam.y + mouse.y }); }
   function say(text, color) {
@@ -129,7 +147,8 @@
     if (!net || $("menu").hidden === false) return;
     const k = e.key.toLowerCase(); if (k === "m") { ArcAudio.setMusic(); return; } if (k === "n") { ArcAudio.setSfx(); return; } if (!$("pauseBox").hidden) { if (k === "escape") togglePause(false); return; }
     if (k >= "1" && k <= "4") { cast(+k - 1); e.preventDefault(); return; }
-    if (k === "e") { if (S && S.you.ghost) net.send({ t: "reclaim" }); else if (S && S.you.nearVendor) vendorShop(); else net.send({ t: "use" }); return; }
+    if (ArcPaneles.open) { if (k === "escape") ArcPaneles.close(); return; }
+    if (k === "e") { useKey(); return; }
     if (k === "v") { worldMap(); return; }
     if (k === "r") { if (social.selected) net.send({ t: "duel", id: social.selected }); else duelUi.challenge(); return; }
     if (k === "t") { openTalk(); e.preventDefault(); return; }
@@ -221,12 +240,22 @@
       const s = e.s ? D.SCHOOLS[e.s] : null;
       switch (e.t) {
         case "cast": burst(e.x, e.y, s.glow, 4, 24); castAt.set(e.id, now()); if (e.fin) finale(e); else shout(e); break;
-        case "charge": shout(e); chg.set(e.id, { t0: now(), dur: e.dur, s: e.s, sl: e.sl, tx: e.tx, ty: e.ty, r: e.r, aim: e.aim }); burst(e.x, e.y, s.glow, 6, 20); break;
+        case "charge": shout(e); chg.set(e.id, { t0: now(), n: e.n, dur: e.dur, s: e.s, sl: e.sl, tx: e.tx, ty: e.ty, r: e.r, aim: e.aim }); burst(e.x, e.y, s.glow, 6, 20); break;
         case "hit": num(e.x, e.y, e.a === 0 ? "bloq" : "-" + e.a, e.id === myId ? "#ff6a5a" : e.dot ? "#ffa44a" : "#ffffff"); break;
         case "heal": num(e.x, e.y, "+" + e.a, "#7aff8a"); break;
-        case "zone": ring(e.x, e.y, e.r, s.color); burst(e.x, e.y, s.glow, 12, 45); if (e.s === "druida" || e.s === "hielo" || e.s === "fuego") P({ k: "erupt", x: e.x, y: e.y, r: e.r, s: e.s, life: e.s === "druida" ? 1500 : 800 }); break;
+        case "zone": ring(e.x, e.y, e.r, s.color); burst(e.x, e.y, s.glow, 12, 45); if (e.s === "druida" && e.sl === 2) { for (let i = 1; i <= 3; i++) P({ k: "ring", x: e.x, y: e.y, r: e.r * (0.4 + i * 0.22), c: i % 2 ? "#ffe0a0" : "#ffffff", life: 300 + i * 110 }); shakeUntil = now() + 300; shakeAmp = 1.8; } else if (e.s === "druida" || e.s === "hielo" || e.s === "fuego") P({ k: "erupt", x: e.x, y: e.y, r: e.r, s: e.s, life: e.s === "druida" ? 1500 : 800 }); break;
         case "imp": burst(e.x, e.y, s.color, e.h ? 7 : 4, 30); if (e.b) P({ k: "golpe", x: e.x, y: e.y, s: e.s, a: e.a, life: 240 }); break;
         case "ghost": for (let i = 0; i < 20; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 16, y: e.y + 8, vx: (Math.random() - 0.5) * 10, vy: -18 - Math.random() * 40, c: i % 2 ? "#bfe4ff" : "#ffffff", life: 800 + Math.random() * 500 }); ring(e.x, e.y + 8, 22, "#bfe4ff"); if (e.id === myId) { ArcAudio.sfx("raise"); say("Tu espíritu está en el cementerio. Buscá tu cuerpo para revivir entero.", "#bfe4ff"); } break;
+        case "dash": for (let i = 0; i <= 10; i++) { const u = i / 10; P({ k: "dot", x: e.x0 + (e.x - e.x0) * u + (rnd() - 0.5) * 6, y: e.y0 + (e.y - e.y0) * u + (rnd() - 0.5) * 8, vx: 0, vy: -6, c: e.s === "fuego" ? (i % 2 ? "#ff9a1a" : "#ffe45a") : i % 2 ? "#fff6a0" : "#ffffff", life: 200 + u * 220 }); } ring(e.x, e.y + 8, 18, "#ffe27a"); ArcAudio.sfx("release"); break;
+        case "cleave": for (let i = 0; i < 3; i++) P({ k: "slash", x: e.x + Math.cos(e.a) * (e.r * 0.45 + i * 3), y: e.y + Math.sin(e.a) * (e.r * 0.45 + i * 3), a: e.a, life: 220 + i * 50 }); for (let i = 0; i < 14; i++) { const a = e.a + (rnd() - 0.5) * 2; P({ k: "shard", x: e.x + Math.cos(a) * e.r * 0.6, y: e.y + Math.sin(a) * e.r * 0.6, vx: Math.cos(a) * 50, vy: Math.sin(a) * 40 - 10, gy: 90, c: i % 2 ? "#dff8ff" : "#7fd8ff", life: 380 }); } ArcAudio.sfx("thaw"); break;
+        case "rebirth": P({ k: "beam", x: e.x, y: e.y + 8, life: 1000 }); ring(e.x, e.y, 30, "#ffe45a"); ring(e.x, e.y, 58, "#ff6a1a"); for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, v = 30 + rnd() * 80; P({ k: "dot", x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, c: ["#ff3a1a", "#ff9a1a", "#ffe45a"][i % 3], life: 700 + rnd() * 600 }); } shakeUntil = now() + 400; shakeAmp = 2.5; ArcAudio.sfx("revive"); if (e.id === myId) say("¡Renaciste de las cenizas!", "#ffb020"); break;
+        case "punch": ring(e.x, e.y, 6, "#fff6a0"); burst(e.x, e.y, "#ffffff", 4, 26); ArcAudio.sfx("claw"); break;
+        case "gate": ring(e.x, e.y, 34, "#ff5a2a"); ring(e.x, e.y, 20, "#ff2a6a"); for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283; P({ k: "dot", x: e.x + Math.cos(a) * 18, y: e.y + Math.sin(a) * 8, vx: 0, vy: -20 - rnd() * 50, c: i % 2 ? "#ff5a2a" : "#ffb030", life: 700 + rnd() * 500 }); } shakeUntil = now() + 300; shakeAmp = 2; break;
+        case "chest": burst(e.x, e.y - 8, "#ffe27a", 22, 46); ring(e.x, e.y - 6, 20, "#ffe27a"); ArcAudio.sfx("win"); break;
+        case "altar": ring(e.x, e.y - 20, 30, "#6ad8ff"); ring(e.x, e.y - 20, 46, "#ffffff"); burst(e.x, e.y - 24, "#bff0ff", 24, 50); ArcAudio.sfx("revive"); break;
+        case "key": burst(e.x, e.y - 8, "#ffe27a", 18, 40); ArcAudio.sfx("loot"); break;
+        case "portal": ring(e.x, e.y, 40, "#b36bff"); ring(e.x, e.y, 64, "#e8d8ff"); burst(e.x, e.y - 14, "#e8d8ff", 40, 80); shakeUntil = now() + 450; shakeAmp = 3; ArcAudio.sfx("portal"); break;
+        case "subclass": { const c = D.SCHOOLS[e.s]; P({ k: "beam", x: e.x, y: e.y + 8, life: 1200 }); ring(e.x, e.y + 8, 30, c.glow); ring(e.x, e.y + 8, 48, c.color); burst(e.x, e.y, c.glow, 30, 60); ArcAudio.sfx("levelup"); break; }
         case "elite": say("★ ¡Apareció una criatura dorada: " + e.name + "! Seguí la flecha dorada.", "#ffe27a"); ArcAudio.sfx("revive"); break;
         case "die": deathFx(e); if (e.el) goldBurst(e.x, e.y); break;
         case "lvl": levelUp(e); break;
@@ -267,11 +296,11 @@
   }
   // barra sobre la cabeza del mago que esta cargando un poder
   function headCharge(c, px, topY, t) {
-    const k = Math.max(0, Math.min(1, (t - c.t0) / (c.dur * 1000))), s = D.SCHOOLS[c.s], sp = D.SPELLS[c.s][c.sl], w = 40, x = px - w / 2;
+    const k = Math.max(0, Math.min(1, (t - c.t0) / (c.dur * 1000))), s = D.SCHOOLS[c.s], w = 40, x = px - w / 2;
     g.fillStyle = "#000"; g.fillRect(x - 2, topY - 2, w + 4, 9); g.fillStyle = s.glow; g.fillRect(x - 1, topY - 1, w + 2, 7); g.fillStyle = "#1a1226"; g.fillRect(x, topY, w, 5);
     g.fillStyle = s.color; g.fillRect(x, topY, w * k, 5); g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(x, topY, w * k, 1.5);
     if (k > 0 && k < 1) { g.fillStyle = "#fff"; g.fillRect(x + w * k - 1, topY - 1, 2, 7); }
-    label(sp.n + "…", px, topY - 4, s.glow, 11);
+    label(c.n + "…", px, topY - 4, s.glow, 11);
   }
   // barra grande de tu propio poder, encima de los botones
   function castBar(t) {
@@ -279,7 +308,7 @@
     if (!c) { box.hidden = true; return; }
     const k = Math.max(0, Math.min(1, (t - c.t0) / (c.dur * 1000))), s = D.SCHOOLS[c.s];
     box.hidden = false; box.style.setProperty("--c", s.color); box.style.setProperty("--g", s.glow);
-    box.querySelector("b").textContent = D.SPELLS[c.s][c.sl].n; box.querySelector("em").textContent = Math.max(0, c.dur * (1 - k)).toFixed(1) + " s"; box.querySelector("i").style.width = 100 * k + "%";
+    box.querySelector("b").textContent = c.n; box.querySelector("em").textContent = Math.max(0, c.dur * (1 - k)).toFixed(1) + " s"; box.querySelector("i").style.width = 100 * k + "%";
     box.classList.toggle("full", k > 0.85);
   }
 
@@ -378,7 +407,7 @@
   const diffColor = d => d <= -5 ? "#a0a8a8" : d <= -2 ? "#7aff8a" : d <= 1 ? "#ffe27a" : d <= 3 ? "#ffa040" : "#ff5a4a";
   const diffWord = d => d <= -5 ? "trivial" : d <= -2 ? "fácil" : d <= 1 ? "parejo" : d <= 3 ? "difícil" : "muy peligroso";
   function hpNum(hp, max, x, y2) { L.push({ t: hp + "/" + max, x: x * sc, y: y2 * sc, c: "#fff", s: 10, a: 1, al: "left" }); }
-  const FXC = { aura: "#ff8a2a", burn: "#ff8a2a", poison: "#74d44e", slow: "#7fd8ff", root: "#8a6a3a", stun: "#ffe27a", frozen: "#e8fbff", chill: "#7fd8ff", vines: "#74d44e", curse: "#b36bff", haste: "#ffffff", hot: "#7aff8a" };
+  const FXC = { aura: "#ff8a2a", burn: "#ff8a2a", poison: "#74d44e", slow: "#7fd8ff", root: "#8a6a3a", stun: "#ffe27a", frozen: "#e8fbff", chill: "#7fd8ff", vines: "#74d44e", might: "#ff5a5a", phoenix: "#ffb020", frostarmor: "#bfe8ff", curse: "#b36bff", haste: "#ffffff", hot: "#7aff8a" };
   function fxIcons(list, x, y) { list.forEach((k, i) => { g.fillStyle = "#000"; g.fillRect(x - list.length * 2 + i * 4 - 0.5, y - 0.5, 4, 4); g.fillStyle = FXC[k] || "#fff"; g.fillRect(x - list.length * 2 + i * 4, y, 3, 3); }); }
   function nameColor(e, me) { if (me) return "#ffe27a"; if (mode === "team") return CLAN[e.team].c; if (mode === "dm") return "#ffd0d0"; return e.rel === 1 ? "#9affb0" : e.wait ? "#cfe8ff" : "#e8e8ff"; }
   // ---------- movimiento elastico: respirar, rebotar al caminar, estirarse al lanzar, flotar al cargar un poder ----------
@@ -454,10 +483,10 @@
     if (e.s === "luz" && e.id === myId) { $("flash").classList.remove("on"); void $("flash").offsetWidth; $("flash").classList.add("on"); }
   }
   function shout(e) {                                       // el mago grita el nombre del poder: solo el tuyo, y el de tu rival en un duelo
-    const sp = D.SPELLS[e.s] && D.SPELLS[e.s][e.sl]; if (!sp || !S) return;
+    if (!e.n || !S) return;
     const mine = e.id === myId, rival = !mine && !!S.you.duel && S.players.some(p => p.id === e.id && p.duel === S.you.duel);
     if (!mine && !rival) return;
-    ArcVoice.shout(e.s, sp.n, { id: e.id, slot: e.sl, mine, vol: mine ? 1 : 0.7 });
+    ArcVoice.shout(e.s, e.n, { id: e.id, slot: e.sl, mine, vol: mine ? 1 : 0.7 });
   }
   // estados que se ven: avisa cuando alguien queda congelado o atrapado, y cuando se libera
   const status = new Map(), lastForm = new Map(), morph = new Map();
@@ -479,7 +508,7 @@
   }
   function shards(x, y, n) { for (let i = 0; i < n; i++) P({ k: "shard", x: x + (rnd() - 0.5) * 10, y: y + (rnd() - 0.5) * 12, vx: (rnd() - 0.5) * 90, vy: -20 - rnd() * 55, gy: 190, c: ["#dff8ff", "#7fd8ff", "#ffffff"][i % 3], life: 450 + rnd() * 350 }); }
   // dibuja un cuerpo con sus estados encima. paint(ctx) dibuja solo el cuerpo.
-  function drawWithStatus(fx, st, px, py, w, h, t, paint, gold) {
+  function drawWithStatus(fx, st, px, py, w, h, t, paint, gold, tint) {
     const frozen = fx.includes("frozen"), burn = fx.includes("burn"), vine = fx.includes("vines") || fx.includes("root");
     if (burn) ArcFx.flames(g, px, py, w, h, t, false);
     if (vine) ArcFx.vines(g, px, py, w, h, t, st.vines ? t - st.vines : 999, false);
@@ -487,6 +516,7 @@
     if (frozen) ArcFx.tinted(g, px, py, paint, { big, color: "#79d8ff", a: 0.68, outline: "#e8fbff" });
     else if (fx.includes("chill")) ArcFx.tinted(g, px, py, paint, { big, color: "#79d8ff", a: 0.45, outline: "#8fe4ff" });
     else if (burn) ArcFx.tinted(g, px, py, paint, { big, color: "#ff6a10", a: 0.28 + 0.18 * Math.sin(t / 60), outline: "#ffb030" });
+    else if (tint) ArcFx.tinted(g, px, py, paint, Object.assign({ big }, tint));
     else if (gold) ArcFx.tinted(g, px, py, paint, { big, color: "#ffc81a", a: 0.55 + 0.1 * Math.sin(t / 220), outline: "#fff3a0" });
     else paint(g);
     if (vine) ArcFx.vines(g, px, py, w, h, t, st.vines ? t - st.vines : 999, true);
@@ -531,7 +561,7 @@
   }
   const zoneName = z => D.ZONES[z].name + " (Nv " + D.ZONES[z].lv + ")";
   const duelUi = ArcDuel.ui(c => { if (net) net.send(c); });
-  const social = ArcSocial.ui(c => { if (net) net.send(c); });
+  const social = ArcSocial.ui(c => { if (c.t === "dungeon") dungeonMenu(); else if (net) net.send(c); });
   function draw(t, dt) {
     g.setTransform(RES, 0, 0, RES, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = "#101810"; g.fillRect(0, 0, VW, VH); L = [];
     if (!S || !map) { lc.clearRect(0, 0, lbl.width, lbl.height); return; }
@@ -552,7 +582,8 @@
     for (const d of S.duels || []) ArcDuel.floor(g, d, cam, t);
     for (const [pt, txt, col] of [[map.portal, map.kind === "over" ? "Mazmorra" : "Volver", "#cfa8ff"], [map.portal2, zoneName(2), "#ff9a6a"], ...(map.gates || []).map(q => [q, zoneName(q.z), q.z === 3 ? "#bfeaff" : "#a8e070"])]) if (pt && pt.x > cam.x - 40 && pt.x < cam.x + VW + 40 && pt.y > cam.y - 20 && pt.y < cam.y + VH + 20) label(txt, pt.x - cam.x, pt.y - cam.y - 14, col, 11);
     for (const z of S.zones) { const c = D.SCHOOLS[z.s].color, k = 1 - z.left / Math.max(0.1, z.total); g.save(); g.globalAlpha = 0.12 + 0.25 * k; g.fillStyle = c; g.beginPath(); g.arc(z.x - cam.x, z.y - cam.y, z.r, 0, 7); g.fill(); g.globalAlpha = 0.8; g.strokeStyle = c; g.setLineDash([3, 3]); g.stroke(); g.restore(); }
-    for (const r of S.rains || []) { g.save(); g.globalAlpha = 0.16; g.fillStyle = "#fff6a0"; g.beginPath(); g.arc(r.x - cam.x, r.y - cam.y, r.r, 0, 7); g.fill(); g.globalAlpha = 0.7; g.strokeStyle = "#fff6a0"; g.setLineDash([2, 3]); g.stroke(); g.setLineDash([]); g.fillStyle = "#fffbd0"; for (let i = 0; i < 14; i++) { const a = i * 2.4, rr = Math.sqrt((i + 1) / 14) * r.r * 0.9, dy = (t / 7 + i * 29) % 26; g.fillRect(r.x - cam.x + Math.cos(a) * rr, r.y - cam.y + Math.sin(a) * rr * 0.8 - 14 + dy, 1, 3); } g.restore(); }
+    for (const s of S.storms || []) ArcFx.storm(g, s.x - cam.x, s.y - cam.y, s.r, s.s, s.left, t);
+    for (const r of S.rains || []) { if (r.s === "druida") continue; g.save(); g.globalAlpha = 0.16; g.fillStyle = "#fff6a0"; g.beginPath(); g.arc(r.x - cam.x, r.y - cam.y, r.r, 0, 7); g.fill(); g.globalAlpha = 0.7; g.strokeStyle = "#fff6a0"; g.setLineDash([2, 3]); g.stroke(); g.setLineDash([]); g.fillStyle = "#fffbd0"; for (let i = 0; i < 14; i++) { const a = i * 2.4, rr = Math.sqrt((i + 1) / 14) * r.r * 0.9, dy = (t / 7 + i * 29) % 26; g.fillRect(r.x - cam.x + Math.cos(a) * rr, r.y - cam.y + Math.sin(a) * rr * 0.8 - 14 + dy, 1, 3); } g.restore(); }
     for (const c of S.corpses || []) drawCorpse(c, c.x - cam.x, c.y - cam.y, t);
     for (const d of S.drops) {                                  // objetos en el suelo: brillo segun rareza, sombra, destellos y nombre al acercarte
       if (d.gold) { const px = Math.round(d.x - cam.x), gy = Math.round(d.y - cam.y), hv = hover && hover.id === d.id; ArcScenery.coins(g, d, px, gy, t, hv); if (hv || (TOUCH && Math.hypot(d.x - y.x, d.y - y.y) < 40)) label(d.gold + " de oro", px, gy - 10, "#ffe27a", 10); continue; }
@@ -572,6 +603,7 @@
     for (const p of S.players) ents.push({ k: "pl", e: p, y: p.dead ? p.y - 100 : p.y });
     ents.push({ k: "me", e: y, y: y.dead && !y.ghost ? me.y - 100 : me.y });
     if (y.body) ents.push({ k: "body", y: y.body.y - 100 });
+    if (S.dun) { for (const q of S.dun.props) ents.push({ k: "obj", q, y: q.y }); if (S.dun.exit) ents.push({ k: "exit", y: S.dun.exit.y - 4 }); }
     for (const q of S.graves || []) if (q.x > cam.x - 60 && q.x < cam.x + VW + 60 && q.y > cam.y - 40 && q.y < cam.y + VH + 50) ents.push({ k: "grave", x: q.x, y: q.y - 18 });
     for (let ty = Math.max(0, y0); ty < Math.min(map.h, y1 + 3); ty++) for (let tx = Math.max(0, x0 - 1); tx < Math.min(map.w, x1 + 1); tx++) { const v = map.t[ty * map.w + tx]; if (ArcScenery.tall(v)) ents.push({ k: "tall", v, tx, ty, y: (ty + 1) * TS - 3 }); }
     for (const [name, x, yy] of ArcScenery.baseProps(map)) ents.push({ k: "prop", name, x, y: yy });
@@ -579,8 +611,10 @@
     for (const o of ents) {
       if (o.k === "grave") { const gy = o.y + 18; ArcFx.graveyard(g, o.x - cam.x, gy - cam.y, t); if (Math.hypot(o.x - y.x, gy - y.y) < 90) label("Cementerio", o.x - cam.x, gy - cam.y - 40, "#cfd8ff", 11); continue; }
       if (o.k === "body") { drawBody(y, t); continue; }
+      if (o.k === "obj") { const q = o.q, qx = Math.round(q.x - cam.x), qy = Math.round(q.y - cam.y); if (q.k === "altar") ArcFx.altar(g, qx, qy, q.used, t); else ArcFx.chest(g, qx, qy, q.k, q.used, t); continue; }
+      if (o.k === "exit") { const ex = S.dun.exit.x - cam.x, ey = S.dun.exit.y - cam.y; ArcFx.portal(g, ex, ey, t); label("Portal de regreso", ex, ey - 52, "#e8d8ff", 13); continue; }
       if (o.k === "tall") { ArcScenery.obstacle(g, o.v, o.tx, o.ty, cam, t, y.dead ? null : me); continue; }
-      if (o.k === "prop") { ArcScenery.drawProp(g, o.name, o.x, o.y, cam, t); if (o.name === "stall") label("Mercader", o.x - cam.x, o.y - cam.y - 44, "#8ae0ff", 11); continue; }
+      if (o.k === "prop") { if (o.name === "stall") ArcMercader.world(g, o.x - cam.x, o.y - cam.y, t); else ArcScenery.drawProp(g, o.name, o.x, o.y, cam, t); if (o.name === "stall") label("Mercader", o.x - cam.x, o.y - cam.y - 54, "#8ae0ff", 11); continue; }
       const e = o.e, id = o.k === "me" ? "me" : e.id, d = o.k === "me" ? me : smooth(id, e.x, e.y, dt), px = Math.round(d.x - cam.x), py = Math.round(d.y - cam.y), fr = e.moving && Math.floor(t / 150) % 2 ? 1 : 0;
       if (o.k === "me" && y.ghost) {                                          // tu espiritu: transparente y flotando
         const bob = Math.sin(t / 330) * 2.5 - 4;
@@ -590,17 +624,18 @@
         label(e.name + " (espíritu)", px, py - 46 + bob, "#dff0ff"); continue;
       }
       if (o.k !== "mob" && mode === "team") { g.save(); g.strokeStyle = CLAN[e.team].c; g.globalAlpha = 0.9; g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, py, 8, 3.4, 0, 0, 7); g.stroke(); g.restore(); }
-      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, o.k === "mob" ? (e.type === "boss" ? 16 : Math.max(8, ArcRender.mob(e.type, 0).width / 3)) : 9, 3.2, 0, 0, 7); g.fill();
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, o.k === "mob" ? (e.type === "boss" ? 16 : Math.max(8, e.mk ? 8 : ArcRender.mob(e.type, 0).width / 3 * (D.MOBS[e.type].scale || 1))) : 9, 3.2, 0, 0, 7); g.fill();
       if (o.k === "mob") {
-        const stiff = e.fx.includes("frozen"), im = ArcRender.mob(e.type, stiff ? 0 : fr, stiff ? 0 : e.ak), W2 = im.width, H2 = im.height, boss = e.type === "boss", mineM = e.own === myId, minion = !!e.own; const me2 = stiff ? { ox: 0, oy: 0, sx: 1, sy: 1 } : mobElastic(e, id, t);
+        const stiff = e.fx.includes("frozen"), im = e.mk ? ArcEsbirro.get(e.mk, stiff ? 0 : fr, stiff ? 0 : e.ak) : e.type === "mimico" ? ArcFx.mimic(stiff ? 0 : fr, stiff ? 0 : e.ak) : ArcRender.mob(e.type, stiff ? 0 : fr, stiff ? 0 : e.ak), W2 = im.gw || im.width, H2 = im.gh || im.height, boss = !!D.MOBS[e.type].boss, mineM = e.own === myId, minion = !!e.own; const me2 = stiff ? { ox: 0, oy: 0, sx: 1, sy: 1 } : mobElastic(e, id, t);
         const st = statusOf(id, e.fx, e.x, e.y, H2, t);
-        const big = e.el ? 1.25 : 1;
-        drawWithStatus(e.fx, st, px, py, Math.min(W2, H2 * 1.1) * 0.8 * big, H2 * 0.9 * big, t, c => { c.save(); c.translate(px + me2.ox, py + me2.oy); c.scale(me2.sx * big, me2.sy * big); c.translate(-px, -py); if (e.dir === "left") { c.translate(px, 0); c.scale(-1, 1); c.drawImage(im, -W2 / 2, py - H2 + 1); } else c.drawImage(im, px - W2 / 2, py - H2 + 1); c.restore(); }, e.el);
+        const big = e.el ? 1.25 : D.MOBS[e.type].scale || 1, hover = (e.mk === "s4" || e.mk === "d1") && !stiff ? 3 + Math.sin(t / 260) * 1.6 : 0;
+        drawWithStatus(e.fx, st, px, py, Math.min(W2, H2 * 1.1) * 0.8 * big, H2 * 0.9 * big, t, c => { c.save(); c.translate(px + me2.ox, py + me2.oy - hover); c.scale(me2.sx * big, me2.sy * big); c.imageSmoothingEnabled = false; c.translate(-px, -py); if (e.dir === "left") { c.translate(px, 0); c.scale(-1, 1); c.drawImage(im, -W2 / 2, py - H2 + 1, W2, H2); } else c.drawImage(im, px - W2 / 2, py - H2 + 1, W2, H2); c.restore(); }, e.el, e.rv ? { color: "#4ad87a", a: 0.42, outline: "#b8ffcc" } : null);
+        if (e.key) { ArcScenery.light(g, "#ffd21a", px, py - H2 / 2, H2 * 0.7, 0.3); label("🔑", px, py - H2 * big - 22, "#ffe27a", 18); }
         if (e.el) sparkles(px, py, W2 * big, H2 * big, t);
-        const lift = e.el ? Math.round(H2 * 0.25) : 0, bw = boss || e.el ? 30 : 20, md = D.MOBS[e.type], dl = md.lvl - y.lvl; bar(px - bw / 2, py - H2 - 4 - lift, bw, e.hp / e.maxhp, e.el ? "#ffc41a" : boss ? "#c040ff" : minion ? "#5ad05a" : "#d04040"); hpNum(e.hp, e.maxhp, px + bw / 2 + 3, py - H2 - 1 - lift);
+        const lift = big > 1 ? Math.round(H2 * (big - 1)) : 0, bw = boss || e.el ? 30 : 20, md = D.MOBS[e.type], dl = md.lvl - y.lvl; bar(px - bw / 2, py - H2 - 4 - lift, bw, e.hp / e.maxhp, e.el ? "#ffc41a" : boss ? "#c040ff" : minion ? "#5ad05a" : "#d04040"); hpNum(e.hp, e.maxhp, px + bw / 2 + 3, py - H2 - 1 - lift);
         if (e.rage) ArcScenery.light(g, "#ff3020", px, py - H2 / 2, H2 * 0.75, 0.35);
         if (e.casting) { ArcScenery.light(g, "#ffe27a", px, py - H2 / 2, H2 * 0.8, 0.3 + 0.3 * Math.sin(t / 60)); label("❗", px, py - H2 - 26, "#ffe27a", 16); }
-        label(minion ? (mineM ? "Tu esbirro" : "Esbirro") : "Nv " + md.lvl + " " + md.n + (dl >= 4 ? " ☠" : ""), px, py - H2 - 8 - lift, boss ? "#f0c0ff" : minion ? "#b8f0b8" : diffColor(dl)); if (e.el) label("★ DORADO ★", px, py - H2 - 20 - lift, "#ffd21a", 13); fxIcons(e.fx, px, py - H2 - 15 - lift - (e.el ? 9 : 0));
+        label(minion ? (e.rv ? md.n + " alzado" : mineM ? "Tu " + (D.MINION_NAMES[e.mk] || "esbirro").toLowerCase() : D.MINION_NAMES[e.mk] || "Esbirro") : "Nv " + md.lvl + " " + md.n + (dl >= 4 ? " ☠" : ""), px, py - H2 - 8 - lift, boss ? "#f0c0ff" : minion ? "#b8f0b8" : diffColor(dl)); if (e.el) label("★ DORADO ★", px, py - H2 - 20 - lift, "#ffd21a", 13); fxIcons(e.fx, px, py - H2 - 15 - lift - (e.el ? 9 : 0));
       } else {
         const s = D.SCHOOLS[e.school], dim = o.k === "me" ? y.invl > 0 && !y.duel : !!e.inv && !e.duel;
         if (e.ko) { ArcPixel.draw(g, e.school, e.look, e.vis, { x: px, y: py - 2, dir: "down", t, dead: true }); label(e.name, px, py - 20, "#c8c0d8"); continue; }
@@ -609,7 +644,7 @@
         if (e.dead || e.ko) { const did = o.k === "me" ? y.id : e.id; lastForm.set(did, 0); morph.delete(did); status.delete(did); }
         if (mode === "coop" && !e.dead) {
           if (o.k === "pl" && social.selected === e.id) ArcSocial.marker(g, px, py, t);
-          if (o.k === "me" ? !!S.party : e.rel === 1) ArcSocial.flag(g, px, py, t);
+          if (o.k === "me" ? !!S.party : e.rel === 1) { g.save(); g.strokeStyle = "rgba(120,255,160,.75)"; g.lineWidth = 0.8; g.setLineDash([3, 3]); g.lineDashOffset = -t / 90; g.beginPath(); g.ellipse(px, py + 0.5, 10, 3.6, 0, 0, 7); g.stroke(); g.restore(); }
         }
         if (e.dead && pup) { ArcPixel.draw(g, e.school, e.look, e.vis, { x: px, y: py - 2, dir: e.dir, t, dead: true, }); g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 18 + Math.round(Math.sin(t / 300) * 2), 2, 2); label(e.name + " (caído)", px, py - 20, "#d8b0ff"); continue; }
         if (e.dead) {                                                           // el mago caido queda tendido en el suelo
@@ -637,15 +672,16 @@
         if (pup && walking) dustStep(cid, e, px, py, t);
         const mm = morph.get(cid), sz = form ? ArcForms.size(form) : { w: 18, h: 34 };
         if (mm) drawMorph(mm, px, py, t, paintForm);
-        else { drawWithStatus(e.fx, st, px, py, sz.w, sz.h, t, c => paintForm(c, form)); if (!form && !ArcPixel.has(e.school)) ambient(e, px, py, dt); }
+        else { if (e.fx.includes("phoenix")) ArcFx.phoenix(g, px, py, t); drawWithStatus(e.fx, st, px, py, sz.w, sz.h, t, c => paintForm(c, form)); if (e.fx.includes("frostarmor")) ArcFx.frostArmor(g, px, py, t); if (!form && !ArcPixel.has(e.school)) ambient(e, px, py, dt); }
         if (cs) drawCharge(cs, px, py, t, true);
         if (e.sh) { g.save(); g.strokeStyle = s.glow; g.globalAlpha = 0.6 + 0.2 * Math.sin(t / 120); g.beginPath(); g.ellipse(px, py - 10, 9, 12, 0, 0, 7); g.stroke(); g.restore(); }
         const hp = o.k === "me" ? y.hp / y.maxhp : e.hp / e.maxhp, ally = o.k === "me" || mode === "coop" || (mode === "team" && e.team === y.team);
-        const wimg = e.form || pup ? null : ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving), top = e.form ? ArcForms.size(e.form).h + 6 : pup ? ArcPixel.TOP : (wimg.gh ? wimg.gh - 3 : 46); bar(px - 10, py - top, 20, hp, ally ? "#5ad05a" : "#d04040"); hpNum(o.k === "me" ? y.hp : e.hp, o.k === "me" ? y.maxhp : e.maxhp, px + 13, py - top + 3); label((o.k === "me" || mode !== "coop" ? "" : "Nv " + e.lvl + " ") + e.name + (e.wait ? " (libre)" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9); if (cs && (o.k === "me" ? y.chg : e.ch)) headCharge(cs, px, py - top - 18, t);
+        const wimg = e.form || pup ? null : ArcRender.wizard(e.school, e.vis, e.dir, fr, e.cast, e.moving), top = e.form ? ArcForms.size(e.form).h + 6 : pup ? ArcPixel.TOP : (wimg.gh ? wimg.gh - 3 : 46); bar(px - 10, py - top, 20, hp, ally ? "#5ad05a" : "#d04040"); hpNum(o.k === "me" ? y.hp : e.hp, o.k === "me" ? y.maxhp : e.maxhp, px + 13, py - top + 3); label((o.k === "me" || mode !== "coop" ? "" : "Nv " + e.lvl + " ") + e.name + (e.wait ? " (libre)" : "") + ((o.k === "me" ? mode === "coop" && !!S.party : mode === "coop" && e.rel === 1) ? " ◆" : ""), px, py - top - 3, nameColor(e, o.k === "me")); fxIcons(e.fx, px, py - top - 9); if (cs && (o.k === "me" ? y.chg : e.ch)) headCharge(cs, px, py - top - 18, t);
       }
     }
+    for (const w of S.walls || []) ArcFx.wall(g, w.x1 - cam.x, w.y1 - cam.y, w.x2 - cam.x, w.y2 - cam.y, w.left, t);
     for (const d of S.duels || []) ArcDuel.front(g, d, cam, t);
-    for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; if (q.b) { ArcFx.basic(g, q.s, px, py, q.a, q.d, t + q.id * 137); continue; } g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }
+    for (const q of S.proj) { const c = D.SCHOOLS[q.s], px = q.x - cam.x, py = q.y - cam.y; if (q.b) { ArcFx.basic(g, q.s, px, py, q.a, q.d, t + q.id * 137); continue; } if (q.k) { ArcFx.skullBolt(g, px, py, q.a, t); continue; } g.save(); g.globalAlpha = 0.35; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = c.color; g.beginPath(); g.arc(px, py, q.r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, q.r * 0.45, 0, 7); g.fill(); g.restore(); }
     const tn = now();
     parts = parts.filter(p => tn - p.t0 < p.life);
     for (const p of parts) {
@@ -687,6 +723,15 @@
     ArcPixel.draw(g, y.school, y.look, y.vis, { x: px, y: py - 2, dir: "down", t, dead: true });
     label("Tu cuerpo", px, py - 24 + Math.sin(t / 260) * 2, "#e8f8ff", 13);
   }
+  let seenMap = null, fog = null;                           // niebla en la mazmorra: hay que explorar para ver el mapa
+  function fogOfWar(mc, y) {
+    if (S.z !== 1 || !map) return;
+    if (seenMap !== mapKey) { seenMap = mapKey; fog = document.createElement("canvas"); fog.width = map.w; fog.height = map.h; const f = fog.getContext("2d"); f.fillStyle = "#07040c"; f.fillRect(0, 0, map.w, map.h); }
+    const f = fog.getContext("2d"); f.save(); f.globalCompositeOperation = "destination-out"; f.beginPath(); f.arc(y.x / TS, y.y / TS, 11, 0, 7); f.fill(); f.restore();
+    mc.drawImage(fog, 0, 0);
+    if (S.dun) for (const q of S.dun.props) if (!q.used && !f.getImageData(Math.floor(q.x / TS), Math.floor(q.y / TS), 1, 1).data[3]) { mc.fillStyle = q.k === "altar" ? "#6ad8ff" : "#ffd21a"; mc.fillRect(q.x / TS - 1, q.y / TS - 1, 3, 3); }
+    if (S.dun && S.dun.exit) { mc.fillStyle = "#e8d8ff"; mc.fillRect(S.dun.exit.x / TS - 2, S.dun.exit.y / TS - 2, 5, 5); }
+  }
   function buildMini() {
     mini = document.createElement("canvas"); mini.width = map.w; mini.height = map.h; const m = mini.getContext("2d"), col = ["#5a9a40", "#2f6a30", "#3a70c0", "#b89a5a", "#c8c0b0", "#7a5a3a", "#5a9a40", "#8a8478", "#4a4458", "#1a1424", "#b36bff", "#6a3aa8", "#5c525a", "#3a3036", "#d84a10", "#6a6470", "#dce8f4", "#3a6a5a", "#78b0dc", "#4a5a34", "#22361e", "#2e4a40", "#dcbc70", "#4a8a4a", "#3aa0b0", "#4a4660", "#9a6ad8", "#26507a", "#3a483e", "#a8acb4", "#26343a", "#4a2e2a", "#1c1216", "#e0560c", "#33204a", "#8a4ae0", "#0e0620"];
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { m.fillStyle = col[map.t[y * map.w + x]]; m.fillRect(x, y, 1, 1); }
@@ -701,13 +746,13 @@
   const fmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   function hud(t) {
     if (!S || t < hudAt) return; hudAt = t + 90; const y = S.you, sch = D.SCHOOLS[y.school];
-    $("hName").textContent = y.name; $("hInfo").textContent = sch.title + " · Nivel " + y.lvl; $("hInfo").style.color = sch.color;
+    $("hName").textContent = y.name; $("hInfo").textContent = (y.sub ? D.SUBS[y.school][y.sub].n : sch.title) + " · Nivel " + y.lvl; $("hInfo").style.color = sch.color;
     $("hpF").style.width = 100 * y.hp / y.maxhp + "%"; $("mpF").style.width = 100 * y.mp / y.maxmp + "%"; $("xpF").style.width = (y.lvl >= D.MAXLVL || mode !== "coop" ? 100 : 100 * y.xp / y.need) + "%";
     $("hpT").textContent = y.hp + "/" + y.maxhp; $("mpT").textContent = y.mp + "/" + y.maxmp;
-    $("hGold").textContent = mode === "coop" ? "Oro " + y.gold + (y.bless ? " · Bless " + y.bless : "") + " · Derrotas " + y.kills + (y.school === "oscuridad" ? " · Esbirros " + y.minions : "") + (y.form ? " · Forma " + y.formLeft + " s" : "") : "Derrotas " + (S.match.rows.find(r => r.you) || { k: 0 }).k;
+    $("hGold").textContent = mode === "coop" ? "Oro " + y.gold + (y.bless ? " · Bless " + y.bless : "") + " · Derrotas " + y.kills + (y.minion ? " · " + D.MINION_NAMES[y.minion] : "") + (y.form ? " · Forma " + y.formLeft + " s" : "") : "Derrotas " + (S.match.rows.find(r => r.you) || { k: 0 }).k;
     $("safe").hidden = !(y.inBase && mode === "coop"); renderTarget(y); talkTick(t, y);
-    const hint = $("hint"); ghostHud(y); if (y.atBody) { hint.hidden = false; hint.textContent = "E: revivir en tu cuerpo"; } else if (y.nearVendor && !y.dead && !y.duel) { hint.hidden = false; hint.textContent = "E: hablar con el mercader"; } else if (y.nearPortal && !y.dead) { hint.hidden = false; hint.textContent = S.z === 1 ? "E: salir de la mazmorra" : S.z >= 2 ? "E: volver al mundo principal" : y.nearPortal >= 2 ? "E: viajar a " + zoneName(y.nearPortal) : "E: entrar a la mazmorra (grupo de 2 o más)"; } else hint.hidden = true;
-    const hj = JSON.stringify([y.sp, !!y.form, y.lvl]); if (hj !== hotJson) { hotJson = hj; renderHot(); renderPow(); }
+    const hint = $("hint"); ghostHud(y); const prop = S.dun && !y.dead && S.dun.near; if (y.atBody) { hint.hidden = false; hint.textContent = "E: revivir en tu cuerpo"; } else if (prop) { hint.hidden = false; hint.textContent = prop === "altar" ? "E: usar el altar" : "E: abrir el cofre"; } else if (y.nearVendor && !y.dead && !y.duel) { hint.hidden = false; hint.textContent = "E: hablar con el mercader"; } else if (y.nearPortal && !y.dead) { hint.hidden = false; hint.textContent = S.z === 1 ? "E: volver por el portal" : S.z >= 2 ? "E: volver al mundo principal" : y.nearPortal >= 2 ? "E: viajar a " + zoneName(y.nearPortal) : "E: elegir mazmorra (grupo de 2 o más)"; } else hint.hidden = true;
+    const hj = JSON.stringify([y.sp, !!y.form, y.lvl, y.sub]); if (hj !== hotJson) { hotJson = hj; renderHot(); renderPow(); }
     if (powTab === "mob" && !$("pow").hidden && t > powAt) { powAt = t + 400; renderPow(); }
     $("hotbar").querySelectorAll(".slot").forEach((el, i) => { const sp = y.sp[i]; showCooldown(el, y.cd[i], sp); el.classList.toggle("nomana", y.mp < sp.mana && !(i === 0 && y.form)); });
     const dk = y.dead && !y.ghost ? (!y.choose ? "a" : y.stay ? "s" : "c") : ""; $("deadBox").hidden = !y.dead || !!y.ghost || !!(S.match && S.match.over);
@@ -725,11 +770,11 @@
       if (m.over && !endShown) { endShown = true; showEnd(m); }
     } else if (S.dun) {
       sb.hidden = false; const d = S.dun;
-      sb.innerHTML = d.done ? "<b>¡Mazmorra completada!</b><br><small>Recogé el botín y volvé por el portal de salida</small>" : `<b>Mazmorra</b> · Enemigos: ${d.alive}` + (d.boss ? `<br><small>Archimago corrupto ${d.boss.hp}/${d.boss.max}</small><div class="bar boss"><i style="width:${100 * d.boss.hp / d.boss.max}%"></i></div>` : "");
+      const dn = D.DUNGEONS[d.d].n, mod = d.mod ? `<br><small style="color:#ffd45a">✦ ${D.DUN_MODS[d.mod].n}</small>` : ""; sb.innerHTML = d.done ? `<b>¡${dn} completada!</b><br><small>Abrí el cofre del jefe y volvé por el portal</small>` : `<b>${dn}</b> · Enemigos: ${d.alive}` + mod + (d.boss ? `<br><small>${d.boss.n} ${d.boss.hp}/${d.boss.max}</small><div class="bar boss"><i style="width:${100 * d.boss.hp / d.boss.max}%"></i></div>` : "");
     } else sb.hidden = true;
     if (mode === "coop") { renderParty(); const j = JSON.stringify([y.inv, y.equip, y.gear, y.pow, y.def, y.maxhp, y.maxmp, y.bless, y.gold >= D.BLESS_PRICE, Math.floor(y.gold / 50)]); if (!$("inv").hidden && j !== invJson) { invJson = j; renderInv(); } }
     duelUi.update(S, mode); social.update(S, mode); hushTalk(); updateCursor(); if (!$("vendor").hidden) { if (!y.nearVendor || y.dead || y.duel) vendorShop(false); else renderVendor(); }
-    const mc = $("mini").getContext("2d"); mc.drawImage(mini, 0, 0); mc.fillStyle = "#c0392b"; for (const m of S.mobs) mc.fillRect(m.x / TS, m.y / TS, 1, 1);
+    const mc = $("mini").getContext("2d"); mc.drawImage(mini, 0, 0); fogOfWar(mc, y); mc.fillStyle = "#c0392b"; for (const m of S.mobs) mc.fillRect(m.x / TS, m.y / TS, 1, 1);
     for (const p of S.players) { mc.fillStyle = mode === "team" ? CLAN[p.team].c : mode === "coop" ? (p.rel === 1 ? "#9affb0" : "#ff9a3a") : "#ff9a3a"; mc.fillRect(p.x / TS - 1, p.y / TS - 1, 2, 2); }
     mc.fillStyle = "#b8b4c8"; for (const q of S.graves || []) { mc.fillRect(q.x / TS - 1, q.y / TS - 2, 1, 4); mc.fillRect(q.x / TS - 2, q.y / TS - 1, 3, 1); }
     if (y.body) { mc.fillStyle = Math.floor(t / 250) % 2 ? "#ffffff" : "#7fd8ff"; mc.fillRect(y.body.x / TS - 2, y.body.y / TS - 2, 5, 5); }
@@ -777,7 +822,7 @@
   }
   function mobHtml(m, y) {
     const md = D.MOBS[m.type], minion = !!m.own, d = md.lvl - y.lvl, mult = (md.weak && md.weak[y.school]) || (md.resist && md.resist[y.school]) || 1;
-    let h = minion ? `<b style="color:#b8f0b8">${m.own === myId ? "Tu esbirro" : "Esbirro"}</b>` : `<b style="color:${diffColor(d)}">Nv ${md.lvl} · ${md.n}</b> <small style="color:${diffColor(d)}">(${diffWord(d)})</small>`;
+    let h = minion ? `<b style="color:#b8f0b8">${m.rv ? md.n + " alzado" : D.MINION_NAMES[m.mk] || "Esbirro"}${m.own === myId ? " (tuyo)" : ""}</b>` : `<b style="color:${diffColor(d)}">Nv ${md.lvl} · ${md.n}</b> <small style="color:${diffColor(d)}">(${diffWord(d)})</small>`;
     h += `<div class="bar tb"><i style="width:${100 * m.hp / m.maxhp}%"></i><span>${m.hp} / ${m.maxhp}</span></div>`;
     if (!minion) {
       let per = 0, what = "";
@@ -793,7 +838,7 @@
   }
 
   // ---------- explicacion de los poderes al pasar el mouse ----------
-  const KINDN = { proj: "Proyectil: sale hacia donde apunta el mouse.", aoe_t: "Zona: cae en el punto que señalás con el mouse.", aoe_s: "Explosión alrededor tuyo.", self: "Se activa sobre vos (y aliados muy cercanos).", heal: "Cura a aliados cercanos (o a vos).", revive: "Revive a aliados caídos cercanos.", raise: "Levanta cadáveres cercanos como esbirros.", form: "Te transformás en un animal." };
+  const KINDN = { proj: "Proyectil: sale hacia donde apunta el mouse.", aoe_t: "Zona: cae en el punto que señalás con el mouse.", aoe_s: "Explosión alrededor tuyo.", self: "Se activa sobre vos (y aliados muy cercanos).", heal: "Cura a aliados cercanos (o a vos).", revive: "Revive a aliados caídos cercanos.", raise: "Levanta cadáveres cercanos como esbirros.", revenant: "Devuelve a la vida a un monstruo caído, de tu lado.", summon: "Trae un demonio sin necesitar cadáveres.", gate: "Abre un portal al abismo donde señales.", ward: "Protege a tus aliados más heridos.", dash: "Saltás hacia donde apunta el mouse.", flurry: "Golpeás en ráfaga hacia donde apunta el mouse.", wall: "Levanta un muro donde señales, de través.", rebirth: "Te protege: si caés, renacés.", storm: "Una tormenta donde señales.", cleave: "Tajo cercano hacia donde apunta el mouse.", grove: "Un claro sagrado donde señales.", form: "Te transformás en un animal." };
   const FXT = { burn: f => `Quema ${f.dps} por segundo durante ${f.dur} s`, slow: f => `Reduce la velocidad al ${Math.round(f.m * 100)}% durante ${f.dur} s`, root: f => `Inmoviliza ${f.dur} s`, stun: f => `Aturde ${f.dur} s`, curse: f => `El enemigo recibe ${Math.round(f.amp * 100)}% más de daño durante ${f.dur} s`, poison: f => `Envenena: ${f.dps} por segundo durante ${f.dur} s` };
   const kindText = k => { const t = KINDN[k] || ""; return !TOUCH ? t : t.replace("sale hacia donde apunta el mouse", "sale hacia el enemigo marcado (o hacia donde arrastres)").replace("cae en el punto que señalás con el mouse", "cae sobre el enemigo marcado (o donde arrastres)").replace(/con el mouse/g, "arrastrando").replace(/el mouse/g, "el dedo"); };
   function spellLines(sp, y) {
@@ -809,7 +854,17 @@
     if (sp.amt) o.push(`Cura <b>${sp.amt}</b> de vida a ${sp.targets} aliado${sp.targets > 1 ? "s" : ""} (o a vos)`);
     if (sp.rain) o.push(`Lluvia de luz: ${sp.rain.hps} de vida por segundo durante ${sp.rain.dur} s`);
     if (sp.kind === "revive") o.push(`Revive hasta ${sp.count} aliado${sp.count > 1 ? "s" : ""} con ${Math.round(sp.hp * 100)}% de vida`);
-    if (sp.kind === "raise") o.push(`Levanta ${sp.count} esbirro${sp.count > 1 ? "s" : ""} a la vez (máx. ${sp.cap}) · fuerza ${Math.round(sp.power * 100)}%`);
+    if (sp.kind === "revenant") o.push(`Alza al monstruo caído que señales: pelea para vos <b>${sp.dur} s</b>`);
+    if (sp.kind === "wall") o.push(`Quema <b>${sp.dps}</b> por segundo durante ${sp.dur} s`);
+    if (sp.kind === "rebirth") o.push(`Dura ${sp.dur} s · renacés con <b>${Math.round(sp.hp * 100)}%</b> de vida`);
+    if (sp.kind === "storm") o.push(`Dura ${sp.dur} s · cada tanto congela ${sp.freeze} s`);
+    if (sp.kind === "grove") o.push(`Cura <b>${sp.hps}</b> por segundo durante ${sp.dur} s y enreda enemigos`);
+    if (sp.thorns) o.push(`Quien te pega de cerca se enfría y recibe ${sp.thorns.dmg} de daño`);
+    if (sp.kind === "summon") o.push(`Invoca: <b>${D.MINION_NAMES[(sp.prefix || "d") + sp.tier]}</b> (uno solo; volver a usarlo lo renueva)`);
+    if (sp.kind === "gate") o.push(`El Señor demonio pelea <b>${sp.dur} s</b>`);
+    if (sp.kind === "ward") o.push(`Escudo de <b>${sp.amt}</b> a ${sp.targets} aliado${sp.targets > 1 ? "s" : ""} durante ${sp.dur} s`);
+    if (sp.kind === "flurry") o.push(`${sp.hits} golpes · te curás el ${Math.round(sp.steal * 100)}% del daño`);
+    if (sp.kind === "raise") o.push(`Tenés un solo esbirro: <b>${D.MINIONS[sp.tier]}</b>. Volver a usar el poder sobre un cadáver lo renueva.`);
     if (sp.kind === "form") { const F = D.FORMS[sp.form]; o.push(`${F.n}: velocidad ×${F.spd}, recibís ${Math.round(F.red * 100)}% menos de daño, zarpazo de ${F.claw.dmg}`, `Mientras sos animal solo podés dar zarpazos (clic) o volver a mago (4)`); }
     return o;
   }
@@ -825,8 +880,8 @@
     else if (y.form && (i === 1 || i === 2)) h = `<b>No disponible</b><div>No podés lanzar hechizos siendo animal. Volvé a mago con el poder 4.</div>`;
     else if (y.form && i === 3) h = `<b>Volver a mago</b><div>Dejás la forma animal y recuperás tus hechizos.</div>`;
     else {
-      const sp = D.spellFor(y.school, i, y.lvl); if (!sp) return; const nx = sp.nl ? D.spellFor(y.school, i, sp.nl) : null;
-      h = `<img class="ic" src="${ArcIcons.url(y.school, i)}"><b>${sp.n}</b> <span class="stars">${st(sp.rank)}</span><div class="dim">${TOUCH ? (i === 0 ? "Poder principal (el botón grande)" : "Poder " + (i + 1)) : "Tecla " + (i + 1) + (i < 2 ? " · " + (i === 0 ? "clic izquierdo" : "clic derecho") : "")}</div>` + spellLines(sp, y).map(x => `<div>${x}</div>`).join("") + `<div class="foot">Maná ${sp.mana} · Recarga ${sp.cd} s</div>` + (nx ? `<div class="next">Nivel ${sp.nl}: ${nx.desc}</div>` : `<div class="next">Mejora máxima alcanzada</div>`);
+      const sp = D.spellFor(y.school, i, y.lvl, y.sub); if (!sp) return; const nx = sp.nl ? D.spellFor(y.school, i, sp.nl, y.sub) : null;
+      h = `<img class="ic" src="${ArcIcons.url(y.school, i, y.sub)}"><b>${sp.n}</b> <span class="stars">${st(sp.rank)}</span><div class="dim">${TOUCH ? (i === 0 ? "Poder principal (el botón grande)" : "Poder " + (i + 1)) : "Tecla " + (i + 1) + (i < 2 ? " · " + (i === 0 ? "clic izquierdo" : "clic derecho") : "")}</div>` + spellLines(sp, y).map(x => `<div>${x}</div>`).join("") + `<div class="foot">Maná ${sp.mana} · Recarga ${sp.cd} s</div>` + (nx ? `<div class="next">Nivel ${sp.nl}: ${nx.desc}</div>` : `<div class="next">Mejora máxima alcanzada</div>`);
     }
     return h;
   }
@@ -916,7 +971,7 @@
     $("hotbar").querySelectorAll(".slot").forEach((el, i) => {
       const sp = y.sp[i], claw = y.form && i === 0, lock = y.form && (i === 1 || i === 2), back = y.form && i === 3;
       el.querySelector("b").textContent = claw ? "Zarpazo" : back ? "Volver a mago" : sp.n; el.querySelector("small").textContent = claw || back ? "sin maná" : sp.mana + " maná" + (sp.ch ? " · carga " + sp.ch + "s" : ""); el.querySelector("em").textContent = st(sp.rank);
-      el.querySelector("img").src = ArcIcons.url(y.school, claw ? 4 : back ? 5 : i); el.classList.toggle("locked", !!lock); el.title = "";
+      el.querySelector("img").src = ArcIcons.url(y.school, claw ? 4 : back ? 5 : i, y.sub); el.classList.toggle("locked", !!lock); el.title = "";
     });
   }
   $("deadBox").addEventListener("click", e => { const b = e.target.closest("[data-dead]"); if (b && net) net.send({ t: b.dataset.dead }); });
@@ -966,10 +1021,15 @@
       + (sel ? `<div class="sellone"><div><b style="color:${RAR[sel.rar].c}">${D.itemName(sel)}</b><small>${RAR[sel.rar].n} · ${Object.entries(D.itemStats(sel)).map(([k, v]) => "+" + v + D.STAT_U[k] + " " + D.STAT_N[k]).join(" · ")}</small></div><button data-sell="${sel.id}">Vender por ${D.sellPrice(sel)} 🪙</button></div>` : `<div class="vfoot">Tocá un objeto para ver qué es y venderlo.</div>`)
       + `<div class="vbuy"><button data-sellc="1"${common.length ? "" : " disabled"}>Vender los comunes (${common.length}) · ${sum} 🪙</button></div><div class="vhave"><span>🪙 <b>${y.gold}</b> oro</span></div>`;
   }
-  const drawVendorFace = () => { const c = $("vendorFace").getContext("2d"); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false; c.clearRect(0, 0, 96, 84); ArcScenery.drawProp(c, "stall", 24, 42, { x: 0, y: 0 }, 0); };
+  let vendorRaf = 0;
+  const drawVendorFace = () => {                            // la escena de la tienda, animada mientras esta abierta
+    cancelAnimationFrame(vendorRaf);
+    const loop = t => { if ($("vendor").hidden) return; ArcMercader.shop($("vendorFace"), t); vendorRaf = requestAnimationFrame(loop); };
+    vendorRaf = requestAnimationFrame(loop);
+  };
   function renderVendor() {
     const y = S.you, can = Math.floor(y.gold / D.BLESS_PRICE);
-    const tabs = `<div class="vtabs"><button data-vt="buy" class="${vendorTab === "buy" ? "sel" : ""}">Comprar</button><button data-vt="sell" class="${vendorTab === "sell" ? "sel" : ""}">Vender (${y.inv.length})</button></div>`;
+    const tabs = `<div class="vtabs"><button data-vt="buy" class="${vendorTab === "buy" ? "sel" : ""}">Comprar</button><button data-vt="sell" class="${vendorTab === "sell" ? "sel" : ""}">Vender (${y.inv.length})</button>${y.sub ? `<button data-sub="1">Subclase</button>` : ""}</div>`;
     const html = tabs + (vendorTab === "sell" ? sellHtml(y) : `<div class="vsay">${can ? "«¡Bless frescos, del mejor cristal! Con cada uno, una pieza tuya sube un nivel.»" : "«Volvé cuando juntes " + D.BLESS_PRICE + " de oro, viajero. Los monstruos andan cargados.»"}</div>
       <div class="vitem"><i></i><div><b>Joya Bless</b><small>+1 a una pieza puesta (hasta +${D.MAX_PLUS})</small></div><em>${D.BLESS_PRICE} 🪙</em></div>
       <div class="vhave"><span>🪙 <b>${y.gold}</b> oro</span><span>💎 <b>${y.bless}</b> Bless</span></div>
@@ -985,6 +1045,7 @@
   $("vendorX").onclick = () => vendorShop(false);
   $("vendorBody").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b || !net || !S) return; const d = b.dataset;
+    if (d.sub) { vendorShop(false); offerSub(true); return; }
     if (d.n) net.send({ t: "buyBless", n: +d.n });
     else if (d.vt) { vendorTab = d.vt; sellId = null; } else if (d.pick) sellId = d.pick;
     else if (d.sell) { net.send({ t: "sell", id: d.sell }); sellId = null; } else if (d.sellc) { net.send({ t: "sellCommon" }); sellId = null; }
@@ -994,7 +1055,7 @@
     if (!S || mode !== "coop") return; const on = force === undefined ? $("world").hidden : force;
     if (!on) { ArcWorldMap.close(); return; }
     $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); keys = {};
-    ArcWorldMap.open({ z: S.z === 1 ? 0 : S.z, inDun: S.z === 1, lvl: S.you.lvl, dead: S.you.dead }, z => { net.send(z === "dun" ? { t: "dungeon" } : { t: "travel", z }); ArcWorldMap.close(); });
+    ArcWorldMap.open({ z: S.z === 1 ? 0 : S.z, inDun: S.z === 1, lvl: S.you.lvl, dead: S.you.dead }, z => { ArcWorldMap.close(); if (z === "dun") dungeonMenu(); else net.send({ t: "travel", z }); });
   }
   $("worldBtn").onclick = () => worldMap(); $("worldX").onclick = () => worldMap(false);
   $("invBtn").onclick = () => panel("inv"); $("partyBtn").onclick = () => panel("party");
@@ -1026,7 +1087,7 @@
   // ---------- apuntar arrastrando (celular) ----------
   // Tocar un poder: sale solo hacia el enemigo marcado con el circulo.
   // Mantener y arrastrar: aparece una guia desde tu mago; al soltar sale hacia ahi. Volver al centro y soltar: cancela.
-  const AIM_DEAD = 16, AIM_FULL = 70, NOAIM = { self: 1, aoe_s: 1, form: 1 };
+  const AIM_DEAD = 16, AIM_FULL = 70, NOAIM = { self: 1, aoe_s: 1, form: 1, rebirth: 1, summon: 1, ward: 1 };
   const aimDrag = { slot: -1, pid: null, sx: 0, sy: 0, dx: 0, dy: 0, on: false };
   const spOf = slot => S && S.you && S.you.sp ? S.you.sp[slot] : null;
   function aimSlot(el, slot) {
@@ -1066,7 +1127,7 @@
   window.ArcTouchApi = {
     joy(mx, my) { joyV.mx = mx; joyV.my = my; sendInput(); },
     tap(clientX, clientY) { if (!net || !S) return; const r = cvs.getBoundingClientRect(); mouse.x = (clientX - r.left) * VW / r.width; mouse.y = (clientY - r.top) * VH / r.height; if (clickThing(18)) return; const m = mageAt(8); if (m) { social.select(m.id); return; } social.clear(); cast(0); },
-    use() { if (!net) return; if (S && S.you.ghost) net.send({ t: "reclaim" }); else if (S && S.you.nearVendor) vendorShop(true); else net.send({ t: "use" }); },
+    use() { useKey(); },
     pause() { if (net && $("menu").hidden) togglePause(); },
     chat() { const c = $("chatIn"); c.focus(); },
     say(text) { if (net && text.trim()) net.send({ t: "chat", text }); },

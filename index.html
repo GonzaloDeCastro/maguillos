@@ -145,6 +145,19 @@
   #vendor .vtabs { display: flex; gap: 8px; margin: 6px 0 8px; } #vendor .vtabs button { flex: 1; padding: 7px; border-radius: 8px; border: 2px solid #5a4a7a; background: #1a1230; color: #b8a8d8; font: 700 14px Georgia, serif; } #vendor .vtabs button.sel { border-color: #ffe27a; background: #5a3aa0; color: #fff; }
   #vendor .sellgrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 8px; } #vendor .sellgrid button { padding: 2px 0; border: 2px solid; border-radius: 7px; background: #1f1638; cursor: pointer; } #vendor .sellgrid button.sel { background: #5a3aa0; box-shadow: 0 0 10px #ffe27a; } #vendor .sellgrid img { display: block; width: 32px; height: 32px; margin: 0 auto; image-rendering: pixelated; } #vendor .sellgrid em { font-style: normal; font-size: 10px; color: #ffe27a; }
   #vendor .sellone { display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px; margin-bottom: 8px; background: rgba(40,70,110,.35); border: 2px solid #4aa8e0; border-radius: 8px; } #vendor .sellone div { flex: 1; } #vendor .sellone small { display: block; font-size: 11px; } #vendor .sellone button { padding: 8px 10px; font: 700 13px Georgia, serif; color: #2a1604; background: linear-gradient(#ffd45a, #c8861a); border: 2px solid #fff0b8; border-radius: 8px; cursor: pointer; }
+  #pick { position: absolute; inset: 0; z-index: 45; background: rgba(8,4,18,.9); display: flex; align-items: center; justify-content: center; }
+  #pick .pk { position: relative; width: min(720px, 96%); max-height: 98%; overflow: auto; text-align: center; padding: 10px 12px 12px; background: linear-gradient(#2a1c44, #140c22); border: 3px solid #caa45a; border-radius: 14px; box-shadow: 0 0 40px #000; }
+  #pick .pk > .px { position: absolute; right: 8px; top: 8px; } #pick h2 { margin: 0; color: #ffe27a; font-size: 21px; } #pick .pk > p { margin: 3px 20px 8px; font-size: 12px; color: #cbbfe8; } #pick .pkf { display: block; margin-top: 6px; color: #a898c8; font-size: 11px; }
+  #pick .pkc { display: flex; gap: 10px; justify-content: center; align-items: stretch; } #pick .pkcard { flex: 1; max-width: 320px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; background: #1a1230; border: 2px solid var(--c, #6a4aa8); border-radius: 10px; }
+  #pick .pkcard canvas { image-rendering: pixelated; } #pick .pkcard h3 { margin: 0; color: #ffe27a; font-size: 17px; } #pick .pkcard p { margin: 0; font-size: 12px; color: #d8d0f0; } #pick .pkcard em { font-style: normal; font-weight: 700; font-size: 12px; }
+  #pick .pkp { display: flex; gap: 7px; align-items: center; text-align: left; width: 100%; background: #241a40; border-radius: 7px; padding: 4px 6px; } #pick .pkp img { width: 34px; height: 34px; image-rendering: pixelated; border-radius: 5px; } #pick .pkp b { display: block; font-size: 12px; color: #fff; } #pick .pkp small { font-size: 10px; color: #b8c8e8; }
+  #pick button[data-pick] { margin-top: auto; width: 100%; padding: 8px; font: 700 14px Georgia, serif; color: #2a1604; background: linear-gradient(#ffd45a, #c8861a); border: 2px solid #fff0b8; border-radius: 8px; cursor: pointer; } #pick button[data-pick]:disabled { filter: grayscale(1); opacity: .5; cursor: default; font-size: 12px; }
+  #pick .dun.d0 { --c: #8a6ad0; } #pick .dun.d0 em { color: #9affb0; } #pick .dun.d1 { --c: #6ac8ff; } #pick .dun.d1 em { color: #ffd45a; } #pick .dun.d2 { --c: #ff6a3a; } #pick .dun.d2 em { color: #ff7a6a; } #pick .boss { color: #ffb0a0; }
+  html.touch #pick .pk { padding: 6px; } html.touch #pick h2 { font-size: 16px; } html.touch #pick .pkcard canvas { width: 70px; height: 70px; object-fit: contain; } html.touch #pick .pkcard p { font-size: 10px; } html.touch #pick .pkp small { display: none; }
+  #vendor { width: min(470px, 94%) !important; padding: 0 0 12px !important; overflow-x: hidden; } #vendor .vhead { position: relative; display: block !important; border-bottom: 3px solid #caa45a; line-height: 0; }
+  #vendorFace { width: 100% !important; height: auto !important; image-rendering: auto !important; border-radius: 9px 9px 0 0; } #vendor .vhead h3 { position: absolute; left: 10px; top: 8px; margin: 0; line-height: 1.2; padding: 4px 12px; background: rgba(20,10,6,.85); border: 2px solid #caa45a; border-radius: 8px; font-size: 15px; } #vendor #vendorX { position: absolute !important; right: 8px; top: 8px; z-index: 2; line-height: 1; }
+  #vendorBody { padding: 4px 14px 0; } #vendor .vsay { position: relative; background: #f4e8cc; color: #3a2410 !important; border: 2px solid #8a6a2a; border-radius: 12px; padding: 7px 12px; margin-top: 12px !important; } #vendor .vsay::before { content: ""; position: absolute; left: 50%; top: -9px; margin-left: -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: #f4e8cc; }
+  html.touch #vendor { width: min(430px, 70%) !important; max-height: 98%; } html.touch #vendorFace { height: 96px !important; object-fit: cover; }
   /* pantalla de poderes y opciones de vista (computadora y celular) */
   #powBtn { position: absolute; right: 8px; bottom: 142px; padding: 8px 12px; background: rgba(16,10,30,.9); color: #ffd45a; border: 2px solid #5a4a7a; border-radius: 6px; }
   #pow { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); width: 460px; max-height: 80%; overflow: auto; background: rgba(16,10,30,.97); border: 2px solid #8a6ad0; border-radius: 8px; padding: 10px; z-index: 12; font-size: 13px; line-height: 1.45; }
@@ -391,6 +404,7 @@
     <div id="help">WASD / flechas: moverse · Clic: hechizo 1 · Clic derecho: hechizo 2 · 1-4: hechizos hacia el mouse · I: mochila · Enter: chat</div>
     <div id="feed"></div>
     <input id="chatIn" maxlength="120" placeholder="Enter para chatear" autocomplete="off">
+    <div id="pick" hidden></div>
     <div id="ghostBox" hidden><div>👻 Sos un espíritu. <span></span></div><button data-dead="reclaim">Revivir en tu cuerpo (E)</button><button data-dead="home">Volver a la base</button></div>
     <div id="castBar" hidden><div><b></b><em></em></div><span><i></i></span></div>
     <div id="hotbar"></div>
@@ -401,7 +415,7 @@
     <div id="talkBox" hidden><div class="th"><canvas id="talkFace" width="64" height="96"></canvas><div class="tn"><b id="talkName"></b><div class="dim" id="talkSub"></div><div class="dim" style="font-size:11px">Tu mago piensa por sí mismo: preguntale lo que quieras.</div></div><u id="talkX" title="Cerrar">✕</u></div><div id="talkLog"></div><div id="talkQ"></div><input id="talkIn" maxlength="100" placeholder="Escribile a tu mago y apretá Enter…" autocomplete="off"></div>
     <button id="partyBtn">Grupo (G)</button>
     <button id="powBtn" title="Guía: poderes y monstruos">📖 Guía</button>
-    <div id="vendor" hidden><div class="vhead"><canvas id="vendorFace" width="96" height="84"></canvas><h3>Mercader de la base</h3><button id="vendorX" class="px" title="Cerrar">✕</button></div><div id="vendorBody"></div></div>
+    <div id="vendor" hidden><div class="vhead"><canvas id="vendorFace" width="880" height="270"></canvas><h3>Mercader de la base</h3><button id="vendorX" class="px" title="Cerrar">✕</button></div><div id="vendorBody"></div></div>
     <button id="duelBtn" hidden></button>
     <div id="partyHud" hidden></div>
     <div id="who" hidden></div>
@@ -428,28 +442,32 @@
   <div id="menu"><div id="menuBody"></div></div>
   <div id="audioBtns"><button id="aMus" title="Música (M)">♪ Música</button><button id="aSfx" title="Sonido (N)">🔊 Sonido</button><button id="aVox" title="Voces de los magos (B)">🗣 Voces</button><button id="aStyle" title="Cambiar el estilo de dibujo de los magos">✦ Estilo</button></div>
 </div>
-<script src="shared/data.js?v=20261129M"></script>
-<script src="shared/sim.js?v=20261129M"></script>
-<script src="client/audio.js?v=20261129M"></script>
-<script src="client/voces-lista.js?v=20261129M"></script>
-<script src="client/voces.js?v=20261129M"></script>
-<script src="client/mages.js?v=20261129M"></script>
-<script src="client/chibi.js?v=20261129M"></script>
-<script src="client/pixelmago.js?v=20261129M"></script>
-<script src="client/itemart.js?v=20261129M"></script>
-<script src="client/render.js?v=20261129M"></script>
-<script src="client/monsters.js?v=20261129M"></script>
-<script src="client/formas.js?v=20261129M"></script>
-<script src="client/fx.js?v=20261129M"></script>
-<script src="client/icons.js?v=20261129M"></script>
-<script src="client/mago.js?v=20261129M"></script>
-<script src="client/worldmap.js?v=20261129M"></script>
-<script src="client/duel.js?v=20261129M"></script>
-<script src="client/roster.js?v=20261129M"></script>
-<script src="client/scenery.js?v=20261129M"></script>
-<script src="client/social.js?v=20261129M"></script>
-<script src="client/net.js?v=20261129M"></script>
-<script src="client/game.js?v=20261129M"></script>
-<script src="client/touch.js?v=20261129M"></script>
+<script src="shared/data.js?v=20261129V"></script>
+<script src="shared/sim.js?v=20261129V"></script>
+<script src="client/audio.js?v=20261129V"></script>
+<script src="client/voces-lista.js?v=20261129V"></script>
+<script src="client/voces.js?v=20261129V"></script>
+<script src="client/mages.js?v=20261129V"></script>
+<script src="client/chibi.js?v=20261129V"></script>
+<script src="client/pixelmago.js?v=20261129V"></script>
+<script src="client/itemart.js?v=20261129V"></script>
+<script src="client/render.js?v=20261129V"></script>
+<script src="client/monsters.js?v=20261129V"></script>
+<script src="client/formas.js?v=20261129V"></script>
+<script src="client/fx.js?v=20261129V"></script>
+<script src="client/esbirros.js?v=20261129V"></script>
+<script src="client/paneles.js?v=20261129V"></script>
+<script src="client/mercader.js?v=20261129V"></script>
+<script src="client/icons.js?v=20261129V"></script>
+<script src="client/mago.js?v=20261129V"></script>
+<script src="client/worldmap.js?v=20261129V"></script>
+<script src="client/duel.js?v=20261129V"></script>
+<script src="client/roster.js?v=20261129V"></script>
+<script src="client/scenery.js?v=20261129V"></script>
+<script src="client/social.js?v=20261129V"></script>
+<script src="client/net.js?v=20261129V"></script>
+<script src="client/game.js?v=20261129V"></script>
+<script src="client/touch.js?v=20261129V"></script>
+<script src="client/intro.js?v=20261129V"></script>
 </body>
 </html>

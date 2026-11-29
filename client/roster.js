@@ -5,7 +5,7 @@
   const D = ArcData;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   let sel = null, raf = 0;
-  const visOf = p => D.visOf(p.equip, p.school, p.lvl);
+  const visOf = p => Object.assign(D.visOf(p.equip, p.school, p.lvl), { sub: p.sub });
   const stars = r => "★".repeat(r) + (r < 4 ? "<i>" + "★".repeat(4 - r) + "</i>" : "");   // las que faltan van apagadas
 
   // ---- fondo y efectos del escenario ----
@@ -45,12 +45,12 @@
       q("#roster").style.setProperty("--c", s.color);
       q("#rLvl").innerHTML = `<small>NIVEL</small>${p.lvl}`;
       const gear = D.SLOTS.map(sl => { const it = (p.equip || {})[sl]; return `<span class="rgear${it && it.plus >= 5 ? " shine" : ""}"${it ? ` style="border-color:${D.RARITY[it.rar | 0].c}"` : ""}><small>${D.SLOT_N[sl]}</small>${it ? esc(String(it.name).split(" ")[0]) + (it.plus ? " <em>+" + it.plus + "</em>" : "") : "—"}</span>`; }).join("");
-      q("#rInfo").innerHTML = `<div class="rname">${esc(p.name)}<small>${s.title}${p.lvl >= 30 ? " · Leyenda" : p.lvl >= 25 ? " · Maestro" : ""}</small></div>
+      q("#rInfo").innerHTML = `<div class="rname">${esc(p.name)}<small>${p.sub && D.SUBS[p.school] ? D.SUBS[p.school][p.sub].n : s.title}${p.lvl >= 30 ? " · Leyenda" : p.lvl >= 25 ? " · Maestro" : ""}</small></div>
         <div class="rxp"><i style="width:${pct}%"></i><span>${max ? "Nivel máximo" : "Experiencia " + (p.xp | 0) + " / " + D.xpNeed(p.lvl)}</span></div>
         <div class="rstats"><span>🪙 <b>${p.gold | 0}</b> oro</span><span>💎 <b>${p.bless | 0}</b> bless</span><span>⚔ <b>${p.kills | 0}</b> derrotas</span><span>❤ <b>${80 + (p.lvl - 1) * 12}</b> vida base</span></div>
         <div class="rgears">${gear}</div>
-        <div class="rpowers">${[0, 1, 2, 3].map(i => { const sp = D.spellFor(p.school, i, p.lvl); return `<button class="rpow${i === power ? " sel" : ""}" data-pow="${i}"><img src="${ArcIcons.url(p.school, i)}" alt=""><b>${sp.n}</b><em>${stars(sp.rank)}</em></button>`; }).join("")}</div>
-        <div class="rdesc">${D.spellFor(p.school, power, p.lvl).desc}</div>
+        <div class="rpowers">${[0, 1, 2, 3].map(i => { const sp = D.spellFor(p.school, i, p.lvl, p.sub); return `<button class="rpow${i === power ? " sel" : ""}" data-pow="${i}"><img src="${ArcIcons.url(p.school, i, p.sub)}" alt=""><b>${sp.n}</b><em>${stars(sp.rank)}</em></button>`; }).join("")}</div>
+        <div class="rdesc">${D.spellFor(p.school, power, p.lvl, p.sub).desc}</div>
         <div class="ractions"><button class="rplay" id="rPlay">▶ Jugar</button><button class="rdel" id="rDel">${armed ? "¿Seguro? Borrar" : "Borrar"}</button></div>`;
       box.querySelectorAll(".rthumb[data-id]").forEach(b => b.classList.toggle("sel", b.dataset.id === sel));
     }
@@ -76,7 +76,7 @@
       else if (ph >= 5000 && ph < 6500) { dir = "right"; cast = true; k = (ph - 5000) / 1500; }
       backdrop(hg, w, h, s, t); hg.imageSmoothingEnabled = false;
       const bob = moving || cast ? 0 : Math.sin(t / 420) * 3;
-      if (k >= 0) spellFx(hg, w, h, s, D.spellFor(p.school, power, p.lvl).kind, k, t);
+      if (k >= 0) spellFx(hg, w, h, s, D.spellFor(p.school, power, p.lvl, p.sub).kind, k, t);
       ArcPixel.draw(hg, p.school, p.look, visOf(p), { x: w / 2, y: h - 50 + bob, dir, t, moving, cast, scale: 5.4 });
       thumbs.forEach((c, i) => { const m = list[i], g = c.getContext("2d"), on = m.id === sel; g.clearRect(0, 0, c.width, c.height); ArcPixel.draw(g, m.school, m.look, visOf(m), { x: c.width / 2, y: c.height - 8, dir: "down", t: on ? t : 0, moving: on, scale: 2.1 }); });
       raf = requestAnimationFrame(loop);

@@ -22,7 +22,7 @@ Abrí `index.html` con doble clic (no necesita instalar nada), creá tu mago y e
 - Fuego: la llamarada quema 1 s, luego 2, 3 y 4 s (y al final explota en área).
 - Druida: la forma animal pasa de gatito a oso, a tigre y a tigre alfa (en forma animal se ataca con zarpazos).
 - Luz: la curación sana a 1, luego a 2 aliados, luego hace una lluvia que cura por zona. Su 4.º poder **revive** aliados caídos.
-- Oscuridad: **levanta muertos** como esbirros que te siguen y pelean; se acumulan hasta un máximo que sube con el nivel.
+- Oscuridad: **levanta muertos**: un solo esbirro que mejora con el nivel (esqueleto, guerrero con espada y escudo, hechicero y Segador de almas).
 
 **Si morís (campaña):** tu cuerpo queda en el suelo y elegís *revivir en casa* (volvés a la zona segura) o *dejar aquí* para que te revive un mago de luz.
 
@@ -81,6 +81,12 @@ Los temas están en `assets/sonidos/musica`. Cuál suena en cada pantalla se eli
 ## Muerte y venta
 - Al caer podés **liberar el espíritu**: aparecés como fantasma en el cementerio del mismo mapa y, si llegás a tu cuerpo, revivís con la vida y el maná llenos. También podés volver a la base o esperar a un mago de luz.
 - Los objetos de la mochila se **venden** al mercader de la base (pestaña *Vender*).
+
+## Subclases (nivel 10)
+Oscuridad: **Nigromante** (esqueleto que evoluciona y alzar al monstruo caído) o **Invocador** (demonios y portal abisal). Luz: **Sacerdote** (escudos y resurrección) o **Monje** (embestida y mil puños). Fuego: **Piromante** (muro de fuego) o **Guardián del Fénix** (alas de fuego y renacer). Hielo: **Criomante** (ventisca) o **Caballero de escarcha** (filo helado y coraza). Druida: **Cambiaformas** (rugido) o **Guardián del bosque** (ent y bosque sagrado). Se cambia pagando 500 de oro al mercader.
+
+## Mazmorras
+Tres, con dificultad y jefe propios: *Cripta del Archimago*, *Hondonada de Escarcha* (nivel 10) y *Trono del Dragón* (nivel 18). Cada visita sortea cofres (algunos mímicos), altares, emboscadas, un portador de llave que abre la cámara del tesoro y a veces una maldición o bendición. Al caer el jefe se abre un portal y aparece su cofre.
 
 ## Estructura
 

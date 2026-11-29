@@ -84,31 +84,31 @@
   }
 
   const leaf = (g, x, y, a, s) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = "#2f7a24"; g.beginPath(); g.ellipse(s, 0, s * 1.15, s * 0.62, 0, 0, 7); g.fill(); g.fillStyle = "#86e058"; g.beginPath(); g.ellipse(s, -0.4, s * 0.75, s * 0.32, 0, 0, 7); g.fill(); g.restore(); };
-  function stroke3(g, pts, w) {                            // tallo con contorno, madera y brillo
+  function stroke3(g, pts, w) {                            // tallo fino con contorno, madera y brillo
     const path = () => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
     g.lineCap = "round"; g.lineJoin = "round";
-    g.strokeStyle = "#1e1204"; g.lineWidth = w + 2; path(); g.strokeStyle = "#7a5224"; g.lineWidth = w; path(); g.strokeStyle = "#b8884a"; g.lineWidth = Math.max(0.7, w * 0.28); path();
+    g.strokeStyle = "#1e1204"; g.lineWidth = w + 0.9; path(); g.strokeStyle = "#86602c"; g.lineWidth = w; path(); g.strokeStyle = "#c89c5a"; g.lineWidth = w * 0.3; path();
   }
   // raices que agarran al cuerpo: suben en espiral. front = true dibuja las que pasan por delante
   function vines(g, px, py, w, h, t, age, front) {
-    const k = Math.min(1, age / 300), R = w / 2 + 3, top = Math.max(14, h * 0.72), N = 16;
+    const k = Math.min(1, age / 300), R = w / 2 + 1, top = Math.max(10, h * 0.6), N = 18;
     g.save();
     if (!front) {
-      g.fillStyle = "rgba(50,30,8,.55)"; g.beginPath(); g.ellipse(px, py + 1, R + 7, 5.5, 0, 0, 7); g.fill();
-      for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.3, ex = px + Math.cos(a) * (R + 11) * k, ey = py + 1 + Math.sin(a) * 7 * k; stroke3(g, [[px + Math.cos(a) * R * 0.5, py + Math.sin(a) * 2], [(px + ex) / 2 + 2, (py + ey) / 2 - 3], [ex, ey]], 1.2); }
+      g.fillStyle = "rgba(50,30,8,.35)"; g.beginPath(); g.ellipse(px, py + 1, R + 4, 3.5, 0, 0, 7); g.fill();
+      for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + 0.3, ex = px + Math.cos(a) * (R + 6) * k, ey = py + 1 + Math.sin(a) * 4.5 * k; stroke3(g, [[px + Math.cos(a) * R * 0.5, py + Math.sin(a) * 1.5], [(px + ex) / 2 + 1, (py + ey) / 2 - 2], [ex, ey]], 0.6); }
     }
-    for (let v = 0; v < 3; v++) {
+    for (let v = 0; v < 2; v++) {
       let run = [];
-      const flush = () => { if (run.length > 1) stroke3(g, run, w < 24 ? 1.6 : 2.4); run = []; };
+      const flush = () => { if (run.length > 1) stroke3(g, run, w < 24 ? 0.9 : 1.2); run = []; };
       for (let i = 0; i <= N * k; i++) {
-        const u = i / N, a = v * 2.094 + u * 4.2 + Math.sin(t / 500 + v) * 0.12, r = R * (1 - u * 0.28), isFront = Math.sin(a) > 0;
+        const u = i / N, a = v * 3.1416 + u * 7 + Math.sin(t / 500 + v) * 0.12, r = R * (1 - u * 0.28), isFront = Math.sin(a) > 0;
         const x = px + Math.cos(a) * r, y = py + 1 - u * top + Math.sin(a) * 3.5;
         if (isFront === front) run.push([x, y]); else flush();
-        if (i % 5 === 3 && isFront === front) leaf(g, x, y, a * 1.7, 2.6);
+        if (i % 6 === 3 && isFront === front) leaf(g, x, y, a * 1.7, 1.5);
       }
       flush();
-      const a = v * 2.094 + k * 4.2, tipY = py + 1 - k * top + Math.sin(a) * 3.5;
-      if ((Math.sin(a) > 0) === front) leaf(g, px + Math.cos(a) * R * (1 - k * 0.28), tipY, -1.2 + v, 3.2);
+      const a = v * 3.1416 + k * 7, tipY = py + 1 - k * top + Math.sin(a) * 3.5;
+      if ((Math.sin(a) > 0) === front) leaf(g, px + Math.cos(a) * R * (1 - k * 0.28), tipY, -1.2 + v, 2);
     }
     g.restore();
   }
@@ -118,12 +118,12 @@
     const up = k < 0.22 ? k / 0.22 : k > 0.75 ? (1 - k) / 0.25 : 1, n = Math.max(6, Math.round(r / 4));
     g.save();
     for (let i = 0; i < n; i++) {
-      const a = i * 2.4, rr = Math.sqrt((i + 0.6) / n) * r * 0.92, x = px + Math.cos(a) * rr, y = py + 8 + Math.sin(a) * rr * 0.72, tall = (12 + hs(i, 21) * 14) * up;
+      const a = i * 2.4, rr = Math.sqrt((i + 0.6) / n) * r * 0.92, x = px + Math.cos(a) * rr, y = py + 8 + Math.sin(a) * rr * 0.72, tall = (12 + hs(i, 21) * 14) * up * (kind === "druida" ? 0.65 : 1);
       if (kind === "druida") {
-        g.fillStyle = "rgba(50,30,8,.55)"; g.beginPath(); g.ellipse(x, y, 5, 2.2, 0, 0, 7); g.fill();
-        const bend = (hs(i, 22) < 0.5 ? -1 : 1) * (7 + hs(i, 24) * 8), sway = Math.sin(t / 140 + i) * 1.5;
-        stroke3(g, [[x, y], [x + bend * 0.7 + sway, y - tall * 0.45], [x - bend * 0.2, y - tall * 0.8], [x + bend * 0.5 + sway, y - tall]], 2.4);
-        if (up > 0.5) { leaf(g, x + bend * 0.7 + sway, y - tall * 0.45, bend > 0 ? -0.4 : 3.5, 2.4); leaf(g, x + bend * 0.5 + sway, y - tall, -1.5, 2); }
+        g.fillStyle = "rgba(50,30,8,.35)"; g.beginPath(); g.ellipse(x, y, 3, 1.3, 0, 0, 7); g.fill();
+        const bend = (hs(i, 22) < 0.5 ? -1 : 1) * (4 + hs(i, 24) * 5), sway = Math.sin(t / 140 + i) * 1.5;
+        stroke3(g, [[x, y], [x + bend * 0.7 + sway, y - tall * 0.45], [x - bend * 0.2, y - tall * 0.8], [x + bend * 0.5 + sway, y - tall]], 1);
+        if (up > 0.5) { leaf(g, x + bend * 0.7 + sway, y - tall * 0.45, bend > 0 ? -0.4 : 3.5, 1.4); leaf(g, x + bend * 0.5 + sway, y - tall, -1.5, 1.2); }
       } else if (kind === "hielo") {
         const lean = (hs(i, 23) - 0.5) * 7;
         g.lineWidth = 1; poly(g, [[x - 3.5, y], [x + lean, y - tall * 1.15], [x + 3.5, y]], "#9fe6ff", "#2a7ac8");
@@ -133,54 +133,63 @@
     g.restore();
   }
 
-  // ataque basico de cada escuela. (x, y) = punta, a = direccion, dist = lo que lleva recorrido
+  // ataque basico de cada escuela, fino. (x, y) = punta, a = direccion, dist = lo que lleva recorrido
   function basic(g, school, x, y, a, dist, t) {
     g.save(); g.translate(x, y); g.rotate(a); g.lineCap = "round"; g.lineJoin = "round";
-    const disc = (c, px, py, r) => { g.fillStyle = c; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); };
-    if (school === "fuego") {                              // lanzallamas: un chorro que se abre
-      const L = Math.min(dist + 4, 56), N = 12;           // una sola llamarada continua con bordes que flamean
-      for (const [c, k, len] of [["#d8280a", 1, 1], ["#ff8a18", 0.66, 0.82], ["#ffe45a", 0.34, 0.6]]) {
-        const edge = side => { const out = []; for (let i = 0; i <= N; i++) { const u = i / N, lick = (i % 2 ? 3.4 : -0.6) * Math.sin(Math.PI * u) + Math.sin(t / 40 + i * 2.1 + side) * 1.8 * u; out.push([-L * len * (1 - u) - (i % 2 ? 3 : 0), side * Math.max(0.3, (0.6 + 7 * u * u + lick) * k)]); } return out; };
-        g.fillStyle = c; g.beginPath(); edge(-1).forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
-        g.quadraticCurveTo(11 * k + 1, 0, 0, 7.6 * k); edge(1).reverse().forEach(p => g.lineTo(p[0], p[1])); g.closePath(); g.fill();
+    const line = (c, w, pts) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
+    const shape = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
+    const spark = (c, px, py, r) => { g.fillStyle = c; g.fillRect(px - r, py - 0.3, r * 2, 0.6); g.fillRect(px - 0.3, py - r, 0.6, r * 2); };
+    if (school === "fuego") {                              // cinta de fuego que ondea
+      const L = Math.min(dist + 3, 30), N = 10;
+      for (const [c, k, len] of [["rgba(232,52,12,.9)", 1, 1], ["#ff9a1e", 0.62, 0.72], ["#fff0a0", 0.3, 0.42]]) {
+        const up = [], down = [];
+        for (let i = 0; i <= N; i++) { const u = i / N, mid = Math.sin(u * 8 - t / 38) * 1.8 * (1 - u), w = 3 * k * u * u + 0.15; up.push([-L * len * (1 - u), mid - w]); down.push([-L * len * (1 - u), mid + w]); }
+        shape(c, up.concat([[3.5 * k + 0.5, 0]], down.reverse()));
       }
-      for (let i = 0; i < 6; i++) { const ph = (t / 260 + hs(i, 31)) % 1; g.fillStyle = i % 2 ? "#ffd24a" : "#ff5a1a"; g.fillRect(-L * (1 - ph), (hs(i, 32) - 0.5) * 18 * ph, 2, 2); }
-    } else if (school === "hielo") {                       // lanza de cristal larga
-      const L = Math.min(dist + 8, 24);
-      g.strokeStyle = "rgba(200,240,255,.55)"; g.lineWidth = 1; for (const o of [-4, 0, 4]) { g.beginPath(); g.moveTo(-L - 4 - Math.abs(o), o); g.lineTo(-L - 18 - Math.abs(o), o); g.stroke(); }
-      poly(g, [[8, 0], [-3, -4.5], [-6, -1.8], [-L, -1.4], [-L - 3, 0], [-L, 1.4], [-6, 1.8], [-3, 4.5]], "#7fd8ff", "#1e5aa8");
-      poly(g, [[8, 0], [-3, -4.5], [-5, 0], [-L, 0], [-3, 0]], "#dff8ff"); g.fillStyle = "#fff"; g.fillRect(-1, -1.5, 6, 1);
-    } else if (school === "oscuridad") {                   // hoz de sombras que gira
+      for (let i = 0; i < 3; i++) { const ph = (t / 220 + hs(i, 31)) % 1; g.globalAlpha = 1 - ph; spark("#ffd24a", -L * ph - 2, (hs(i, 32) - 0.5) * 10 * ph, 1.2); }
+    } else if (school === "hielo") {                       // aguja de cristal
+      const L = Math.min(dist + 6, 15);
+      g.globalAlpha = 0.5; line("#cdefff", 0.5, [[-L - 3, -2.2], [-L - 10, -2.2]]); line("#cdefff", 0.5, [[-L - 5, 2.2], [-L - 14, 2.2]]); g.globalAlpha = 1;
+      shape("#2f7ac0", [[6, 0], [0, -2.4], [-L, 0], [0, 2.4]]); shape("#9fe4ff", [[5, 0], [0, -1.6], [-L + 2, 0], [0, 1.6]]); shape("#ffffff", [[5, 0], [0, -1.5], [-L + 3, 0]]);
+      const ph = (t / 300) % 1; g.globalAlpha = 1 - ph; spark("#ffffff", -L - ph * 8, Math.sin(t / 90) * 2.5, 1.5);
+    } else if (school === "oscuridad") {                   // medialuna fina
       for (let k = 2; k >= 0; k--) {
-        g.save(); g.translate(-k * 9, 0); g.rotate(t / 45 - k * 0.9); g.globalAlpha = 1 - k * 0.33;
-        g.fillStyle = "#1a0830"; g.beginPath(); g.arc(0, 0, 10, -0.3, 4.0); g.quadraticCurveTo(2, 1, 9.5, -3); g.fill();
-        g.strokeStyle = "#b36bff"; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 9.5, -0.3, 4.0); g.stroke();
-        g.strokeStyle = "#8affb0"; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, 11, 0.4, 2.8); g.stroke(); g.restore();
+        g.save(); g.translate(-k * 6, 0); g.globalAlpha = 1 - k * 0.36; const r = 7 - k;
+        g.fillStyle = "#2a0e48"; g.beginPath(); g.arc(0, 0, r, -1.45, 1.45); g.quadraticCurveTo(r * 0.9, 0, Math.cos(-1.45) * r, Math.sin(-1.45) * r); g.fill();
+        g.strokeStyle = "#c890ff"; g.lineWidth = 0.9; g.beginPath(); g.arc(0, 0, r, -1.45, 1.45); g.stroke(); g.restore();
       }
-    } else if (school === "luz") {                         // rayo continuo
-      const L = Math.min(dist + 6, 100), gr = g.createLinearGradient(-L, 0, 0, 0); gr.addColorStop(0, "rgba(255,226,122,0)"); gr.addColorStop(0.4, "rgba(255,236,140,.9)"); gr.addColorStop(1, "#ffffff");
-      g.strokeStyle = gr; for (const [w, al] of [[10, 0.35], [5, 0.9], [1.8, 1]]) { g.globalAlpha = al; g.lineWidth = w * (1 + 0.12 * Math.sin(t / 40)); g.beginPath(); g.moveTo(-L, 0); g.lineTo(0, 0); g.stroke(); }
-      g.globalAlpha = 1; g.rotate(t / 120); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); poly(g, [[0, -2], [11, 0], [0, 2]], "#fff6c0"); } disc("#fff", 0, 0, 3.5);
-    } else if (school === "druida") {                      // latigo de espinas
-      const L = Math.min(dist + 6, 70), pts = [];
-      for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([-L * (1 - u), Math.sin(u * 7 - t / 55) * 5 * Math.sin(Math.PI * u)]); }
-      stroke3(g, pts, 2.2);
-      g.lineWidth = 1; for (let i = 2; i < 14; i += 2) { const [px, py] = pts[i], s = i % 4 ? 1 : -1; poly(g, [[px - 1.5, py], [px + 1.5, py - 4.5 * s], [px + 2, py]], "#d8f0a0", "#2a4a10"); }
-      leaf(g, pts[5][0], pts[5][1], -1.2, 2.2); leaf(g, pts[10][0], pts[10][1], 1.9, 2.2);
-      poly(g, [[7, 0], [-2, -4], [0, 0], [-2, 4]], "#86e058", "#1e3a10");
+      line("rgba(138,255,176,.7)", 0.5, [[-2, 0], [-Math.min(dist, 22), Math.sin(t / 60) * 1.5]]);
+    } else if (school === "luz") {                         // hilo de luz
+      const L = Math.min(dist + 4, 60), gr = g.createLinearGradient(-L, 0, 0, 0); gr.addColorStop(0, "rgba(255,226,122,0)"); gr.addColorStop(0.5, "rgba(255,236,140,.9)"); gr.addColorStop(1, "#ffffff");
+      g.globalAlpha = 0.3; line(gr, 4.5, [[-L, 0], [0, 0]]); g.globalAlpha = 1; line(gr, 1.6, [[-L, 0], [0, 0]]); line("#fffbe0", 0.6, [[-L * 0.45, 0], [0, 0]]);
+      g.rotate(t / 110); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); shape("#fff6c0", [[0, -0.9], [6, 0], [0, 0.9]]); } g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill();
+    } else if (school === "druida") {                      // latigo fino con espinitas
+      const L = Math.min(dist + 4, 52), pts = [];
+      for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([-L * (1 - u), Math.sin(u * 7 - t / 50) * 3.2 * Math.sin(Math.PI * u)]); }
+      line("#1e2c0c", 2, pts); line("#6a9a34", 1, pts);
+      for (let i = 3; i < 14; i += 3) { const [px, py] = pts[i], s = i % 2 ? 1 : -1; shape("#c8ec88", [[px - 0.9, py], [px + 1.2, py - 3 * s], [px + 1, py]]); }
+      leaf(g, pts[8][0], pts[8][1], 2.1, 1.4); shape("#a8ec6a", [[5, 0], [0, -2], [1.2, 0], [0, 2]]);
     }
     g.restore();
   }
   // golpe del ataque basico. k = 0..1
   function impact(g, school, x, y, a, k) {
     g.save(); g.translate(x, y); g.globalAlpha = 1 - k; g.lineCap = "round";
-    const r = 5 + 12 * k;
-    if (school === "fuego") for (let i = 0; i < 5; i++) { const b = i * 1.257; flame(g, Math.cos(b) * r * 0.7, Math.sin(b) * r * 0.5 + 4, 3.5 * (1 - k * 0.5), 13 * (1 - k * 0.4), k * 400, i); }
-    else if (school === "hielo") for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * 1.047); g.lineWidth = 1; poly(g, [[r * 0.3, -2], [r * 1.1, 0], [r * 0.3, 2]], "#bff0ff", "#2a7ac8"); g.restore(); }
-    else if (school === "oscuridad") for (const s of [-0.7, 0.7]) { g.save(); g.rotate(a + s); g.strokeStyle = "#1a0830"; g.lineWidth = 4; g.beginPath(); g.arc(-r * 0.4, 0, r, -1.1, 1.1); g.stroke(); g.strokeStyle = s > 0 ? "#b36bff" : "#8affb0"; g.lineWidth = 1.6; g.stroke(); g.restore(); }
-    else if (school === "luz") for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2); poly(g, [[0, -2.5], [r * 1.5, 0], [0, 2.5]], "#fff6a0"); g.restore(); }
-    else { g.rotate(a); g.strokeStyle = "#86e058"; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r, -1.4, 1.4); g.stroke(); for (let i = 0; i < 4; i++) leaf(g, Math.cos(i * 1.6) * r * 0.8, Math.sin(i * 1.6) * r * 0.8, i * 1.6, 2.4); }
+    const r = 3 + 7 * k;
+    const ray = (c, ang, from, to, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(Math.cos(ang) * from, Math.sin(ang) * from); g.lineTo(Math.cos(ang) * to, Math.sin(ang) * to); g.stroke(); };
+    if (school === "fuego") for (let i = 0; i < 6; i++) ray(i % 2 ? "#ffd24a" : "#ff5a14", i * 1.047 + 0.3, r * 0.5, r * 1.2, 1.4 * (1 - k) + 0.3);
+    else if (school === "hielo") for (let i = 0; i < 6; i++) ray(i % 2 ? "#ffffff" : "#8fdcff", i * 1.047, r * 0.3, r * 1.15, 0.9);
+    else if (school === "oscuridad") for (const s of [-0.6, 0.6]) { g.save(); g.rotate(a + s); g.strokeStyle = s > 0 ? "#c890ff" : "#8affb0"; g.lineWidth = 1.1; g.beginPath(); g.arc(-r * 0.5, 0, r, -0.9, 0.9); g.stroke(); g.restore(); }
+    else if (school === "luz") for (let i = 0; i < 4; i++) ray("#fff6a0", i * Math.PI / 2, 0, r * 1.4, 1.2 * (1 - k) + 0.3);
+    else { g.rotate(a); for (let i = 0; i < 3; i++) leaf(g, Math.cos(i * 2.1) * r * 0.8, Math.sin(i * 2.1) * r * 0.8, i * 2.1, 1.5); ray("#a8ec6a", -0.5, 1, r, 0.9); ray("#a8ec6a", 0.5, 1, r, 0.9); }
     g.restore();
+  }
+  // proyectil del esbirro hechicero: una calaverita con estela
+  function skullBolt(g, x, y, a, t) {
+    g.save(); g.translate(x, y);
+    for (let i = 4; i > 0; i--) { g.globalAlpha = 0.5 - i * 0.09; g.fillStyle = i % 2 ? "#b36bff" : "#8affb0"; g.beginPath(); g.arc(-Math.cos(a) * i * 3.4, -Math.sin(a) * i * 3.4 + Math.sin(t / 50 + i) * 1.2, 2.8 - i * 0.4, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.fillStyle = "#2a0e48"; g.beginPath(); g.arc(0, 0, 3.6, 0, 7); g.fill(); g.fillStyle = "#e6e0cc"; g.beginPath(); g.arc(0, -0.4, 2.4, 0, 7); g.fill(); g.fillRect(-1.2, 1, 2.4, 1.8);
+    g.fillStyle = "#6a1ac0"; g.fillRect(-1.6, -1, 1.2, 1.2); g.fillRect(0.5, -1, 1.2, 1.2); g.restore();
   }
 
   // cementerio: lapidas, cruces y niebla
@@ -198,5 +207,90 @@
     g.restore();
   }
 
-  window.ArcFx = { graveyard, tinted, ice, chill, flames, vines, eruption, basic, impact };
+  // cofre de mazmorra. kind: "chest" (madera), "gold" (tesoro), "royal" (del jefe); used = abierto
+  function chest(g, x, y, kind, used, t) {
+    const C = kind === "royal" ? ["#5a1a7a", "#8a3ac0", "#ffe27a"] : kind === "gold" ? ["#a86a10", "#e8a828", "#fff3a0"] : ["#5a3418", "#8a5628", "#c8a24a"];
+    g.save(); g.translate(Math.round(x), Math.round(y));
+    g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(0, 1, 11, 3.5, 0, 0, 7); g.fill();
+    const R = (c, a, b, w, h) => { g.fillStyle = c; g.fillRect(a, b, w, h); };
+    if (!used && kind !== "chest") { g.globalAlpha = 0.28 + 0.14 * Math.sin(t / 220); const gr = g.createRadialGradient(0, -6, 2, 0, -6, 22); gr.addColorStop(0, C[2]); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.beginPath(); g.arc(0, -6, 22, 0, 7); g.fill(); g.globalAlpha = 1; }
+    R("#140c08", -9, -10, 18, 11); R(C[0], -8, -9, 16, 9); R(C[1], -8, -9, 16, 3); R(C[2], -5, -9, 2, 9); R(C[2], 3, -9, 2, 9);
+    if (used) { R("#140c08", -9, -17, 18, 6); R(C[0], -8, -16, 16, 4); R("#0c0604", -7, -11, 14, 3); }
+    else { R("#140c08", -9, -15, 18, 6); R(C[1], -8, -14, 16, 4); R(C[2], -8, -11, 16, 1); R(C[2], -5, -14, 2, 5); R(C[2], 3, -14, 2, 5); R("#140c08", -2, -11, 4, 5); R(C[2], -1, -10, 2, 3);
+      const ph = (t / 1100 + x * 0.01) % 1; if (ph < 0.25) { const r = Math.sin(ph / 0.25 * Math.PI) * 3; R("#ffffff", -6 - r, -13, r * 2 + 1, 1); R("#ffffff", -6, -13 - r, 1, r * 2 + 1); } }
+    g.restore();
+  }
+  // el cofre que mordia: se devuelve como canvas para dibujarlo como cualquier monstruo
+  const mimics = {};
+  function mimic(fr, atk) {
+    const key = (fr ? 1 : 0) + (atk ? 2 : 0); if (mimics[key]) return mimics[key];
+    const c = document.createElement("canvas"); c.width = 28; c.height = 26; const g = c.getContext("2d"), R = (col, a, b, w, h) => { g.fillStyle = col; g.fillRect(a, b, w, h); };
+    const open = atk ? 8 : fr ? 5 : 3, top = 11 - open;
+    R("#140c08", 3, 13, 22, 12); R("#5a3418", 4, 14, 20, 10); R("#c8a24a", 7, 14, 2, 10); R("#c8a24a", 19, 14, 2, 10);
+    R("#2a0408", 4, 14 - open, 20, open); R("#e8485a", 10, 12, 9, 3);
+    R("#140c08", 3, top - 3, 22, 7); R("#8a5628", 4, top - 2, 20, 5); R("#c8a24a", 7, top - 2, 2, 5); R("#c8a24a", 19, top - 2, 2, 5);
+    for (let x = 5; x < 23; x += 4) { R("#fff8e8", x, top + 3, 2, 3); R("#fff8e8", x + 1, 11, 2, 3); }
+    R("#ffe03a", 9, top, 3, 2); R("#ffe03a", 17, top, 3, 2); R("#1a0804", 10, top, 1, 2); R("#1a0804", 18, top, 1, 2);
+    return (mimics[key] = c);
+  }
+  function altar(g, x, y, used, t) {
+    g.save(); g.translate(Math.round(x), Math.round(y)); const R = (c, a, b, w, h) => { g.fillStyle = c; g.fillRect(a, b, w, h); };
+    g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(0, 1, 13, 4, 0, 0, 7); g.fill();
+    R("#1a1626", -11, -5, 22, 7); R("#6a6486", -10, -4, 20, 5); R("#1a1626", -6, -15, 12, 11); R("#847ea4", -5, -14, 10, 10); R("#a8a2c8", -5, -14, 2, 10); R("#1a1626", -9, -19, 18, 5); R("#9a94bc", -8, -18, 16, 3);
+    if (!used) {
+      const bob = Math.sin(t / 300) * 2; g.globalAlpha = 0.4 + 0.2 * Math.sin(t / 200); const gr = g.createRadialGradient(0, -28 + bob, 1, 0, -28 + bob, 18); gr.addColorStop(0, "#b8f0ff"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.beginPath(); g.arc(0, -28 + bob, 18, 0, 7); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = "#6ad8ff"; g.beginPath(); g.moveTo(0, -37 + bob); g.lineTo(5, -28 + bob); g.lineTo(0, -21 + bob); g.lineTo(-5, -28 + bob); g.closePath(); g.fill(); R("#fff", -1, -33 + bob, 2, 5);
+    }
+    g.restore();
+  }
+  function portal(g, x, y, t) {                            // portal de regreso que deja el jefe
+    g.save(); g.translate(x, y - 16);
+    const gr = g.createRadialGradient(0, 0, 3, 0, 0, 30); gr.addColorStop(0, "rgba(220,200,255,.85)"); gr.addColorStop(1, "rgba(120,60,200,0)"); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, 26, 32, 0, 0, 7); g.fill();
+    g.fillStyle = "#160a2c"; g.beginPath(); g.ellipse(0, 0, 12, 18, 0, 0, 7); g.fill();
+    for (let i = 0; i < 4; i++) { g.strokeStyle = ["#b36bff", "#6ab4ff", "#ffffff", "#8affd0"][i]; g.lineWidth = 1.6; const a = t / (240 - i * 30) * (i % 2 ? -1 : 1); g.beginPath(); g.ellipse(0, 0, 12 - i * 2.4, 18 - i * 3.6, 0, a, a + 4); g.stroke(); }
+    for (let i = 0; i < 10; i++) { const ph = (t / 900 + i / 10) % 1, a = i * 2.4 + t / 700; g.globalAlpha = ph; g.fillStyle = "#e8d8ff"; g.fillRect(Math.cos(a) * 22 * (1 - ph), Math.sin(a) * 28 * (1 - ph), 1.6, 1.6); }
+    g.restore();
+  }
+
+  // muro de fuego: una fila de llamas entre dos puntos
+  function wall(g, x1, y1, x2, y2, left, t) {
+    const len = Math.hypot(x2 - x1, y2 - y1), n = Math.max(2, Math.round(len / 7)), up = Math.min(1, left / 0.6);
+    g.save(); g.strokeStyle = "rgba(60,16,4,.5)"; g.lineWidth = 7; g.lineCap = "round"; g.beginPath(); g.moveTo(x1, y1 + 8); g.lineTo(x2, y2 + 8); g.stroke(); g.globalAlpha = 0.93;
+    const pts = []; for (let i = 0; i <= n; i++) pts.push([x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n + 8, i]);
+    for (const [x, y, i] of pts.sort((a, b) => a[1] - b[1])) flame(g, x + Math.sin(i * 2.7) * 2, y, 3.6, (14 + hs(i, 51) * 9) * up, t, i);
+    g.restore();
+  }
+  // ventisca (hielo) o bosque sagrado (druida) sobre una zona
+  function storm(g, x, y, r, school, left, t) {
+    const al = Math.min(1, left / 0.6); g.save(); g.globalAlpha = al;
+    if (school === "hielo") {
+      const gr = g.createRadialGradient(x, y + 8, 4, x, y + 8, r); gr.addColorStop(0, "rgba(200,240,255,.34)"); gr.addColorStop(1, "rgba(90,170,255,.10)"); g.fillStyle = gr; g.beginPath(); g.arc(x, y + 8, r, 0, 7); g.fill();
+      for (let i = 0; i < Math.round(r * 1.1); i++) {
+        const a = t / (420 + (i % 5) * 60) + i * 2.4, rr = Math.sqrt(hs(i, 61)) * r, ph = (t / 700 + hs(i, 62)) % 1, px = x + Math.cos(a) * rr, py = y + 8 + Math.sin(a) * rr * 0.75 - (1 - ph) * 30;
+        g.globalAlpha = al * (0.4 + 0.6 * ph); g.fillStyle = i % 4 ? "#ffffff" : "#8fdcff"; g.fillRect(px, py, i % 7 ? 1.4 : 2.4, i % 7 ? 1.4 : 2.4);
+      }
+      g.globalAlpha = al * 0.6; g.strokeStyle = "#dff8ff"; g.lineWidth = 1; for (let i = 0; i < 3; i++) { const a = t / 260 + i * 2.1; g.beginPath(); g.ellipse(x, y + 4 - i * 6, r * (0.8 - i * 0.14), r * 0.3, 0, a, a + 2.2); g.stroke(); }
+    } else {
+      g.fillStyle = "rgba(90,200,70,.16)"; g.beginPath(); g.arc(x, y + 8, r, 0, 7); g.fill(); g.strokeStyle = "rgba(180,255,130,.8)"; g.lineWidth = 1; g.setLineDash([3, 4]); g.lineDashOffset = -t / 80; g.stroke(); g.setLineDash([]);
+      for (let i = 0; i < Math.round(r / 5); i++) {
+        const a = i * 2.4, rr = Math.sqrt((i + 0.5) / Math.round(r / 5)) * r * 0.92, px = x + Math.cos(a) * rr, py = y + 8 + Math.sin(a) * rr * 0.8, sway = Math.sin(t / 400 + i) * 1.2;
+        stroke3(g, [[px, py], [px + sway, py - 5]], 0.5); leaf(g, px + sway, py - 5, -2.4, 1.3); leaf(g, px + sway, py - 5, -0.7, 1.3);
+        if (i % 3 === 0) { g.fillStyle = i % 2 ? "#fff3a0" : "#ffb0d0"; g.fillRect(px + sway - 1, py - 8, 2.4, 2.4); }
+      }
+      for (let i = 0; i < 10; i++) { const ph = (t / 1500 + i / 10) % 1; g.globalAlpha = al * (1 - ph); g.fillStyle = "#e8ffc0"; g.fillRect(x + (hs(i, 63) - 0.5) * r * 1.5, y + 8 - ph * 30, 1.5, 1.5); }
+    }
+    g.restore();
+  }
+  // alas del fenix (detras del mago) y placas de hielo de la coraza
+  function phoenix(g, px, py, t) {
+    const flap = Math.sin(t / 160) * 3;
+    g.save(); for (const s of [-1, 1]) for (const [c, k] of [["rgba(232,48,12,.85)", 1], ["rgba(255,138,24,.9)", 0.72], ["rgba(255,228,90,.9)", 0.44]]) { g.fillStyle = c; g.beginPath(); g.moveTo(px + s * 3, py - 15); g.quadraticCurveTo(px + s * 14 * k, py - 34 * k - 6 - flap, px + s * 24 * k, py - 24 * k - 6 - flap); g.lineTo(px + s * 17 * k, py - 18); g.lineTo(px + s * 21 * k, py - 12); g.lineTo(px + s * 11 * k, py - 12); g.lineTo(px + s * 12 * k, py - 5); g.closePath(); g.fill(); } g.restore();
+  }
+  function frostArmor(g, px, py, t) {
+    g.save(); g.lineWidth = 0.8;
+    for (let i = 0; i < 6; i++) { const a = t / 600 + i * 1.047, x = px + Math.cos(a) * 13, y = py - 14 + Math.sin(a) * 5; g.globalAlpha = Math.sin(a) > 0 ? 0.95 : 0.55; poly(g, [[x, y - 5], [x + 3, y - 1], [x, y + 5], [x - 3, y - 1]], "rgba(170,232,255,.8)", "#e8fbff"); }
+    g.restore();
+  }
+
+  window.ArcFx = { wall, storm, phoenix, frostArmor, chest, mimic, altar, portal, graveyard, tinted, ice, chill, flames, vines, eruption, basic, impact, skullBolt };
 })();

@@ -106,7 +106,7 @@
     const top = window.ArcVoice && ArcVoice.speaking ? VOL_VOZ : VOL;
     if (track) player(track);
     for (const k in players) {
-      const a = players[k], goal = st.music && k === track && !document.hidden ? top : 0;
+      const a = players[k], goal = st.music && k === track && !document.hidden && !window.ArcIntroPlaying ? top : 0;
       if (goal > 0 && a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => {}); }
       const v = a.volume + Math.max(-0.025, Math.min(0.018, goal - a.volume)); a.volume = Math.max(0, Math.min(1, v));
       if (goal === 0 && a.volume < 0.005 && !a.paused) a.pause();
