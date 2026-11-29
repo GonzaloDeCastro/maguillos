@@ -1,5 +1,5 @@
 // El esbirro del mago oscuro: uno solo, que cambia con el rango (1 esqueleto, 2 guerrero, 3 hechicero, 4 segador).
-// y los demonios del invocador (d1..d4 y "dl", el señor demonio). ArcEsbirro.get(clave, cuadro, atacando) -> canvas mirando a la derecha, con .gw/.gh = tamaño en el juego.
+// y los ents del druida (e1..e4). Los demonios del invocador estan en demonios.js. ArcEsbirro.get(clave, cuadro, atacando) -> canvas mirando a la derecha, con .gw/.gh = tamaño en el juego.
 (function () {
   "use strict";
   const cache = {};
@@ -87,49 +87,6 @@
       } else arm(g, "#2e1650", 33, 31, 39, 39, 41, 36);
     }
   ];
-  // ---------- demonios ----------
-  const eyes = (g, x, y, c) => { R(g, c, x, y, 2, 2); R(g, c, x + 6, y, 2, 2); };
-  const horns = (g, x, y, k) => { for (const s of [-1, 1]) { P(g, "#2a1a14", [[x + s * 4, y], [x + s * (9 * k), y - 5 * k], [x + s * (8 * k), y - 13 * k], [x + s * (6 * k), y - 6 * k], [x + s * 1.5, y - 2]]); L(g, "#e8d8b0", x + s * (8 * k), y - 12 * k, x + s * (7.4 * k), y - 8 * k, 1.4); } };
-  const wing = (g, x, y, s, k, c1, c2, flap) => { P(g, c1, [[x, y], [x + s * 22 * k, y - 18 * k - flap], [x + s * 26 * k, y - 2 * k], [x + s * 20 * k, y - 5 * k], [x + s * 19 * k, y + 8 * k], [x + s * 12 * k, y + 2 * k], [x + s * 7 * k, y + 11 * k]]); L(g, c2, x, y, x + s * 22 * k, y - 18 * k - flap, 1.6); };
-  const DEMON = {
-    d1: (g, step, atk) => {                                 // diablillo alado
-      const f = step ? 6 : -2; wing(g, 24, 36, -1, 0.8, "#5a1030", "#c83a5a", f); wing(g, 34, 36, 1, 0.8, "#5a1030", "#c83a5a", f);
-      L(g, "#a8202a", 24, 50, 14, 60, 2.4); P(g, "#ffb030", [[14, 60], [9, 58], [12, 64]]);
-      E(g, "#c8303a", 29, 45, 8, 9); E(g, "#e8605a", 27, 42, 4, 4); for (const x of [26, 33]) { L(g, "#a8202a", x, 51, x + 1, 60, 3); R(g, "#2a1a14", x - 1, 60, 5, 2); }
-      E(g, "#c8303a", 29, 29, 10, 9); E(g, "#e8605a", 26, 25, 4, 3); horns(g, 29, 23, 0.8); eyes(g, 25, 28, "#fff35a"); R(g, "#2a0808", 25, 33, 10, 2); R(g, "#fff", 26, 33, 1, 2); R(g, "#fff", 33, 33, 1, 2);
-      L(g, "#a8202a", 34, 41, atk ? 46 : 41, atk ? 37 : 48, 3); if (atk) { E(g, "#ffb030", 49, 36, 5, 5); E(g, "#fff3a0", 49, 36, 2.4, 2.4); }
-    },
-    d2: (g, step, atk) => {                                 // sabueso infernal, en cuatro patas
-      const a = step ? 4 : -2;
-      for (const [x, d] of [[13, -a], [21, a], [33, -a], [41, a]]) { L(g, "#2a0e14", x, 50, x + d, 64, 4.4); R(g, "#ff8a2a", x + d - 2, 63, 6, 2); }
-      L(g, "#3a1018", 10, 45, 2, 34 + a, 3); P(g, "#ffb030", [[2, 34 + a], [0, 27 + a], [6, 33 + a]]);
-      E(g, "#3a1018", 25, 48, 18, 10); E(g, "#5a1a22", 24, 45, 13, 5);
-      for (let i = 0; i < 6; i++) P(g, i % 2 ? "#ff6a1a" : "#ffb030", [[11 + i * 5, 41], [13 + i * 5, 32 - (i % 2) * 3 - (step ? 2 : 0)], [16 + i * 5, 41]]);
-      E(g, "#3a1018", 44, 41, 9, 8); P(g, "#3a1018", [[46, 40], [56, 42], [55, 47], [45, 48]]); horns(g, 42, 36, 0.65); R(g, "#ffd24a", 45, 38, 3, 2); R(g, "#ffd24a", 50, 39, 2, 2);
-      if (atk) { P(g, "#ff6a1a", [[46, 47], [56, 52], [45, 53]]); R(g, "#fff", 48, 47, 1, 3); R(g, "#fff", 52, 46, 1, 3); } else { R(g, "#fff", 50, 46, 1, 3); }
-    },
-    d3: (g, step, atk) => {                                 // demonio guardian
-      const a = step ? 3 : 0;
-      wing(g, 20, 28, -1, 0.75, "#2a0e30", "#8a3a9a", a); wing(g, 38, 28, 1, 0.75, "#2a0e30", "#8a3a9a", a);
-      for (const [x, d] of [[23, -a], [35, a]]) { L(g, "#5a1a3a", x, 47, x + d, 64, 6); R(g, "#1a0a10", x + d - 4, 63, 9, 3); }
-      P(g, "#7a2448", [[16, 26], [42, 26], [37, 48], [21, 48]]); P(g, "#9a3a60", [[19, 28], [28, 28], [25, 44], [22, 44]]); P(g, "#c8a24a", [[21, 45], [37, 45], [34, 52], [29, 48], [24, 52]]);
-      E(g, "#4a3a54", 16, 28, 7, 5); E(g, "#4a3a54", 42, 28, 7, 5); R(g, "#ffb030", 28, 33, 2, 6);
-      E(g, "#7a2448", 29, 18, 9, 9); horns(g, 29, 12, 1); eyes(g, 25, 17, "#ffd24a"); R(g, "#1a0408", 25, 22, 9, 2);
-      L(g, "#7a2448", 42, 30, 47, atk ? 36 : 42, 5); L(g, "#7a2448", 17, 30, 11, 43, 5);
-      const hx = 47, hy = atk ? 36 : 42; L(g, "#2a1a14", hx - 2, hy + 8, atk ? 56 : 50, atk ? 24 : 12, 3); P(g, "#d8d4e4", atk ? [[52, 18], [56, 24], [56, 34], [50, 28]] : [[46, 8], [54, 8], [55, 20], [50, 15]]);
-    },
-    dl: (g, step, atk) => {                                 // señor demonio
-      const a = step ? 4 : 0;
-      wing(g, 19, 25, -1, 1, "#3a0810", "#ff5a2a", a); wing(g, 39, 25, 1, 1, "#3a0810", "#ff5a2a", a);
-      for (const [x, d] of [[22, -a], [37, a]]) { L(g, "#4a0e14", x, 46, x + d, 64, 7); R(g, "#ff8a2a", x + d - 4, 64, 10, 2); }
-      P(g, "#8a1a1e", [[13, 24], [45, 24], [39, 49], [19, 49]]); P(g, "#b8302a", [[17, 26], [28, 26], [24, 45], [21, 45]]); P(g, "#1a0a14", [[19, 46], [39, 46], [36, 58], [29, 50], [22, 58]]);
-      P(g, "#ffb030", [[29, 29], [34, 35], [29, 43], [24, 35]]); P(g, "#fff3a0", [[29, 32], [31, 35], [29, 39], [27, 35]]);
-      for (const [x, s] of [[13, -1], [45, 1]]) { E(g, "#2a1a24", x, 26, 8, 6); P(g, "#e8d8b0", [[x + s * 3, 21], [x + s * 9, 12], [x + s * 6, 24]]); }
-      E(g, "#8a1a1e", 29, 16, 10, 9); horns(g, 29, 11, 1.35); eyes(g, 25, 15, "#fff35a"); R(g, "#1a0408", 24, 20, 11, 3); R(g, "#fff", 26, 20, 1, 2); R(g, "#fff", 32, 20, 1, 2);
-      L(g, "#8a1a1e", 45, 28, 50, atk ? 34 : 42, 6); L(g, "#8a1a1e", 13, 28, 8, 43, 6);
-      if (atk) { E(g, "rgba(255,120,30,.7)", 50, 38, 9, 9); E(g, "#ffd24a", 50, 38, 4.4, 4.4); } else E(g, "#ff8a2a", 50, 44, 3.4, 3.4);
-    }
-  };
   // ---------- ents: arboles vivos ----------
   function ent(g, step, atk, tier) {
     const a = step ? 3 : 0, big = tier >= 3;
@@ -143,11 +100,11 @@
     leaves(29, 19, 14, 9); leaves(17, 24, 8, 6); leaves(42, 24, 8, 6); if (tier >= 2) leaves(29, 9, 9, 7); if (big) { leaves(13, 15, 7, 6); leaves(45, 15, 7, 6); }
     if (tier === 4) for (const [x, y] of [[20, 14], [36, 8], [44, 24], [14, 22], [30, 18]]) { E(g, "#ffd84a", x, y, 2, 2); E(g, "#fff3a0", x - 0.6, y - 0.6, 0.8, 0.8); }
   }
-  const SCALE = { e1: 0.34, e2: 0.44, e3: 0.54, e4: 0.64, s1: 0.4, s2: 0.44, s3: 0.45, s4: 0.5, d1: 0.34, d2: 0.46, d3: 0.52, d4: 0.6, dl: 0.78 };   // tamaño en el juego
+  const SCALE = { e1: 0.34, e2: 0.44, e3: 0.54, e4: 0.64, s1: 0.4, s2: 0.44, s3: 0.45, s4: 0.5 };   // tamaño en el juego
 
   function get(mk, fr, atk) {
     const t = SCALE[mk] ? mk : "s1", key = t + "|" + (fr ? 1 : 0) + (atk ? "a" : ""); if (cache[key]) return cache[key];
-    const raw = document.createElement("canvas"); raw.width = W; raw.height = H; if (t[0] === "e") ent(raw.getContext("2d"), fr, atk, +t[1]); else (t[0] === "s" ? ART[+t[1]] : DEMON[t === "d4" ? "d3" : t])(raw.getContext("2d"), fr, atk);
+    const raw = document.createElement("canvas"); raw.width = W; raw.height = H; if (t[0] === "e") ent(raw.getContext("2d"), fr, atk, +t[1]); else ART[+t[1]](raw.getContext("2d"), fr, atk);
     const out = ArcRender.finish(raw, "#140a1c", true);
     out.gw = Math.round(out.width * SCALE[t]); out.gh = Math.round(out.height * SCALE[t]);
     return (cache[key] = out);

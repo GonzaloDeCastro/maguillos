@@ -74,9 +74,10 @@
       let n = 0; const rl = () => { const r = this.rnd; const o = { s: Math.floor(r() * 6), f: Math.floor(r() * 3), e: Math.floor(r() * 6), hs: Math.floor(r() * 6), hc: Math.floor(r() * 8), b: Math.floor(r() * 3), h: Math.floor(r() * 3), x: r() < 0.6 ? 0 : Math.floor(r() * 5) }; o.g = (o.s + o.hs + o.hc) % 2; return o; };
       const L0 = me ? me.lvl : 1, near = () => clamp(L0 + Math.floor(this.rnd() * 5) - 2, 1, D.MAXLVL);
       const add = (school, team, waiting, lvl) => this.addPlayer({ name: BOT_NAMES[n++ % BOT_NAMES.length], school, lvl: lvl || 1, look: rl() }, { bot: true, team, waiting });
-      if (this.mode === "coop") { for (let i = 0; i < 5; i++) add(SCHOOL_KEYS[(i + 1) % 5], null, true, L0); for (let i = 0; i < 2; i++) add(SCHOOL_KEYS[(i * 2) % 5], null, false, near()); for (let i = 0; i < 4; i++) add(SCHOOL_KEYS[(i * 2 + 1) % 5], null, false, near()); }
-      else if (this.mode === "dm") for (let i = 0; i < 7; i++) add(SCHOOL_KEYS[i % 5], null, false);
-      else { const mine = me ? me.team : 0; for (let i = 0; i < 3; i++) add(SCHOOL_KEYS[(i + 1) % 5], mine, false); for (let i = 0; i < 4; i++) add(SCHOOL_KEYS[(i + 3) % 5], 1 - mine, false); }
+      const N = SCHOOL_KEYS.length, sk = i => SCHOOL_KEYS[i % N];
+      if (this.mode === "coop") { for (let i = 0; i < N; i++) add(sk(i + 1), null, true, L0); for (let i = 0; i < 2; i++) add(sk(i * 2), null, false, near()); for (let i = 0; i < 4; i++) add(sk(i * 2 + 1), null, false, near()); }
+      else if (this.mode === "dm") for (let i = 0; i < 7; i++) add(sk(i), null, false);
+      else { const mine = me ? me.team : 0; for (let i = 0; i < 3; i++) add(sk(i + 1), mine, false); for (let i = 0; i < 4; i++) add(sk(i + 3), 1 - mine, false); }
       if (this.mode === "coop") { const rnd = D.mulberry32(this.seed + 4041); for (const p of this.players.values()) if (p.isBot) this.outfit(p, rnd); }
       const rs = D.mulberry32(this.seed + 77); for (const p of this.players.values()) if (p.isBot && p.lvl >= D.SUB_LVL && D.SUBS[p.school]) { const k = Object.keys(D.SUBS[p.school]); p.sub = k[Math.floor(rs() * k.length)]; }
     }
@@ -584,6 +585,7 @@
       let victims = null, bodies = null;
       if (sp.kind === "revive") { victims = this.deadAllies(p, cx, cy, sp.radius + 10, sp.count); if (!victims.length) { this.sys(p, "No hay aliados caídos cerca del punto"); return; } }
       if (sp.kind === "revenant") { bodies = this.corpsesNear(p, cx, cy, 60, 9).filter(c => c.k && D.MOBS[c.k] && !D.MOBS[c.k].boss).slice(0, 1); if (!bodies.length) { this.sys(p, "No hay un monstruo caído cerca del punto"); return; } }
+      let first = null; if (sp.kind === "chain") { first = this.nearestFoe(p, cx, cy, 60) || this.nearestFoe(p, p.x, p.y - 8, sp.range); if (!first) { this.sys(p, "No hay un enemigo al alcance"); return; } }
       if (sp.kind === "raise") { bodies = this.corpsesNear(p, cx, cy, 60, sp.count); if (!bodies.length) { this.sys(p, "No hay cadáveres cerca del punto"); return; } }
       if (sp.charge && !fin) {                                // poder con tiempo de carga: el mago queda quieto y concentrándose
         p.mp -= sp.mana; p.cd[slot] = t + sp.cd * p.cdm + sp.charge; p.dir = facing(dx, dy); p.invUntil = Math.min(p.invUntil, t);
@@ -592,14 +594,14 @@
       }
       if (!fin) { p.mp -= sp.mana; p.cd[slot] = t + sp.cd * p.cdm; } p.dir = facing(dx, dy); p.castT = t; p.invUntil = Math.min(p.invUntil, t);
       this.ev({ t: "cast", n: sp.n, fin: fin ? 1 : 0, id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx, ty, z: p.z });
-      const mkProj = (ang) => { const c = Math.cos(ang), s2 = Math.sin(ang); this.proj.push({ id: this.idc++, o: p.id, z: p.z, x: p.x, y: p.y - 8, vx: (dx * c - dy * s2) * sp.speed, vy: (dx * s2 + dy * c) * sp.speed, r: sp.r, dmg: sp.dmg, fx: sp.fx, steal: sp.steal, splash: sp.splash, s: p.school, sl: slot, life: sp.range / sp.speed, born: t }); };
+      const mkProj = (ang) => { const c = Math.cos(ang), s2 = Math.sin(ang); this.proj.push({ id: this.idc++, o: p.id, z: p.z, x: p.x, y: p.y - 8, vx: (dx * c - dy * s2) * sp.speed, vy: (dx * s2 + dy * c) * sp.speed, r: sp.r, dmg: sp.dmg, fx: sp.fx, steal: sp.steal, splash: sp.splash, s: p.school, sl: slot, life: sp.range / sp.speed, born: t, jump: sp.jump }); };
       if (sp.kind === "proj") { const n = sp.shots || 1; for (let i = 0; i < n; i++) mkProj(n === 1 ? 0 : (i - (n - 1) / 2) * 0.2); }
       else if (sp.kind === "aoe_t") {
         const n = sp.meteors || 1;
         for (let i = 0; i < n; i++) { const a2 = this.rnd() * 6.283, rr = n > 1 ? (i === 0 ? 0 : (0.4 + this.rnd() * 0.6) * (sp.spread || 0)) : 0;
           this.zones.push({ o: p.id, z: p.z, x: cx + Math.cos(a2) * rr, y: cy - 8 + Math.sin(a2) * rr, r: sp.r, dmg: sp.dmg, fx: sp.fx, at: t + sp.delay + i * 0.22, t0: t, s: p.school, sl: slot }); }
       }
-      else if (sp.kind === "aoe_s") this.zones.push({ o: p.id, z: p.z, x: p.x, y: p.y - 8, r: sp.r, dmg: sp.dmg, fx: sp.fx, heal: sp.heal, at: t + (sp.delay || 0.1), t0: t, s: p.school, sl: slot });
+      else if (sp.kind === "aoe_s") this.zones.push({ push: sp.push, o: p.id, z: p.z, x: p.x, y: p.y - 8, r: sp.r, dmg: sp.dmg, fx: sp.fx, heal: sp.heal, at: t + (sp.delay || 0.1), t0: t, s: p.school, sl: slot });
       else if (sp.kind === "self") {
         const targets = [p].concat(this.allies(p, 56));                         // escudos y curas sobre uno mismo tambien alcanzan a los aliados cercanos
         for (const o of targets) {
@@ -639,6 +641,7 @@
         this.ev({ t: "dash", id: p.id, x: p.x, y: p.y - 8, x0, y0: y0 - 8, z: p.z, s: p.school });
       }
       else if (sp.kind === "wall") { const h = sp.len / 2; this.walls.push({ o: p.id, z: p.z, x1: cx - dy * h, y1: cy - 8 + dx * h, x2: cx + dy * h, y2: cy - 8 - dx * h, until: t + sp.dur, dps: sp.dps, nt: t + 0.15 }); }
+      else if (sp.kind === "chain") this.chain(p, first, p.x, p.y - 8, sp.dmg, sp.jumps, {});
       else if (sp.kind === "rebirth") { this.addFx(p, { phoenix: { dur: sp.dur, hp: sp.hp, dmg: sp.dmg } }, p.id); this.ev({ t: "glow", x: p.x, y: p.y - 8, s: p.school, z: p.z }); }
       else if (sp.kind === "storm") this.storms.push({ o: p.id, z: p.z, x: cx, y: cy - 8, r: sp.r, dmg: sp.dmg, fx: sp.fx, freeze: sp.freeze, until: t + sp.dur, nt: t + 0.2, n: 0, s: p.school });
       else if (sp.kind === "grove") {
@@ -686,6 +689,53 @@
       for (const o of [...this.players.values(), ...this.mobs.values()]) if (o !== skip && o !== src && this.canHit(o, src) && Math.hypot(o.x - x, o.y - 8 - y) <= r) { this.damage(o, dmg, src.id, {}); if (fx && !o.dead) this.addFx(o, fx, src.id); }
     }
 
+    // ---------- rayos que saltan, empujones y combos ----------
+    nearestFoe(src, x, y, r, skip) {
+      let best = null, bd = r;
+      for (const o of [...this.players.values(), ...this.mobs.values()]) if (o !== src && !(skip && skip.has(o)) && this.canHit(o, src)) { const d = Math.hypot(o.x - x, o.y - 8 - y); if (d <= bd) { bd = d; best = o; } }
+      return best;
+    }
+    chain(src, first, x0, y0, dmg, jumps, opt, seen) {      // golpea a "first" y salta al enemigo mas cercano, cada vez un poco mas debil
+      const done = seen || new Set(), pts = [[x0, y0]], z = src.z; let o = first, a = dmg;
+      for (let i = 0; o && i <= jumps; i++) {
+        done.add(o); const x = o.x, y = o.y - 8; pts.push([x, y]); this.damage(o, a, src.id, Object.assign({}, opt)); a *= 0.82;
+        o = this.nearestFoe(src, x, y, 75, done);
+      }
+      this.ev({ t: "chain", pts, x: x0, y: y0, z });
+    }
+    push(from, o, dist) {                                    // lo aleja de "from" sin atravesar paredes
+      if (o.dead || (o.type && D.MOBS[o.type].boss)) return;
+      const dx = o.x - from.x, dy = o.y - from.y, d = Math.hypot(dx, dy) || 1;
+      for (let i = 0; i < 8; i++) this.move(o, dx / d * dist / 8, dy / d * dist / 8, !o.school);
+    }
+    comboMark(src, tg) {                                     // tiene tg una marca de un ALIADO que mi escuela pueda rematar?
+      if (!src || !src.school || this.t < (tg.comboAt || 0)) return null;
+      for (const k in D.COMBOS) {
+        const c = D.COMBOS[k]; if (c.hit !== src.school) continue;
+        for (const f of tg.fx) {
+          if (f.until <= this.t || f.s !== c.mark) continue;
+          if (!(k === "choque" ? f.k === "root" || f.k === "slow" : k === "eclipse" ? f.k === "curse" : f.k === "root")) continue;
+          const helper = this.players.get(f.src);
+          if (helper && helper !== src && this.friendly(src, helper) && (this.mode !== "coop" || (src.party && src.party === helper.party))) return { k, helper };
+        }
+      }
+      return null;
+    }
+    combo(src, tg, m) {
+      const c = D.COMBOS[m.k], x = tg.x, y = tg.y - 8, base = 18 + src.lvl * 2.5, opt = { combo: true };
+      tg.comboAt = this.t + 5; tg.fx = tg.fx.filter(f => !(f.s === c.mark && (f.k === "root" || f.k === "slow" || f.k === "curse")));
+      const r = m.k === "choque" ? 46 : m.k === "eclipse" ? 54 : 24;
+      this.ev({ t: "combo", k: m.k, x, y, r, a: src.id, b: m.helper.id, z: tg.z });
+      if (m.k === "sobrecarga") {
+        const seen = new Set([tg]); if (!tg.dead) this.damage(tg, base, src.id, opt);
+        const next = this.nearestFoe(src, x, y, 85, seen);
+        if (next) { this.chain(src, next, x, y, base * 0.9, 2, opt, seen); for (const o of seen) if (o !== tg && !o.dead) this.addFx(o, { stun: { dur: 0.5 } }, src.id); }
+        return;
+      }
+      for (const o of [...this.players.values(), ...this.mobs.values()]) if (o !== src && this.canHit(o, src) && Math.hypot(o.x - x, o.y - 8 - y) <= r) this.damage(o, base * (m.k === "choque" ? 1.3 : 1), src.id, opt);
+      if (m.k === "eclipse") for (const o of [src].concat(this.allies(src, 150))) if (!o.dead) this.heal(o, 12 + src.lvl * 2);
+    }
+
     // ---------- efectos, dano y muertes ----------
     addFx(e, fx, src) {
       const caster = this.players.get(src), mob = !caster && this.mobs.get(src), msp = mob && D.specialOf(mob.type), school = caster ? caster.school : msp ? msp.s : null;
@@ -720,6 +770,7 @@
       if (isP && tg.type) { const md = D.MOBS[tg.type]; a *= (md.weak && md.weak[src.school]) || (md.resist && md.resist[src.school]) || 1; }
       a = Math.max(1, a);
       if (tg.shield > 0) { const ab = Math.min(tg.shield, a); tg.shield -= ab; a -= ab; if (tg.shield <= 0.01) tg.shield = 0; }
+      const mark = !opt.dot && !opt.combo ? this.comboMark(src, tg) : null;
       a = Math.round(a); tg.hp -= a; tg.lastHurt = this.t;
       this.ev({ t: "hit", x: tg.x, y: tg.y - 10, a, id: tg.id, dot: opt.dot ? 1 : 0, z: tg.z });
       if (isP && opt.steal && a > 0) this.heal(src, a * opt.steal);
@@ -731,6 +782,7 @@
         this.ev({ t: "rebirth", id: tg.id, x: tg.x, y: tg.y - 8, z: tg.z }); return a;
       }
       if (tg.hp <= 0) { if (tg.duel) { tg.hp = 1; this.finishDuel(this.duelOf(tg), this.own(src).id); } else this.kill(tg, srcId); }
+      if (mark) this.combo(src, tg, mark);
       return a;
     }
     addXp(p, amt) {
@@ -744,6 +796,10 @@
         this.ev({ t: "lvl", id: p.id, x: p.x, y: p.y - 10, l: p.lvl, n: p.name, z: p.z, ups });
       }
       if (p.lvl >= D.MAXLVL) p.xp = 0;
+    }
+    loseXp(p) {                                             // morir cuesta experiencia del nivel actual; nunca se baja de nivel
+      if (p.lvl >= D.MAXLVL) return; const loss = Math.min(p.xp, Math.round(D.xpNeed(p.lvl) * D.DEATH_XP)); if (loss <= 0) return;
+      p.xp -= loss; if (!p.isBot) this.ev({ t: "loot", to: p.id, text: "Caíste: -" + loss + " XP" });
     }
     dropGold(x, y, z, gold, owner) {                        // las monedas quedan en el suelo para quien mato al monstruo
       const a = this.rnd() * 6.283; let gx = x + Math.cos(a) * 7, gy = y + Math.sin(a) * 5; if (this.blocked(gx, gy, z)) { gx = x; gy = y; }
@@ -799,7 +855,7 @@
         else if (tg.isBot) tg.respawnAt = this.t + ([...this.players.values()].some(o => o.school === "luz" && !o.dead && o !== tg && o.z === tg.z && this.friendly(tg, o)) ? 22 : 6);
         else tg.respawnAt = 1e9;                                           // el jugador elige: revivir en casa o esperar a un mago de luz
         this.ev({ t: "die", x: tg.x, y: tg.y, id: tg.id, z: tg.z, ks: killer ? killer.school : null });
-        if (this.mode === "coop") { const loss = Math.floor(tg.gold * 0.1); tg.gold -= loss; if (killer && killer !== tg) killer.gold += loss; }
+        if (this.mode === "coop") { this.loseXp(tg); const loss = Math.floor(tg.gold * 0.1); tg.gold -= loss; if (killer && killer !== tg) killer.gold += loss; }
         if (killer && killer !== tg) {
           killer.kills++; killer.mk++; if (this.mode === "team" && this.match) this.match.scores[killer.team]++; this.addXp(killer, 15 + tg.lvl * 10);
           this.ev({ t: "msg", text: killer.name + " derrotó a " + tg.name, k: 1 });
@@ -872,6 +928,7 @@
           for (const p of this.players.values()) if (p.id !== q.o && this.canHit(p, src) && Math.hypot(p.x - q.x, p.y - 8 - q.y) < q.r + 6) { hit = p; break; }
           if (!hit && src.school) for (const m of this.mobs.values()) if (this.canHit(m, src) && Math.hypot(m.x - q.x, m.y - 8 - q.y) < q.r + 6) { hit = m; break; }
         }
+        if (hit && q.jump && src) { const seen = new Set([hit]), next = this.nearestFoe(src, q.x, q.y, 75, seen); if (next) this.chain(src, next, q.x, q.y, q.dmg * 0.5, q.jump - 1, {}, seen); }
         if (hit) { this.damage(hit, q.dmg, q.o, { steal: q.steal }); if (q.fx && !hit.dead) this.addFx(hit, q.fx, q.o); if (q.splash) this.splash(src, q.x, q.y, q.splash, q.dmg * 0.6, q.fx, hit); end = true; }
         if (end) { this.proj.splice(i, 1); this.ev({ t: "imp", x: q.x, y: q.y, s: q.s, h: hit ? 1 : 0, z: q.z, b: q.sl === 0 && this.players.has(q.o) ? 1 : 0, a: Math.atan2(q.vy, q.vx) }); }
       }
@@ -879,8 +936,8 @@
         const z = this.zones[i]; if (t < z.at) continue; this.zones.splice(i, 1);
         this.ev({ t: "zone", x: z.x, y: z.y, r: z.r, s: z.s, sl: z.sl, z: z.z });
         let total = 0; const src = this.players.get(z.o) || this.mobs.get(z.o); if (!src) continue;
-        for (const p of [...this.players.values()]) if (p.id !== z.o && this.canHit(p, src) && Math.hypot(p.x - z.x, p.y - 8 - z.y) <= z.r + 4) { total += this.damage(p, z.dmg, z.o); if (z.fx && !p.dead) this.addFx(p, z.fx, z.o); }
-        if (src.school) for (const m of [...this.mobs.values()]) if (this.canHit(m, src) && Math.hypot(m.x - z.x, m.y - 8 - z.y) <= z.r + 4) { total += this.damage(m, z.dmg, z.o); if (z.fx && !m.dead) this.addFx(m, z.fx, z.o); }
+        for (const p of [...this.players.values()]) if (p.id !== z.o && this.canHit(p, src) && Math.hypot(p.x - z.x, p.y - 8 - z.y) <= z.r + 4) { total += this.damage(p, z.dmg, z.o); if (z.fx && !p.dead) this.addFx(p, z.fx, z.o); if (z.push) this.push(src, p, z.push); }
+        if (src.school) for (const m of [...this.mobs.values()]) if (this.canHit(m, src) && Math.hypot(m.x - z.x, m.y - 8 - z.y) <= z.r + 4) { total += this.damage(m, z.dmg, z.o); if (z.fx && !m.dead) this.addFx(m, z.fx, z.o); if (z.push) this.push(src, m, z.push); }
         if (z.heal && src.school && !src.dead) this.heal(src, total * z.heal);
       }
       for (let i = this.drops.length - 1; i >= 0; i--) if (t > this.drops[i].until) this.drops.splice(i, 1);
@@ -989,7 +1046,7 @@
         if (dist > (m.ranged ? 85 : m.tier === 4 ? 19 : 13)) { gx = tg.x; gy = tg.y; }
         else if (t >= m.atk) {
           m.atk = t + (m.ranged ? 1.2 : 1); m.lastAtk = t;
-          if (m.ranged) this.proj.push({ id: this.idc++, o: o.id, z: m.z, x: m.x, y: m.y - 14, vx: dx / dist * 150, vy: (dy + 6) / dist * 150, r: 4, dmg: m.dmgv, s: "oscuridad", sl: 9, skull: 1, life: 0.9 });
+          if (m.ranged) this.proj.push({ id: this.idc++, o: o.id, z: m.z, x: m.x, y: m.y - 14, vx: dx / dist * 150, vy: (dy + 6) / dist * 150, r: 4, dmg: m.dmgv, s: o.school, sl: 9, skull: o.school === "oscuridad" ? 1 : 0, life: 0.9 });
           else { const hit = this.damage(tg, m.dmgv, o.id, {}); if (m.steal && hit > 0) this.heal(o, hit * m.steal); if (m.splash) { this.splash(o, tg.x, tg.y - 8, m.splash, m.dmgv * 0.6, null, tg); this.ev({ t: "aura", x: tg.x, y: tg.y - 8, r: m.splash, z: m.z }); } }
         }
       }
@@ -1038,7 +1095,7 @@
       if (b.sub && tgt && !inBase && t >= (ai.subAt || 0)) {
         ai.subAt = t + 1.5;
         for (const k of [2, 3]) { const s = sp[k]; if (t < b.cd[k] || b.mp < s.mana) continue;
-          if ((s.kind === "summon" && !this.minionsOf(b).some(m => !m.temp)) || s.kind === "gate" || (s.kind === "dash" && bd < 80) || (s.kind === "flurry" && bd < 40) || s.kind === "storm" || s.kind === "wall" || s.kind === "grove" || (s.kind === "cleave" && bd < 40) || (s.kind === "aoe_s" && bd < (s.r || 50)) || (s.thorns && bd < 40) || (s.kind === "rebirth" && b.hp < b.maxhp * 0.6) || (s.kind === "ward" && b.hp < b.maxhp * 0.6)) { this.cast(b, k, tgt.x, tgt.y - 8); break; } }
+          if ((s.kind === "summon" && !this.minionsOf(b).some(m => !m.temp)) || s.kind === "gate" || (s.kind === "chain" && bd < s.range) || (s.kind === "dash" && bd < 80) || (s.kind === "flurry" && bd < 40) || s.kind === "storm" || s.kind === "wall" || s.kind === "grove" || (s.kind === "cleave" && bd < 40) || (s.kind === "aoe_s" && bd < (s.r || 50)) || (s.thorns && bd < 40) || (s.kind === "rebirth" && b.hp < b.maxhp * 0.6) || (s.kind === "ward" && b.hp < b.maxhp * 0.6)) { this.cast(b, k, tgt.x, tgt.y - 8); break; } }
       }
       if (b.waiting && !pt) {                                    // espera en la base a que lo inviten a un grupo
         if (t > ai.wt) { const s = this.randSpot(true); ai.wx = s.x; ai.wy = s.y; ai.wt = t + 4 + this.rnd() * 6; }

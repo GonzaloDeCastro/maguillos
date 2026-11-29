@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Demonios</title>
+<body style="background:#3b6e2c;margin:0"><canvas id="c"></canvas>
+<script src="../client/demonios.js"></script>
+<script>
+// filas: un demonio; columnas: reposo (2), caminar (2), atacar (4). ?k=d3 muestra uno solo, ampliado
+const q = new URLSearchParams(location.search), keys = q.get("k") ? q.get("k").split(",") : ["d1", "d2", "d3", "d4", "dl"], K = +q.get("z") || 3;
+const poses = [{ t: 0 }, { t: 0, f: 0.5 }, { moving: 1, t: 0, f: 0.25 }, { moving: 1, t: 0, f: 0.75 }, { atk: 0.3 }, { atk: 0.5 }, { atk: 0.65 }];
+const cyc = { d1: [560, 520], d2: [1200, 540], d3: [1500, 760], d4: [1500, 780], dl: [1700, 900] };
+const c = document.getElementById("c"), g = c.getContext("2d");
+let W = 0, H = 0; const rows = keys.map(k => { const im = ArcDemon.get(k, { t: 0 }); const r = { k, w: im.gw, h: im.gh }; W = Math.max(W, im.gw); H += im.gh + 4; return r; });
+c.width = W * poses.length * K; c.height = H * K; g.imageSmoothingEnabled = false;
+let y = 0;
+for (const r of rows) { poses.forEach((p, i) => { const st = Object.assign({}, p, { t: (p.f || 0) * cyc[r.k][p.moving ? 1 : 0], id: 0 }); const im = ArcDemon.get(r.k, st); g.drawImage(im, i * W * K, y * K, im.gw * K, im.gh * K); }); y += r.h + 4; }
+document.title = "ok " + c.width + "x" + c.height;
+</script>

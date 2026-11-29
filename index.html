@@ -25,9 +25,9 @@
   #menuBody { width: min(760px, 94%); text-align: center; padding: 18px; margin: auto; }
   #menuBody h1 { margin: 0; letter-spacing: 6px; color: #ffe27a; font-size: 30px; } #menuBody h2 { margin: 4px 0 6px; color: #ffe27a; }
   #menuBody input { width: 100%; padding: 9px; font-size: 16px; background: #1a1230; color: #fff; border: 2px solid #5a4a7a; border-radius: 4px; text-align: center; margin: 8px 0; }
-  #schools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  #schools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
   .card { background: #1a1230; border: 2px solid #4a3a6a; border-radius: 6px; padding: 8px 6px; display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 12px; }
-  .card.sc { cursor: pointer; } .card.sc:hover { border-color: var(--c); } .card.sel { border-color: var(--c); box-shadow: 0 0 14px var(--c); background: #261a44; }
+  .card.sc { cursor: pointer; min-width: 0; padding-left: 2px; padding-right: 2px; } .card.sc b { font-size: .78em; } .card.sc:hover { border-color: var(--c); } .card.sel { border-color: var(--c); box-shadow: 0 0 14px var(--c); background: #261a44; }
   .card canvas { width: 64px; height: 96px; image-rendering: pixelated; } .card b { color: var(--c, #fff); font-size: 15px; } .card .sp { color: #cbbfe8; font-size: 11px; }
   .card.big { flex-direction: row; justify-content: center; gap: 16px; font-size: 16px; padding: 14px; }
   canvas#lbl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -103,7 +103,7 @@
   .opt { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 6px; margin: 3px 0; font-size: 12px; } .opt > span { color: #b8a8d8; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; } .chip { padding: 3px 8px; border: 1px solid #4a3a6a; border-radius: 12px; cursor: pointer; font-weight: normal; font-size: 12px; background: #1a1230; color: #d8d0f0; } .chip:hover { border-color: #ffe27a; } .chip.sel { background: #5a3aa0; border-color: #ffe27a; color: #fff; }
   .sw { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #3a2a4a; cursor: pointer; display: inline-block; } .sw:hover { border-color: #fff; } .sw.sel { border-color: #ffe27a; box-shadow: 0 0 6px #ffe27a; }
-  #schools { grid-template-columns: repeat(5, 1fr); }
+  #schools { grid-template-columns: repeat(6, 1fr); }
   .chars .del { width: auto !important; left: auto !important; }
   #tgt { position: absolute; right: 8px; top: 164px; width: 196px; background: rgba(16,10,30,.88); border: 2px solid #8a6ad0; border-radius: 6px; padding: 6px 8px; font-size: 12px; line-height: 1.45; pointer-events: none !important; }
   #tgt .bar.tb { height: 14px; margin: 4px 0 5px; } #tgt .bar.tb i { background: linear-gradient(180deg, #e05050, #902020); } #tgt .bar.tb span { top: 0; font-size: 11px; } #tgt small { font-size: 11px; }
@@ -265,7 +265,7 @@
   html.touch #menuBody { width: 98%; padding: 46px calc(8px + var(--sr)) 10px calc(8px + var(--sl)); } html.touch #menuBody h1 { font-size: 22px; letter-spacing: 3px; }
   html.touch #menuBody h2 { margin: 0 0 6px; font-size: 22px; } html.touch #menuBody input { margin: 2px 0 6px; padding: 10px; font-size: 16px; border-radius: 10px; }
   html.touch .go { font-size: 18px; padding: 12px; border-radius: 12px; } html.touch .ghost { font-size: 15px; padding: 10px; border-radius: 10px; }
-  html.touch #schools { grid-template-columns: repeat(5, 1fr); gap: 6px; } html.touch .card { padding: 6px 4px; font-size: 11px; border-radius: 10px; } html.touch .card canvas { width: 40px; height: 60px; } html.touch .card b { font-size: 13px; }
+  html.touch #schools { grid-template-columns: repeat(6, 1fr); gap: 4px; } html.touch .card { padding: 6px 4px; font-size: 11px; border-radius: 10px; } html.touch .card canvas { width: 40px; height: 60px; } html.touch .card b { font-size: 13px; }
   html.touch #cwrap { grid-template-columns: 140px 1fr; gap: 12px; margin: 4px 0; } html.touch #pvLook { width: 130px; height: 162px; }
   html.touch #cleft .dim { font-size: 11px !important; } html.touch #rndLook { margin-top: 0; }
   html.touch #cright h3 { margin: 8px 0 4px; font-size: 14px; }
@@ -354,7 +354,7 @@
   #creator .cprev .dim { font-size: .75em; } #creator #rndLook { width: 100%; margin: 0; padding: .5em; font-size: .9em; border-radius: .6em; }
   #creator #nm { flex: 0 0 auto; width: 100%; box-sizing: border-box; margin: 0; padding: .45em; font-size: 1.15em; border-radius: .5em; }
   #creator h3 { margin: 0; font-size: 1em; color: #ffe27a; } #creator h3 small { font-weight: 400; color: #9a8ac0; }
-  #creator #schools { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4em; }
+  #creator #schools { flex: 0 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .3em; }
   #creator .card.sc { padding: .3em .1em; gap: .1em; border-radius: .6em; font-size: .85em; min-width: 0; } #creator .card.sc canvas { width: 3.6em; height: 5.4em; max-width: 100%; object-fit: contain; } #creator .card.sc b { font-size: 1em; }
   #creator #schoolInfo { --c: #8a6ad0; flex: 1 1 0; min-height: 0; overflow: hidden; padding: .4em .6em; font-size: .85em; line-height: 1.3; color: #cbbfe8; background: rgba(26,18,48,.85); border: 2px solid var(--c); border-radius: .6em; } #creator #schoolInfo > b { color: var(--c); }
   #creator .pows { display: grid; grid-template-columns: 1fr 1fr; gap: .25em .5em; margin-top: .35em; } #creator .pows span { display: flex; align-items: center; gap: .35em; min-width: 0; white-space: nowrap; overflow: hidden; } #creator .pows img { width: 1.9em; height: 1.9em; image-rendering: pixelated; border-radius: .3em; }
@@ -428,6 +428,7 @@
   /* pausa chica: entra entera, con Musica y Sonido a la vista */
   html.touch #pauseBox .pbox { width: min(360px, 80%); padding: 6px 10px; gap: 4px; border-width: 2px; } html.touch #pauseBox h2 { font-size: 15px; } html.touch #pauseBox .pbox > button { padding: 6px; font-size: 13px; margin: 0; }
   html.touch #viewOpts { gap: 4px; margin: 0; font-size: 11px; } html.touch #viewOpts button { padding: 4px 9px; font-size: 11px; border-radius: 12px; } html.touch .pbox #audioBtns { margin: 0; gap: 4px; } html.touch .pbox #audioBtns button { padding: 5px 8px; font-size: 11px; }
+  #menu #schools { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; } #menu #schools .card.sc b { font-size: 11.5px; letter-spacing: -.3px; }
 </style>
 </head>
 <body>
@@ -483,32 +484,33 @@
   <div id="menu"><div id="menuBody"></div></div>
   <div id="audioBtns"><button id="aMus" title="Música (M)">♪ Música</button><button id="aSfx" title="Sonido (N)">🔊 Sonido</button><button id="aVox" title="Voces de los magos (B)">🗣 Voces</button><button id="aStyle" title="Cambiar el estilo de dibujo de los magos">✦ Estilo</button></div>
 </div>
-<script src="shared/data.js?v=20261129W"></script>
-<script src="shared/sim.js?v=20261129W"></script>
-<script src="client/audio.js?v=20261129W"></script>
-<script src="client/voces-lista.js?v=20261129W"></script>
-<script src="client/voces.js?v=20261129W"></script>
-<script src="client/mages.js?v=20261129W"></script>
-<script src="client/chibi.js?v=20261129W"></script>
-<script src="client/pixelmago.js?v=20261129W"></script>
-<script src="client/itemart.js?v=20261129W"></script>
-<script src="client/render.js?v=20261129W"></script>
-<script src="client/monsters.js?v=20261129W"></script>
-<script src="client/formas.js?v=20261129W"></script>
-<script src="client/fx.js?v=20261129W"></script>
-<script src="client/esbirros.js?v=20261129W"></script>
-<script src="client/paneles.js?v=20261129W"></script>
-<script src="client/mercader.js?v=20261129W"></script>
-<script src="client/icons.js?v=20261129W"></script>
-<script src="client/mago.js?v=20261129W"></script>
-<script src="client/worldmap.js?v=20261129W"></script>
-<script src="client/duel.js?v=20261129W"></script>
-<script src="client/roster.js?v=20261129W"></script>
-<script src="client/scenery.js?v=20261129W"></script>
-<script src="client/social.js?v=20261129W"></script>
-<script src="client/net.js?v=20261129W"></script>
-<script src="client/game.js?v=20261129W"></script>
-<script src="client/touch.js?v=20261129W"></script>
-<script src="client/intro.js?v=20261129W"></script>
+<script src="shared/data.js?v=20261130B"></script>
+<script src="shared/sim.js?v=20261130B"></script>
+<script src="client/audio.js?v=20261130B"></script>
+<script src="client/voces-lista.js?v=20261130B"></script>
+<script src="client/voces.js?v=20261130B"></script>
+<script src="client/mages.js?v=20261130B"></script>
+<script src="client/chibi.js?v=20261130B"></script>
+<script src="client/pixelmago.js?v=20261130B"></script>
+<script src="client/itemart.js?v=20261130B"></script>
+<script src="client/render.js?v=20261130B"></script>
+<script src="client/monsters.js?v=20261130B"></script>
+<script src="client/formas.js?v=20261130B"></script>
+<script src="client/fx.js?v=20261130B"></script>
+<script src="client/esbirros.js?v=20261130B"></script>
+<script src="client/demonios.js?v=20261130B"></script>
+<script src="client/paneles.js?v=20261130B"></script>
+<script src="client/mercader.js?v=20261130B"></script>
+<script src="client/icons.js?v=20261130B"></script>
+<script src="client/mago.js?v=20261130B"></script>
+<script src="client/worldmap.js?v=20261130B"></script>
+<script src="client/duel.js?v=20261130B"></script>
+<script src="client/roster.js?v=20261130B"></script>
+<script src="client/scenery.js?v=20261130B"></script>
+<script src="client/social.js?v=20261130B"></script>
+<script src="client/net.js?v=20261130B"></script>
+<script src="client/game.js?v=20261130B"></script>
+<script src="client/touch.js?v=20261130B"></script>
+<script src="client/intro.js?v=20261130B"></script>
 </body>
 </html>

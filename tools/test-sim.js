@@ -10,7 +10,7 @@ const outside = (w, p) => { const s = w.randSpot(false); p.x = s.x; p.y = s.y; p
 console.log("\n== Cooperativo ==");
 let w = new World(1337, { mode: "coop" }); const me = w.addPlayer({ name: "Prueba", school: "fuego" }); w.populate(me);
 const bots = [...w.players.values()].filter(p => p.isBot); const waitingAtStart = bots.filter(b => b.waiting);
-ok(w.mobs.size > 30 && bots.length === 11, "mundo con monstruos y " + bots.length + " magos bot");
+ok(w.mobs.size > 30 && bots.length === 12, "mundo con monstruos y " + bots.length + " magos bot");
 ok(w.inBase(me.x, me.y, 0), "el jugador nace en la base");
 w.command(me.id, { t: "cast", slot: 0, tx: me.x + 50, ty: me.y }); w.step(TICK);
 ok(w.proj.length === 0, "no se ataca dentro de la base");
@@ -24,7 +24,7 @@ for (const sc of Object.keys(D.SCHOOLS)) { const p = w.addPlayer({ name: "T" + s
 const portal = w.map.portal; me.x = portal.x + 8; me.y = portal.y; me.invUntil = 0; me.z = 0;
 w.command(me.id, { t: "use" }); ok(me.z === 0, "sin grupo no se entra a la mazmorra");
 const wait = waitingAtStart;
-ok(wait.length === 5 && new Set(wait.map(b => b.school)).size === 5, "5 magos de escuelas distintas esperan en la base");
+ok(wait.length === 6 && new Set(wait.map(b => b.school)).size === 6, "6 magos de escuelas distintas esperan en la base");
 const spot = (p) => { p.x = portal.x + 10 + Math.random() * 12; p.y = portal.y + (Math.random() - 0.5) * 20; p.dead = false; p.hp = p.maxhp; };
 const same = wait.filter(b => b.school === me.school || true);
 // sin grupo no se entra; con 2 magos (aunque sean de la misma escuela) si
@@ -273,7 +273,7 @@ console.log("\n== Oro y Bless ==");
   ok(pows.slice(1, 8).every((v, i) => v > pows[i]), "cada nivel suma poder");
   ok(D.visOf(me.equip, "fuego", 10).wm.p === 7 && D.itemName(me.equip.weapon).endsWith("+7"), "el +7 se ve en el aspecto y en el nombre");
   const prof = w.exportProfile(me.id), w2 = new World(9, { mode: "coop" }), again = w2.addPlayer(prof); ok(again.bless === 1 && again.equip.weapon.plus === 7 && again.pow === me.pow, "los Bless y las mejoras se guardan");
-  const C = require("../client/chibi.js"); ok(Object.keys(D.SCHOOLS).every(k => C.AURA[k]) && new Set(Object.values(C.AURA).map(String)).size === 5, "cada escuela tiene su propio brillo");
+  const C = require("../client/chibi.js"); ok(Object.keys(D.SCHOOLS).every(k => C.AURA[k]) && new Set(Object.values(C.AURA).map(String)).size === 6, "cada escuela tiene su propio brillo");
 }
 console.log("\n== Oro en el suelo y poderes raros ==");
 {
@@ -336,6 +336,7 @@ console.log("== Cementerio y venta ==");
 {
   const w = new World(9, { mode: "coop" }), me = w.addPlayer({ name: "Alma", school: "fuego", lvl: 8 });
   const s = w.randSpot(false); me.x = s.x; me.y = s.y; me.invUntil = 0; w.damage(me, 9999, "x", {});
+  { const need = D.xpNeed(me.lvl), x0 = me.xp, l0 = me.lvl; me.xp = need - 1; w.loseXp(me); ok(me.xp === need - 1 - Math.round(need * D.DEATH_XP) && me.lvl === l0, "al morir se pierde experiencia"); me.xp = 1; w.loseXp(me); ok(me.xp === 0 && me.lvl === l0, "morir nunca baja de nivel"); me.xp = x0; }
   const bx = me.x, by = me.y; w.command(me.id, { t: "release" });
   ok(me.dead && me.ghost && Math.hypot(me.x - bx, me.y - by) > 100 && w.gravesOf(0).length >= 2, "el espiritu aparece en un cementerio, lejos del cuerpo");
   w.command(me.id, { t: "reclaim" }); ok(me.dead, "lejos del cuerpo no revive");
@@ -402,7 +403,7 @@ console.log("== Subclases: fuego, hielo y druida ==");
   const mk = (school, sub) => { const p = w.addPlayer({ name: "p" + n, school, sub, lvl: 20 }); const m = w.maps[0], x = 30 + n * 7; n++; for (let y = 8; y < 20; y++) for (let k = x - 4; k < x + 8; k++) m.t[y * m.w + k] = 0; p.x = x * 16; p.y = 14 * 16; p.invUntil = 0; return p; };
   const go = (p, slot, dx, secs) => { p.mp = p.maxmp; p.cd[slot] = 0; w.command(p.id, { t: "cast", slot, tx: p.x + dx, ty: p.y - 8 }); for (let i = 0; i < (secs || 2) * 30; i++) w.step(1 / 30); };
   const foe = (p, dx) => { for (const [id] of [...w.mobs]) { const o = w.mobs.get(id); if (!o.owner && Math.hypot(o.x - p.x, o.y - p.y) < 200) w.mobs.delete(id); } const m = w.addMob("ogro", p.x + dx, p.y, 0); m.maxhp = m.hp = 99999; return m; };
-  ok(Object.keys(D.SCHOOLS).every(s => Object.keys(D.SUBS[s]).length === 2), "las 5 escuelas tienen 2 subclases");
+  ok(Object.keys(D.SCHOOLS).every(s => Object.keys(D.SUBS[s]).length === 2), "las 6 escuelas tienen 2 subclases");
   ok(Object.keys(D.SCHOOLS).every(s => Object.keys(D.SUBS[s]).every(k => [1, 10, 30].every(l => D.spellsFor(s, l, k).every(sp => sp && sp.n && sp.kind && sp.desc)))), "todos los poderes de subclase estan completos");
   let p = mk("fuego", "piromante"), f = foe(p, 70); p.invUntil = 1e9; go(p, 3, 70); ok(f.hp < 99999 && w.walls.length > 0 || f.hp < 99999, "piromante: el muro de fuego quema");
   p = mk("fuego", "fenix"); f = foe(p, 60); let x0 = p.x; p.invUntil = 1e9; go(p, 2, 90); ok(p.x > x0 + 40 && f.hp < 99999, "fenix: las alas avanzan y queman");
@@ -414,5 +415,27 @@ console.log("== Subclases: fuego, hielo y druida ==");
   p = mk("druida", "cambiaformas"); f = foe(p, 30); p.invUntil = 1e9; p.form = 2; p.formUntil = w.t + 30; go(p, 2, 30, 0.5); ok(f.hp < 99999 && f.fx.some(e => e.k === "stun") && p.form === 2, "cambiaformas: ruge tambien en forma animal");
   p = mk("druida", "bosque"); f = foe(p, 50); p.invUntil = 1e9; go(p, 2, 20, 2); const e = w.minionsOf(p)[0]; ok(e && e.mk === "e3" && f.tgt === e.id, "bosque: el ent atrae al monstruo");
   f.x = p.x + 80; f.y = p.y; p.hp = 20; p.x += 0; go(p, 3, 0, 3); ok(p.hp > 20, "bosque: el claro sagrado cura");
+}
+console.log("== Tormenta y combos ==");
+{
+  const w = new World(9, { mode: "coop" }); let n = 0;
+  const mk = (school, sub) => { const p = w.addPlayer({ name: "c" + n, school, sub, lvl: 20 }); const m = w.maps[0], x = 30 + (n % 6) * 9, ty = 14 + Math.floor(n / 6) * 16; n++; for (let y = ty - 6; y < ty + 6; y++) for (let k = x - 5; k < x + 12; k++) m.t[y * m.w + k] = 0; p.x = x * 16; p.y = ty * 16; p.invUntil = 0; return p; };
+  const clear = p => { for (const [id, o] of [...w.mobs]) if (!o.owner && Math.hypot(o.x - p.x, o.y - p.y) < 260) w.mobs.delete(id); };
+  const dummy = (x, y) => { const m = w.addMob("ogro", x, y, 0); m.maxhp = m.hp = 99999; return m; };
+  const go = (p, slot, dx, secs) => { p.mp = p.maxmp; p.cd[slot] = 0; w.command(p.id, { t: "cast", slot, tx: p.x + dx, ty: p.y - 8 }); for (let i = 0; i < (secs || 1.5) * 30; i++) w.step(1 / 30); };
+  const combos = () => w.events.filter(e => e.t === "combo").map(e => e.k);
+  let p = mk("tormenta"); clear(p); let a = dummy(p.x + 60, p.y), b = dummy(p.x + 100, p.y); p.invUntil = 1e9; go(p, 0, 60); ok(a.hp < 99999 && b.hp < 99999, "chispa: salta a un segundo enemigo");
+  clear(p); a = dummy(p.x + 24, p.y); let d0 = a.x - p.x; w.zones.push({ push: 48, o: p.id, z: 0, x: p.x, y: p.y - 8, r: 66, dmg: 1, at: w.t, s: "tormenta", sl: 1 }); w.step(1 / 30); ok(a.x - p.x > d0 + 20, "onda de trueno: empuja");
+  p = mk("tormenta", "tempestario"); clear(p); const row = [60, 100, 140].map(dx => dummy(p.x + dx, p.y)); p.invUntil = 1e9; go(p, 2, 60, 0.2); ok(row.every(m => m.hp < 99999), "tempestario: el rayo en cadena salta entre tres");
+  clear(p); a = dummy(p.x + 70, p.y); go(p, 3, 70, 3.2); ok(a.hp < 99999, "tempestario: la tormenta electrica pega");
+  p = mk("tormenta", "trueno"); clear(p); p.invUntil = 1e9; go(p, 2, 20, 0.2); const bird = w.minionsOf(p)[0]; ok(bird && bird.mk === "t3" && bird.ranged, "invocador del trueno: llama al ave");
+  for (const [mark, slot, hit, key] of [["hielo", 0, "fuego", "choque"], ["oscuridad", 1, "luz", "eclipse"], ["druida", 1, "tormenta", "sobrecarga"]]) {
+    const one = mk(mark), two = mk(hit); two.x = one.x; two.y = one.y; clear(one); const m = dummy(one.x + 60, one.y), near = dummy(one.x + 60, one.y + 20);
+    const prep = () => { m.fx = []; m.comboAt = 0; one.mp = one.maxmp; one.cd[slot] = 0; one.invUntil = two.invUntil = 1e9; w.command(one.id, { t: "cast", slot, tx: m.x, ty: m.y - 8 }); if (one.charge) for (let i = 0; i < 40; i++) w.step(1 / 30); for (let i = 0; i < 20; i++) w.step(1 / 30); };
+    prep(); const before = combos().length; w.damage(m, 10, two.id, {}); ok(combos().length === before, key + ": sin grupo no hay combo");
+    const pid = "t" + key; w.parties.set(pid, { id: pid, leader: one.id, members: [one.id, two.id] }); one.party = two.party = pid;
+    prep(); const h = m.hp, hn = near.hp; w.damage(m, 10, two.id, {}); ok(combos().slice(-1)[0] === key && h - m.hp > 40 && near.hp < hn, key + ": en grupo estalla y alcanza al de al lado");
+    const c = combos().length; w.damage(m, 10, two.id, {}); ok(combos().length === c, key + ": consume la marca");
+  }
 }
 console.log(fails ? "\nHAY " + fails + " FALLOS" : "\nTODO BIEN");

@@ -17,6 +17,7 @@ VOCES = {
     "oscuridad": {"tono": 0.74, "ritmo": 0.86, "temblor": (4.2, 0.18), "extra": "bass=g=4,aecho=0.8:0.65:90|160:0.30|0.18"},
     "luz":       {"tono": 1.00, "ritmo": 0.90, "temblor": (5.0, 0.22), "extra": "lowpass=f=6500,aecho=0.8:0.55:60:0.20"},
     "druida":    {"tono": 0.83, "ritmo": 0.93, "temblor": (7.5, 0.28), "extra": "tremolo=f=28:d=0.35,lowpass=f=4800"},
+    "tormenta":  {"tono": 0.88, "ritmo": 1.04, "temblor": (8.0, 0.14), "extra": "acompressor=threshold=0.09:ratio=3:makeup=2,aecho=0.8:0.6:55|120:0.24|0.12"},
 }
 
 

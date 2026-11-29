@@ -40,7 +40,8 @@
     hielo: { robe: "#3f7fd0", hat: "#5a9ae0", trim: "#eaf6ff", belt: "#24457c", boot: "#dbe9f6", stf: "#a6c8e6", glow: "#7fd8ff" },
     oscuridad: { robe: "#43206a", hat: "#33185a", trim: "#b36bff", belt: "#150a22", boot: "#1c0e2c", stf: "#3a2050", glow: "#e060ff" },
     luz: { robe: "#f1ece0", hat: "#ffe27a", trim: "#f0c040", belt: "#e8b838", boot: "#d8c890", stf: "#e8c25a", glow: "#fff6c0" },
-    druida: { robe: "#4a8a38", hat: "#4aa040", trim: "#c8e890", belt: "#6a4420", boot: "#8a6a3a", stf: "#6a4a2a", glow: "#8aff60" }
+    druida: { robe: "#4a8a38", hat: "#4aa040", trim: "#c8e890", belt: "#6a4420", boot: "#8a6a3a", stf: "#6a4a2a", glow: "#8aff60" },
+    tormenta: { robe: "#34479c", hat: "#2c3880", trim: "#ffe23a", belt: "#1c2458", boot: "#1c2458", stf: "#4a5a9a", glow: "#fff27a" }
   };
   function pal(school, v) {
     const b = BASE[school], robe = v.b || b.robe, hat = v.h || b.hat, stf = v.w || b.stf;

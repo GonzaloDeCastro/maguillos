@@ -163,6 +163,12 @@
       const L = Math.min(dist + 4, 60), gr = g.createLinearGradient(-L, 0, 0, 0); gr.addColorStop(0, "rgba(255,226,122,0)"); gr.addColorStop(0.5, "rgba(255,236,140,.9)"); gr.addColorStop(1, "#ffffff");
       g.globalAlpha = 0.3; line(gr, 4.5, [[-L, 0], [0, 0]]); g.globalAlpha = 1; line(gr, 1.6, [[-L, 0], [0, 0]]); line("#fffbe0", 0.6, [[-L * 0.45, 0], [0, 0]]);
       g.rotate(t / 110); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); shape("#fff6c0", [[0, -0.9], [6, 0], [0, 0.9]]); } g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill();
+    } else if (school === "tormenta") {                    // chispa quebrada que se redibuja
+      const L = Math.min(dist + 4, 34), pts = [], n = Math.floor(t / 45);
+      for (let i = 0; i <= 6; i++) pts.push([-L * (1 - i / 6), i === 0 || i === 6 ? 0 : (hs(i + n * 7, 41) - 0.5) * 7]);
+      g.globalAlpha = 0.35; line("#5a86ff", 4.5, pts); g.globalAlpha = 1; line("#fff27a", 1.7, pts); line("#ffffff", 0.7, pts);
+      line("#9ab8ff", 0.6, [pts[3], [pts[3][0] - 5, pts[3][1] + (n % 2 ? 5 : -5)]]);
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, 1.9, 0, 7); g.fill(); spark("#fff27a", 0, 0, 4);
     } else if (school === "druida") {                      // latigo fino con espinitas
       const L = Math.min(dist + 4, 52), pts = [];
       for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([-L * (1 - u), Math.sin(u * 7 - t / 50) * 3.2 * Math.sin(Math.PI * u)]); }
@@ -181,6 +187,7 @@
     else if (school === "hielo") for (let i = 0; i < 6; i++) ray(i % 2 ? "#ffffff" : "#8fdcff", i * 1.047, r * 0.3, r * 1.15, 0.9);
     else if (school === "oscuridad") for (const s of [-0.6, 0.6]) { g.save(); g.rotate(a + s); g.strokeStyle = s > 0 ? "#c890ff" : "#8affb0"; g.lineWidth = 1.1; g.beginPath(); g.arc(-r * 0.5, 0, r, -0.9, 0.9); g.stroke(); g.restore(); }
     else if (school === "luz") for (let i = 0; i < 4; i++) ray("#fff6a0", i * Math.PI / 2, 0, r * 1.4, 1.2 * (1 - k) + 0.3);
+    else if (school === "tormenta") for (let i = 0; i < 5; i++) { const an = i * 1.257 + k, m = r * 0.7; ray("#fff27a", an, 1, m, 1.2); ray("#9ab8ff", an + 0.35, m, r * 1.35, 0.7); }
     else { g.rotate(a); for (let i = 0; i < 3; i++) leaf(g, Math.cos(i * 2.1) * r * 0.8, Math.sin(i * 2.1) * r * 0.8, i * 2.1, 1.5); ray("#a8ec6a", -0.5, 1, r, 0.9); ray("#a8ec6a", 0.5, 1, r, 0.9); }
     g.restore();
   }
@@ -260,7 +267,16 @@
     for (const [x, y, i] of pts.sort((a, b) => a[1] - b[1])) flame(g, x + Math.sin(i * 2.7) * 2, y, 3.6, (14 + hs(i, 51) * 9) * up, t, i);
     g.restore();
   }
-  // ventisca (hielo) o bosque sagrado (druida) sobre una zona
+  // rayo quebrado entre dos puntos; cambia de forma cada 50 ms
+  function bolt(g, x0, y0, x1, y1, t, w, seed) {
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1, n = Math.max(3, Math.round(len / 11)), nx = -(y1 - y0) / len, ny = (x1 - x0) / len, f = Math.floor(t / 50) + (seed || 0) * 17, pts = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, d = i === 0 || i === n ? 0 : (hs(i + f * 13, 71) - 0.5) * Math.min(12, 4 + len * 0.1); pts.push([x0 + (x1 - x0) * u + nx * d, y0 + (y1 - y0) * u + ny * d]); }
+    g.save(); g.lineCap = "round"; g.lineJoin = "round";
+    for (const [c, k] of [["rgba(90,134,255,.4)", 3.6], ["#fff27a", 1.5], ["#ffffff", 0.6]]) { g.strokeStyle = c; g.lineWidth = (w || 1.2) * k; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); }
+    const m = pts[Math.floor(n / 2)]; g.strokeStyle = "#9ab8ff"; g.lineWidth = (w || 1.2) * 0.7; g.beginPath(); g.moveTo(m[0], m[1]); g.lineTo(m[0] + nx * 9 + (hs(f, 72) - 0.5) * 8, m[1] + ny * 9 + 5); g.stroke();
+    g.restore();
+  }
+  // ventisca (hielo), bosque sagrado (druida) o tormenta electrica sobre una zona
   function storm(g, x, y, r, school, left, t) {
     const al = Math.min(1, left / 0.6); g.save(); g.globalAlpha = al;
     if (school === "hielo") {
@@ -270,6 +286,11 @@
         g.globalAlpha = al * (0.4 + 0.6 * ph); g.fillStyle = i % 4 ? "#ffffff" : "#8fdcff"; g.fillRect(px, py, i % 7 ? 1.4 : 2.4, i % 7 ? 1.4 : 2.4);
       }
       g.globalAlpha = al * 0.6; g.strokeStyle = "#dff8ff"; g.lineWidth = 1; for (let i = 0; i < 3; i++) { const a = t / 260 + i * 2.1; g.beginPath(); g.ellipse(x, y + 4 - i * 6, r * (0.8 - i * 0.14), r * 0.3, 0, a, a + 2.2); g.stroke(); }
+    } else if (school === "tormenta") {
+      g.fillStyle = "rgba(60,80,200,.18)"; g.beginPath(); g.arc(x, y + 8, r, 0, 7); g.fill(); g.strokeStyle = "rgba(154,184,255,.8)"; g.lineWidth = 1; g.setLineDash([4, 3]); g.lineDashOffset = -t / 40; g.stroke(); g.setLineDash([]);
+      const top = y - 62, beat = Math.floor(t / 170);
+      for (let i = 0; i < 3; i++) if ((beat + i) % 3 !== 2) { const a = hs(beat + i * 5, 73) * 6.28, d = Math.sqrt(hs(beat + i * 5, 74)) * r * 0.9, bx = x + Math.cos(a) * d, by = y + 8 + Math.sin(a) * d * 0.7; bolt(g, bx + (hs(beat, 75 + i) - 0.5) * 16, top, bx, by, t, 1, i); g.fillStyle = "rgba(255,242,122,.55)"; g.beginPath(); g.ellipse(bx, by, 7, 3, 0, 0, 7); g.fill(); }
+      for (let i = 0; i < 9; i++) { const u = (i + 0.5) / 9 - 0.5, cx = x + u * r * 1.8 + Math.sin(t / 600 + i) * 3, cy = top - 2 + (i % 2) * 5, rr = r * 0.22 + (i % 3) * 3; g.fillStyle = "rgba(42,42,70,.8)"; g.beginPath(); g.ellipse(cx, cy, rr, rr * 0.55, 0, 0, 7); g.fill(); g.fillStyle = "rgba(122,122,170,.55)"; g.beginPath(); g.ellipse(cx - 2, cy - 3, rr * 0.6, rr * 0.25, 0, 0, 7); g.fill(); }
     } else {
       g.fillStyle = "rgba(90,200,70,.16)"; g.beginPath(); g.arc(x, y + 8, r, 0, 7); g.fill(); g.strokeStyle = "rgba(180,255,130,.8)"; g.lineWidth = 1; g.setLineDash([3, 4]); g.lineDashOffset = -t / 80; g.stroke(); g.setLineDash([]);
       for (let i = 0; i < Math.round(r / 5); i++) {
@@ -292,5 +313,5 @@
     g.restore();
   }
 
-  window.ArcFx = { wall, storm, phoenix, frostArmor, chest, mimic, altar, portal, graveyard, tinted, ice, chill, flames, vines, eruption, basic, impact, skullBolt };
+  window.ArcFx = { bolt, wall, storm, phoenix, frostArmor, chest, mimic, altar, portal, graveyard, tinted, ice, chill, flames, vines, eruption, basic, impact, skullBolt };
 })();

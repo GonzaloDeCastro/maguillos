@@ -352,7 +352,8 @@
     hielo: { body: [[0, 1]], weapon: [[3, 3], [0, 2]], ring: [[0, 3], [1, 0]] },
     oscuridad: { body: [[3, 1]], weapon: [[3, 2]], ring: [[3, 0]] },
     luz: { body: [[2, 3]], weapon: [[1, 2]], ring: [[0, 0], [1, 0]] },
-    druida: { body: [[1, 1]], weapon: [[2, 2]], ring: [[2, 0]] }
+    druida: { body: [[1, 1]], weapon: [[2, 2]], ring: [[2, 0]] },
+    tormenta: { body: [[0, 1]], weapon: [[1, 2]], ring: [[1, 0]] }
   };
   function itemIcon(slot, color, rarC, school, ci) {
     const rar = rarC === "#d070ff" ? 2 : rarC === "#6ec8ff" ? 1 : 0, alts = ITEM_SPR[school] && ITEM_SPR[school][slot], v = alts ? ((ci | 0) % alts.length + alts.length) % alts.length : 0;

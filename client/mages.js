@@ -19,7 +19,8 @@
     hielo:     { skin: "#f8dcc8", hair: "#9fc2ec", iris: "#2a8ae8", robe: "#4a8ad8", trim: "#ffffff", belt: "#2a4a80", hat: "#6aa8e8", boots: "#e8f4ff", rod: "#e8f4ff" },
     oscuridad: { skin: "#d8b8c8", hair: "#241638", iris: "#e060ff", robe: "#3a1a58", trim: "#b36bff", belt: "#150a22", hat: "#2a1244", boots: "#150a22", rod: "#4a2070" },
     luz:       { skin: "#fbe0c4", hair: "#f4d878", iris: "#e8a820", robe: "#f4f0e4", trim: "#f0c040", belt: "#e8b838", hat: "#ffe27a", boots: "#d8c890", rod: "#e8c25a" },
-    druida:    { skin: "#e8c498", hair: "#7a4a24", iris: "#4aa040", robe: "#4a8a38", trim: "#c8e890", belt: "#6a4420", hat: "#4aa040", boots: "#8a6a3a", rod: "#6a4a2a" }
+    druida:    { skin: "#e8c498", hair: "#7a4a24", iris: "#4aa040", robe: "#4a8a38", trim: "#c8e890", belt: "#6a4420", hat: "#4aa040", boots: "#8a6a3a", rod: "#6a4a2a" },
+    tormenta:  { skin: "#f0d0b0", hair: "#dfe6ff", iris: "#3a7aff", robe: "#34479c", trim: "#ffe23a", belt: "#1c2458", hat: "#2c3880", boots: "#1c2458", rod: "#4a5a9a" }
   };
 
   // ---------- cuerpo ----------
@@ -88,6 +89,10 @@
       R(g, sh(rod, -35), hx, 11 - up, 2, 28 + up); R(g, sh(rod, 45), hx, 11 - up, 1, 28 + up); R(g, "#fff6c0", hx - 1, hy - 1, 4, 1);
       Poly(g, "#f0c040", [[hx + 1, 1 - up], [hx + 2.6, 6 - up], [hx + 7, 7 - up], [hx + 2.6, 8.4 - up], [hx + 1, 13 - up], [hx - 0.6, 8.4 - up], [hx - 5, 7 - up], [hx - 0.6, 6 - up]]);
       El(g, "#fffbe0", hx + 1, 7 - up, 2, 2); R(g, "#fff", hx + 1, 6 - up, 1, 1); if (cast || fr) { R(g, "#fff", hx + 5, 2 - up, 1, 1); R(g, "#fff", hx - 3, 11 - up, 1, 1); } if (cast) { R(g, "#fffbe0", hx + 1, -2 - up, 1, 2); R(g, "#fffbe0", hx - 7, 4 - up, 1, 1); R(g, "#fffbe0", hx + 9, 4 - up, 1, 1); }
+    } else if (school === "tormenta") {                                            // baculo con rayo y orbe
+      R(g, sh(rod, -35), hx, 11 - up, 2, 28 + up); R(g, sh(rod, 45), hx, 11 - up, 1, 28 + up);
+      El(g, "#22307a", hx + 1, 7 - up, 4, 4); El(g, "#5a86ff", hx + 1, 7 - up, 3, 3); Poly(g, "#fff27a", [[hx + 3, 2 - up], [hx - 1, 8 - up], [hx + 1, 8 - up], [hx - 1, 13 - up], [hx + 4, 6 - up], [hx + 2, 6 - up]]);
+      R(g, "#fff", hx + (fr ? 5 : -3), 4 - up, 1, 1); if (cast) { R(g, "#fff27a", hx + 5, -1 - up, 1, 3); R(g, "#fff", hx - 3, 1 - up, 1, 3); }
     } else {                                                                       // druida: baston nudoso con brote
       R(g, sh(rod, -35), hx, 11 - up, 2, 28 + up); R(g, rod, hx, 11 - up, 1, 28 + up); R(g, sh(rod, -35), hx + 1, 6 - up, 2, 6); R(g, rod, hx + 1, 6 - up, 1, 6); R(g, sh(rod, -35), hx - 1, 18, 1, 2); R(g, rod, hx + 2, 22, 1, 2);
       Poly(g, sh(rod, -35), [[hx + 1, 6 - up], [hx - 2, 2 - up], [hx - 1, 1 - up], [hx + 2, 4 - up]]); Poly(g, sh(rod, -35), [[hx + 2, 6 - up], [hx + 6, 2 - up], [hx + 5, 1 - up], [hx + 2, 4 - up]]);
@@ -114,6 +119,10 @@
     } else if (school === "luz") {                                                 // aureola y diadema con gema
       El(g, "#f0c040", 12, 3.2, 4.8, 1.7); g.save(); g.globalCompositeOperation = "destination-out"; El(g, "#000", 12, 3.4, 3.4, 0.8); g.restore(); R(g, "#fffbe0", 8.4, 2, 2, 1);
       const cc = v.h || "#ffd84a"; R(g, cc, 7.4, 7.2, 9.2, 1); R(g, sh(cc, -40), 7.4, 8.2, 9.2, 0.8); if (!back) { R(g, "#ff6a8a", cx - 0.4, 6.4, 1.6, 2.6); R(g, "#ffd0d8", cx, 6.4, 0.8, 1); }
+    } else if (school === "tormenta") {                                            // sombrero alto con un rayo en la punta
+      Poly(g, Dk, [[cx - 4.6, 7.4], [cx + 4.6, 7.4], [cx + 1.6, 1.6], [cx - 1.6, 2]]); Poly(g, hat, [[cx - 4.2, 7.2], [cx + 4.2, 7.2], [cx + 1.2, 2], [cx - 1.2, 2.4]]);
+      El(g, Dk, cx, 7.6, 7.6, 1.8); El(g, hat, cx, 7.2, 7.2, 1.4); R(g, P.trim, cx - 4, 5.8, 8, 1);
+      Poly(g, "#fff27a", [[cx + 3, -1], [cx - 1, 2.6], [cx + 1, 2.6], [cx - 1, 5.4], [cx + 4, 1.6], [cx + 2, 1.6]]);
     } else {                                                                       // corona de hojas con astas
       const lf = v.h || "#4aa040"; for (const [x, y, c] of [[7.6, 7.6, lf], [9.4, 6, sh(lf, 35)], [11.6, 5.4, lf], [13.8, 5.4, sh(lf, 35)], [15.8, 6.6, lf], [17.2, 8, sh(lf, 35)]]) { El(g, sh(c, -30), x, y + 0.6, 1.8, 1.2); El(g, c, x, y, 1.6, 1.1); }
       if (!back) { El(g, "#ffe27a", cx, 6.2, 1.1, 1.1); R(g, "#fff", cx, 5.6, 1, 1); }
@@ -140,6 +149,9 @@
       R(g, tr, 11.4, 16, 1.4, 21); R(g, "#fffbe0", 11.4, 16, 0.7, 21); R(g, tr, 5.4, 36, 13, 1); R(g, tr, 9, 15.4, 6, 1);
       if (!back) { El(g, "#f0c040", cx, 19.6, 2.1, 2.1); El(g, "#fff6c0", cx, 19.6, 1.2, 1.2); R(g, "#f0c040", cx - 0.4, 16.6, 1, 1); R(g, "#f0c040", cx - 3.2, 19.4, 1, 1); R(g, "#f0c040", cx + 2.4, 19.4, 1, 1); }
       R(g, P.belt, 8, 23, 8, 1.6); R(g, "#fff6c0", 8, 23, 8, 0.6); R(g, tr, cx + 2, 24, 1.6, 8); El(g, tr, 7.6, 16, 1.8, 1.1); El(g, tr, 16.4, 16, 1.8, 1.1);
+    } else if (school === "tormenta") {
+      R(g, tr, 9, 15.4, 6, 1); if (!back) Poly(g, tr, [[cx + 1, 16.6], [cx - 2, 20.6], [cx, 20.6], [cx - 1, 23], [cx + 2.4, 19], [cx + 0.4, 19]]);
+      R(g, P.belt, 8, 23, 8, 1.6); R(g, tr, cx - 1, 22.8, 2.4, 2); for (let x = 5.5; x < 19; x += 2.4) R(g, tr, x, 36 - (Math.round(x) + f1) % 2, 1.4, 1.4);
     } else {
       for (const [x, y] of [[9, 18], [13, 20], [10, 26], [15, 28], [7.6, 31], [12, 33]]) { R(g, "#8ad060", x, y, 2, 1); R(g, "#2a5a24", x + 1, y + 1, 1, 1); }
       El(g, "#3a7a2a", 7, 16.4, 2.6, 1.6); El(g, "#74b850", 7, 16, 2.3, 1.2); if (!side) { El(g, "#3a7a2a", 17, 16.4, 2.6, 1.6); El(g, "#74b850", 17, 16, 2.3, 1.2); }

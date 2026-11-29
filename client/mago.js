@@ -8,18 +8,20 @@
   const OPEN = {
     fuego: ["¡Escuchá!", "¡Mirá!", "Vamos, vamos…", "¡Ja!"], hielo: ["Con calma.", "Analicemos.", "Mmm.", "Pensémoslo."],
     oscuridad: ["Heh…", "Interesante…", "Escuchá bien…", "Te lo susurro:"], luz: ["Con gusto.", "Claro, amigo.", "Te cuento:", "Mirá:"],
-    druida: ["La naturaleza me dice…", "Respirá hondo.", "Mmm, fijate:", "Te explico:"]
+    druida: ["La naturaleza me dice…", "Respirá hondo.", "Mmm, fijate:", "Te explico:"],
+    tormenta: ["¡Rápido!", "Se siente en el aire…", "Ojo con esto:", "¡Chispas!"]
   };
   const say = (school, text, chance) => (Math.random() < (chance === undefined ? 0.55 : chance) ? pick(OPEN[school] || [""]) + " " : "") + text;
   const sp = (y, i) => (y.sp && y.sp[i] ? y.sp[i].n : "mi poder " + (i + 1));
 
   // ---------- consejos espontaneos (el mago habla en primera persona) ----------
   const TIPS = {
-    fuego: ["Soy frágil, así que prefiero lanzar llamaradas y retroceder mientras el enemigo se quema.", "La Nova ígnea es para cuando me rodean; no la gastes contra uno solo.", "El Meteoro tarda en caer: apuntalo un poco adelante de un enemigo que camina hacia nosotros.", "Activá mi Armadura de brasas ANTES de pelear: absorbe daño y, desde el rango 3, quema a los que se acercan.", "Mi fuego casi no daña a los elementales de fuego, pero destroza a los de hielo y a los espíritus de raíz.", "Cuidá mi maná: la bola de fuego es barata, el meteoro no."],
-    hielo: ["Primero ralentizo con la Lanza de hielo y después nos alejamos: un enemigo lento no nos alcanza.", "La Prisión de hielo inmoviliza: usala para escapar o para pelear de a uno.", "Pongamos la Escarcha en el camino por donde vienen: frena a varios a la vez.", "La Barrera helada se usa antes de quedar casi muerto, no después.", "Los elementales de fuego sufren muchísimo con mi hielo; los de hielo ni lo sienten."],
-    oscuridad: ["Mi Hoz de sombras me devuelve vida: peleo mejor de cerca que huyendo.", "Lanzo la Maldición antes de los golpes fuertes: así el enemigo recibe más daño de todos.", "Levantar muertos necesita cadáveres: primero matamos, después convoco. Mi esbirro distrae mientras lanzo.", "Drenar almas rinde cuando nos rodean varios: me cura según el daño.", "Las sombras resisten mi magia: que peleen mi esbirro y un aliado de luz."],
-    luz: ["Prefiero curar antes de estar al límite: Curación sobre mí o sobre un aliado cercano.", "El Destello aturde a todos alrededor: nos da un respiro cuando nos rodean.", "En grupo soy lo más valioso: cuidá mi maná para curar y revivir.", "Las sombras sufren muchísimo mi luz: dejame el trabajo contra ellas.", "La Resurrección revive caídos: me conviene quedarme cerca del grupo."],
-    druida: ["Raíces y Látigo de espinas: inmovilizo y enveneno, gano por desgaste.", "En forma animal soy rápido y resistente, pero no puedo lanzar hechizos mientras tanto.", "Mi Regeneración rinde más antes de pelear que en medio del combate.", "Los espíritus de raíz resisten mi magia: mejor que los queme un aliado de fuego.", "Con los rangos altos, mi Regeneración también cura a los aliados."]
+    fuego: ["Soy frágil, así que prefiero lanzar llamaradas y retroceder mientras el enemigo se quema.", "La Nova ígnea es para cuando me rodean; no la gastes contra uno solo.", "Si un mago de hielo del grupo frena al enemigo, mi golpe provoca un Choque térmico.", "El Meteoro tarda en caer: apuntalo un poco adelante de un enemigo que camina hacia nosotros.", "Activá mi Armadura de brasas ANTES de pelear: absorbe daño y, desde el rango 3, quema a los que se acercan.", "Mi fuego casi no daña a los elementales de fuego, pero destroza a los de hielo y a los espíritus de raíz.", "Cuidá mi maná: la bola de fuego es barata, el meteoro no."],
+    hielo: ["Primero ralentizo con la Lanza de hielo y después nos alejamos: un enemigo lento no nos alcanza.", "La Prisión de hielo inmoviliza: usala para escapar o para pelear de a uno.", "Pongamos la Escarcha en el camino por donde vienen: frena a varios a la vez.", "La Barrera helada se usa antes de quedar casi muerto, no después.", "En grupo con un mago de fuego: yo freno o congelo y su golpe provoca un Choque térmico.", "Los elementales de fuego sufren muchísimo con mi hielo; los de hielo ni lo sienten."],
+    oscuridad: ["Mi Hoz de sombras me devuelve vida: peleo mejor de cerca que huyendo.", "Si hay un mago de luz en el grupo, maldigo primero y su golpe provoca un Eclipse.", "Lanzo la Maldición antes de los golpes fuertes: así el enemigo recibe más daño de todos.", "Levantar muertos necesita cadáveres: primero matamos, después convoco. Mi esbirro distrae mientras lanzo.", "Drenar almas rinde cuando nos rodean varios: me cura según el daño.", "Las sombras resisten mi magia: que peleen mi esbirro y un aliado de luz."],
+    luz: ["Prefiero curar antes de estar al límite: Curación sobre mí o sobre un aliado cercano.", "Si un mago oscuro del grupo maldice, mi golpe provoca un Eclipse que daña y nos cura.", "El Destello aturde a todos alrededor: nos da un respiro cuando nos rodean.", "En grupo soy lo más valioso: cuidá mi maná para curar y revivir.", "Las sombras sufren muchísimo mi luz: dejame el trabajo contra ellas.", "La Resurrección revive caídos: me conviene quedarme cerca del grupo."],
+    druida: ["Raíces y Látigo de espinas: inmovilizo y enveneno, gano por desgaste.", "En forma animal soy rápido y resistente, pero no puedo lanzar hechizos mientras tanto.", "Mi Regeneración rinde más antes de pelear que en medio del combate.", "Los espíritus de raíz resisten mi magia: mejor que los queme un aliado de fuego.", "Con los rangos altos, mi Regeneración también cura a los aliados.", "Si estamos en grupo con un mago de Tormenta, atrapo con Raíces y él remata: Sobrecarga."],
+    tormenta: ["Pego y me muevo: Chispa a distancia y Paso del rayo si se acercan demasiado.", "La Onda de trueno empuja a los que nos rodean y nos da aire.", "El Relámpago tarda un instante: apuntalo donde van a estar.", "Si un druida del grupo atrapa con Raíces, mi golpe provoca una Sobrecarga que salta a los cercanos.", "Soy rápido pero frágil: no me dejes quieto en el medio."]
   };
   const GEN = ["Fijate en el nivel de cada monstruo: verde es fácil, amarillo parejo, naranja difícil y rojo con calavera es peligroso.", "Si pasás el mouse sobre un monstruo te digo cuántos golpes necesito para matarlo y cuántos aguanto.", "Pasá el mouse sobre mis poderes para ver qué hacen y a qué nivel mejoran.", "Los objetos raros y épicos dan más estadísticas: abrí la mochila con I.", "En la base nadie puede atacarnos: volvamos a recuperarnos cuando esté mal.", "La mazmorra necesita un grupo de al menos dos magos: armalo con G.", "No peleemos contra varios monstruos a la vez: atraigamos de a uno.", "Si querés saber qué pienso, apretá T y preguntame."];
   const ARENA = ["Moverme es mi mejor defensa: no me dejes quieto lanzando hechizos.", "Cuidá mi maná: sin él soy un blanco fácil.", "Elijamos un solo rival y terminémoslo antes de pasar al siguiente.", "Los magos con poca vida suelen huir: rematá con mi hechizo más rápido."];
@@ -29,14 +31,16 @@
     hielo: "Vengo de las cumbres heladas. Me gusta pensar antes de actuar: controlar la distancia y el ritmo del combate es mi forma de ganar.",
     oscuridad: "Estudié lo que otros temen. No soy malvado, solo práctico: la muerte también puede servir de aliada. Y sí, me divierte que me subestimen.",
     luz: "Serví en un templo antes de salir a viajar. Quiero proteger a quienes me rodean; sanar y revivir es mi razón de ser.",
-    druida: "Aprendí de los bosques: todo vuelve a empezar. Prefiero el desgaste y la paciencia; si hace falta, me convierto en bestia."
+    druida: "Aprendí de los bosques: todo vuelve a empezar. Prefiero el desgaste y la paciencia; si hace falta, me convierto en bestia.",
+    tormenta: "Nací en una torre donde caían todos los rayos. Aprendí a no quedarme quieto: golpeo, salto y vuelvo a golpear."
   };
   const COMBO = {
     fuego: "Abro con Llamarada para quemar, uso Nova ígnea si nos rodean y suelto el Meteoro (carga 1,3 s: quedo quieto) cuando el enemigo está frenado o lejos. La Armadura de brasas va antes de pelear.",
     hielo: "Lanza de hielo para ralentizar, Prisión de hielo para frenar al más peligroso, Escarcha (carga 1 s) en el camino de varios y Barrera helada cuando baja mi vida.",
     oscuridad: "Maldición primero, Hoz de sombras para recuperar vida, levanto mi esbirro de un caído y uso Drenar almas (carga 1 s) cuando estoy rodeado.",
     luz: "Rayo sagrado para dañar, Curación a tiempo, Destello para aturdir cuando nos rodean y Resurrección (carga 1,5 s) para levantar compañeros caídos.",
-    druida: "Raíces para inmovilizar, Látigo de espinas para envenenar de lejos, Regeneración antes de pelear y Forma animal (carga 0,9 s) para combatir cuerpo a cuerpo."
+    druida: "Raíces para inmovilizar, Látigo de espinas para envenenar de lejos, Regeneración antes de pelear y Forma animal (carga 0,9 s) para combatir cuerpo a cuerpo.",
+    tormenta: "Chispa para castigar de lejos, Onda de trueno cuando nos rodean, Relámpago (carga 0,8 s) sobre el más peligroso y Paso del rayo para escapar o entrar."
   };
   const MOBTIP = {
     escorpion: "Pinzas y aguijón: no lo dejemos acercarse. El hielo lo frena mucho.", arana_arena: "Rápida como todas las arañas: inmovilizala.", momia: "Lenta y dura: el fuego prende las vendas.", murcielago: "Rapidísimo y frágil: pegale antes de que llegue.", golem: "Una pared de piedra: mantené distancia, la naturaleza lo resquebraja.",
@@ -58,7 +62,7 @@
     t = hp > 0.85 ? "Me siento entero" : hp > 0.55 ? "Estoy bien, aunque con algunos rasguños" : hp > 0.3 ? "Estoy herido, no me exijas demasiado" : "¡Estoy muy mal, casi no aguanto otro golpe!";
     t += " (" + y.hp + "/" + y.maxhp + " de vida). ";
     t += mp > 0.6 ? "De maná ando sobrado." : mp > 0.25 ? "Me queda un poco de maná." : "Casi sin maná: necesito descansar un momento.";
-    if (hp < 0.35) t += " Te pido que nos alejemos y usemos " + sp(y, s === "luz" ? 1 : s === "druida" ? 2 : s === "fuego" ? 3 : s === "hielo" ? 3 : 0) + " o volvamos a la base.";
+    if (hp < 0.35) t += " Te pido que nos alejemos y usemos " + sp(y, s === "luz" ? 1 : s === "druida" ? 2 : s === "fuego" ? 3 : s === "hielo" ? 3 : s === "tormenta" ? 3 : 0) + " o volvamos a la base.";
     return say(s, t);
   }
   const score = it => { let v = 0; const st = ArcData.itemStats(it); for (const k in st) v += st[k] * ({ pow: 2.2, hp: 0.25, mp: 0.25, def: 1.6, spd: 1 }[k] || 1); return v; };
@@ -76,7 +80,7 @@
   function plan(c) {
     const y = c.y, s = y.school, hp = y.hp / y.maxhp, mp = y.mp / y.maxmp, out = [];
     if (y.dead) return "Primero necesito que me revivas: elegí revivir en casa o esperá a un mago de luz.";
-    if (hp < 0.35) out.push("Antes que nada: estoy muy herido. Alejémonos y curémonos con " + sp(y, s === "luz" ? 1 : s === "druida" ? 2 : 3) + ", o volvamos a la base.");
+    if (hp < 0.35) out.push("Antes que nada: estoy muy herido. Alejémonos y " + (s === "tormenta" ? "escapemos con " : "curémonos con ") + sp(y, s === "luz" ? 1 : s === "druida" ? 2 : 3) + ", o volvamos a la base.");
     else if (mp < 0.2) out.push("Estoy casi sin maná: descansemos unos segundos antes de seguir.");
     else if (c.mode !== "coop") out.push("En la arena: no me quedes quieto, elegí un rival y terminalo antes de pasar al siguiente.");
     else if (c.z === 1) out.push("Sigamos al grupo, cuidemos el maná y miremos las debilidades de cada elemental.");

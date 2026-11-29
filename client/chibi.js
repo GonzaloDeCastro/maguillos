@@ -27,7 +27,9 @@
     // luz: cabeza descubierta con aureola, pelo y una banda de sol
     luz: ["......mmmm", ".....m....m", "......mmmm", "", ".....HHHHHH", "....HHHHHHHH", "...HHHHHHHHHH", "...HHHHHHHHHH", "...HmmmmmmmmH", "...HHeeeeeeHH"],
     // druida: capucha de musgo con astas de ciervo y hojitas
-    druida: ["", ".k.k........k.k", "..kk........kk", "...k........k", "....kbbbbbbk", "....bbmbbbbb", "....bbbbbbmb", "....bxxxxxxb", "....bxxxxxxb", "....beeeeeeb"]
+    druida: ["", ".k.k........k.k", "..kk........kk", "...k........k", "....kbbbbbbk", "....bbmbbbbb", "....bbbbbbmb", "....bxxxxxxb", "....bxxxxxxb", "....beeeeeeb"],
+    // tormenta: sombrero alto cuya punta es un rayo
+    tormenta: ["..........mm", ".........mm", "........mmmm", "..........mm", ".....bbbbmm", "....bbbbbm", "....bbmbbbbb", "...kkkkykkkk", "..bbbbbbbbbbbb", ".bbbbeeeeeebbb"]
   };
   const HOOD = { hielo: "m", oscuridad: "b", druida: "b" };       // tela que enmarca la cara (capuchas ajustadas a la cabeza)
   // ---- cuerpo (filas 10 a 22 de la propuesta 3). w = pelo/barba, g = ojo ----
@@ -43,6 +45,7 @@
     oscuridad: { hat: "#2e2640", robe: "#2e2640", gem: "#d8d8c8", m: "#e4e0cc", y: "#6aff6a", extra: [[4, 20, "#150a22"], [6, 20, "#150a22"], [8, 20, "#150a22"], [10, 20, "#150a22"], [3, 19, "#150a22"], [10, 19, "#150a22"], [4, 17, "#5a4a78"], [7, 16, "#5a4a78"], [10, 17, "#5a4a78"], [14, 10, "#e4e0cc"], [15, 10, "#e4e0cc"], [14, 11, "#1c1428"], [15, 11, "#1c1428"], [15, 9, "#2aaa40"], [14, 9, "#6aff6a"], [15, 8, "#8aff8a"], [14, 8, "#2aaa40"], [2, 8, "#8a6ac8"], [13, 5, "#6aff6a"], [1, 5, "#5a4a78"]] },
     luz: { hat: "#d8b840", robe: "#f1ece0", out: "#b09a5a", gem: "#ffffff", m: "#f0b020", y: "#fff6c0", extra: [...hem("#f0b020"), [6, 15, "#f0b020"], [10, 15, "#f0b020"], [8, 17, "#f0b020"], [8, 18, "#f0b020"], [8, 19, "#f0b020"], [14, 9, "#f0b020"], [15, 9, "#f0b020"], [13, 10, "#f0b020"], [14, 10, "#ffffff"], [15, 10, "#fffbe0"], [16, 10, "#f0b020"], [13, 11, "#f0b020"], [14, 11, "#fffbe0"], [15, 11, "#ffffff"], [16, 11, "#f0b020"], [14, 12, "#f0b020"], [15, 12, "#f0b020"], [3, 2, "#fff6c0"], [12, 1, "#fff6c0"], [13, 5, "#fff6c0"]] },
     druida: { hat: "#7a5a34", robe: "#4f7f3a", gem: "#8aff60", m: "#8aff60", y: "#c8ffa0", extra: [[4, 16, "#4aa040"], [5, 17, "#3f7a30"], [9, 19, "#4aa040"], [10, 18, "#3f7a30"], [6, 20, "#4aa040"], [3, 20, "#3f7a30"], [8, 20, "#4aa040"], [10, 20, "#3f7a30"], [3, 14, "#4aa040"], [4, 14, "#4aa040"], [11, 14, "#4aa040"], [13, 9, "#4aa040"], [16, 9, "#4aa040"], [13, 10, "#6a4420"], [16, 10, "#6a4420"], [14, 10, "#8aff60"], [15, 10, "#c8ffa0"], [14, 11, "#4aa040"], [15, 11, "#8aff60"], [14, 9, "#6a4420"], [15, 9, "#6a4420"], [11, 19, "#e04a5a"], [13, 6, "#8aff60"], [1, 6, "#4aa040"]] }
+    , tormenta: { hat: "#34428c", robe: "#3a4ea8", gem: "#fff27a", m: "#ffe23a", y: "#fffbc0", extra: [...hem("#ffe23a", 2), [8, 16, "#ffe23a"], [7, 17, "#ffe23a"], [8, 17, "#fffbc0"], [8, 18, "#ffe23a"], [7, 19, "#ffe23a"], [15, 6, "#fffbc0"], [15, 7, "#ffe23a"], [14, 8, "#ffe23a"], [13, 9, "#ffe23a"], [14, 9, "#fffbc0"], [15, 9, "#ffe23a"], [14, 10, "#ffe23a"], [13, 11, "#ffe23a"], [16, 7, "#7aa8ff"], [12, 11, "#7aa8ff"]] }
   };
 
   const hx = s => { const n = parseInt(s.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255, 255]; };
@@ -110,7 +113,7 @@
     const top = hood ? "b" : (L.hs ? "H" : "f");
     for (let y = 10; y <= 13; y++) for (let x = 5; x <= 10; x++) set(x, y, hood ? "b" : (y === 13 ? (school === "luz" && L.hs === 2 ? "H" : "e") : top));
     if (!hood) for (let y = 10; y <= 12; y++) set(4, y, top);
-    for (let x = 5; x <= 10; x++) if (g[9][x] === "e") set(x, 9, hood || (hm ? hm.k === 0 : school === "fuego") ? "b" : top);
+    for (let x = 5; x <= 10; x++) if (g[9][x] === "e") set(x, 9, hood || (hm ? hm.k === 0 : school === "fuego" || school === "tormenta") ? "b" : top);
     if (hood) for (let y = 0; y <= 13; y++) for (let x = 0; x < W; x++) { if (g[y][x] === "x" || (school === "hielo" && g[y][x] === "m")) g[y][x] = "b"; }
     for (let x = 6; x <= 10; x++) set(x, 14, "b"); for (let x = 7; x <= 9; x++) set(x, 15, "b"); set(8, 16, "b");
     if (g[6][8] === "y") set(8, 6, "k"); set(7, 18, "k"); set(8, 18, "k");
@@ -287,9 +290,10 @@
     hielo:     ["..a...", "a.a.a.", ".aaa..", "aaaaa.", ".aaa..", "a.a.a."],
     oscuridad: [".aaaa.", "aaaaaa", "a.aa.a", "aaaaaa", ".a..a.", ".aaaa."],
     luz:       ["..a...", ".aba..", "abbba.", ".aba..", "..a...", "......"],
-    druida:    ["....aa", "..aaba", ".aabaa", ".abaa.", "abaa..", "b....."]
+    druida:    ["....aa", "..aaba", ".aabaa", ".abaa.", "abaa..", "b....."],
+    tormenta:  ["...aa.", "..aa..", ".aaaa.", "...ab.", "..ab..", ".b...."]
   };
-  const EMB = { fuego: ["#ffd24a", "#ff5a1a"], hielo: ["#f2feff", "#4aa8e8"], oscuridad: ["#e8e4d0", "#6a4ab0"], luz: ["#ffffff", "#f0b020"], druida: ["#c8ffa0", "#3f9a30"] };
+  const EMB = { fuego: ["#ffd24a", "#ff5a1a"], hielo: ["#f2feff", "#4aa8e8"], oscuridad: ["#e8e4d0", "#6a4ab0"], luz: ["#ffffff", "#f0b020"], druida: ["#c8ffa0", "#3f9a30"], tormenta: ["#fffbc0", "#ffc81a"] };
   function refine(px, school, look, view, vis, step, blink, ph) {
     const L = norm(look), S = SCHOOLS[school], W2 = PW * 2, H2 = PH * 2, out = new Uint8ClampedArray(W2 * H2 * 4);
     const key = (x, y) => { if (x < 0 || y < 0 || x >= PW || y >= PH) return -1; const i = (y * PW + x) * 4; return px[i + 3] ? (px[i] << 16) | (px[i + 1] << 8) | px[i + 2] : -1; };
@@ -386,7 +390,10 @@
       ["....22....", "..........", ".2..44..2.", "...4224...", "2.421124.2", "2.421114.2", "...4224...", ".2..44..2.", "..........", "....22...."]] },
     druida: { c: ["#e8ffb0", "#8aff60", "#3f9a30", "#6a4420"], f: [
       ["....33....", "..33223...", ".3221123..", "32211123.3", "3221122333", "43222233.3", "4.43334...", "44..44..4.", ".444..444.", "...4444..."],
-      [".....33...", "...332233.", "..3221123.", ".32211123.", "3.32211223", "3343222233", "...43334.4", "4...44..44", ".444..444.", "...4444..."]] }
+      [".....33...", "...332233.", "..3221123.", ".32211123.", "3.32211223", "3343222233", "...43334.4", "4...44..44", ".444..444.", "...4444..."]] },
+    tormenta: { c: ["#ffffff", "#fff27a", "#5a86ff", "#22307a"], f: [
+      ["...4444...", "..433334..", ".43322334.", "4332123334", "4333112334", "4332111234", "4333221334", ".43323334.", "..431334..", "...4444..."],
+      ["...4444...", "..433334..", ".43333234.", "4332221334", "4321112334", "4333211234", "4333321334", ".43322334.", "..433134..", "...4444..."]] }
   };
   function finery(put, at, skinC, skull, G, school, vis, view, ph, L, headY, midX) {
     const S = SCHOOLS[school], T = TOPS[school], gold = hx("#ffd24a"), goldD = hx("#a86a14"), light = hx(S.y), accent = hx(S.m), robe = hx(vis.b || S.robe);
@@ -402,6 +409,7 @@
       if (school === "fuego") { const [bx, by] = G(8, 7); for (let k = -9; k <= 9; k += 4) mark(bx + k, by + 1, gold); for (const [dx, dy, c] of [[0, -1, "#a86a14"], [1, -1, "#a86a14"], [-1, 0, "#ffd24a"], [0, 0, "#ffffff"], [1, 0, "#ff5a1a"], [2, 0, "#ffd24a"], [0, 1, "#c8301a"], [1, 1, "#8a1a10"], [0, 2, "#a86a14"], [1, 2, "#a86a14"]]) put(bx + dx, by + dy, hx(c)); }
       if (school === "hielo") { const [bx, by] = G(8, 6); for (let k = -8; k <= 9; k += 3) mark(bx + k, by + 2 + (k & 1), hx("#bfe0f8")); for (const [dx, dy] of [[0, -3], [0, -2], [0, -1], [0, 0], [-2, -2], [2, -2], [-1, -1], [1, -1], [-1, -3], [1, -3], [0, -4], [-3, -2], [3, -2]]) mark(bx + dx, by + dy - 1, hx(dx === 0 && dy === -2 ? "#ffffff" : "#d8f6ff")); }
       if (school === "druida") for (const [gx, gy] of [[5, 5], [10, 6], [4, 8], [11, 4]]) { const [x, y] = G(gx, gy); for (const [dx, dy, c] of [[0, 0, "#74d44e"], [1, 0, "#a8f070"], [2, 0, "#74d44e"], [1, -1, "#74d44e"], [1, 1, "#3f8a30"], [2, 1, "#3f8a30"]]) mark(x + dx, y + dy, hx(c)); }
+      if (school === "tormenta") { const [bx, by] = G(8, 7); for (let k = -9; k <= 9; k += 3) mark(bx + k, by + 1 + (k & 1), hx("#ffe23a")); for (const [dx, dy] of [[1, -3], [0, -2], [-1, -1], [0, -1], [1, -1], [0, 0], [-1, 1]]) mark(bx + dx, by + dy - 1, hx(dy === -1 ? "#ffffff" : "#ffe23a")); }
       if (school === "oscuridad") { const [bx, by] = G(8, 6); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [2, 0], [0, -1], [1, 2]]) mark(bx + dx, by + dy, hx(dy === 0 ? "#b88aff" : "#6a3ab0")); }
     }
     for (let x = 0; x < PW * 2; x++) for (let y = headY; y < headY + 3; y++) if (at(x, y) === skinC) put(x, y, [106, 58, 48], 0.3 - (y - headY) * 0.08);   // sombra del gorro
@@ -431,7 +439,7 @@
   }
   const SC0 = 0.75, SIZE = 1, TOP = 31;   // SIZE = zoom del mago en el mundo (pixeles de pantalla por celda)
   // ---- brillo propio de cada escuela para las piezas +5, +6 y +7 ----
-  const AURA = { fuego: ["#ff2a10", "#ff8a1a", "#ffe040"], hielo: ["#3aa0ff", "#bff0ff", "#ffffff"], oscuridad: ["#b36bff", "#1a0630", "#e6b0ff"], luz: ["#ffc81a", "#fff3a0", "#ffffff"], druida: ["#1f8a2a", "#74d44e", "#d8ff90"] };
+  const AURA = { fuego: ["#ff2a10", "#ff8a1a", "#ffe040"], hielo: ["#3aa0ff", "#bff0ff", "#ffffff"], oscuridad: ["#b36bff", "#1a0630", "#e6b0ff"], luz: ["#ffc81a", "#fff3a0", "#ffffff"], druida: ["#1f8a2a", "#74d44e", "#d8ff90"], tormenta: ["#2a4aff", "#8ab0ff", "#fff27a"] };
   const glowing = vis => [["head", vis && vis.hm], ["body", vis && vis.bm], ["weapon", vis && vis.wm]].filter(([, m]) => m && m.p >= 5).map(([r, m]) => ({ r, p: m.p }));
   // Las siluetas y resplandores se arman una sola vez por cuadro y color: despues cada mago cuesta un par de dibujos.
   function maskOf(fr, regions, color) {                      // silueta de las piezas que brillan, pintada de un color
@@ -472,6 +480,7 @@
       else if (school === "hielo") { const y = -26 + k * 24; px(bx + sway, y, 1, 1, c); if (i % 2) { px(bx + sway - 1, y, 3, 0.5, "#ffffff"); px(bx + sway, y - 1, 0.5, 3, "#ffffff"); } }   // copos que caen
       else if (school === "oscuridad") { const a = t / 600 + i * 0.52, rr = 9 + Math.sin(t / 300 + i) * 2; px(Math.cos(a) * rr, -11 + Math.sin(a) * rr * 0.9, 1.6, 1.6, i % 2 ? "#12041f" : c); }   // sombras que orbitan
       else if (school === "luz") { const y = -3 - ((i * 7) % 22); if (k > 0.25 && k < 0.75) { px(bx - 1, y, 3, 0.6, c); px(bx, y - 1, 0.6, 3, c); } }                                     // destellos en cruz
+      else if (school === "tormenta") { if (k < 0.4) { const x = bx * 1.1, y = -4 - ((i * 5) % 22); px(x, y, 0.7, 2, c); px(x - 1, y + 2, 1.7, 0.7, "#ffffff"); px(x - 1, y + 2.5, 0.7, 2, c); } }                  // chispazos
       else { const y = -1 - k * 22, x = bx + Math.sin(k * 7 + i) * 3; px(x, y, 1.8, 0.9, c); px(x + 0.5, y + 0.9, 1, 0.8, cols[0]); }                // hojas en espiral
     }
     g.globalAlpha = 1;
@@ -479,12 +488,21 @@
 
   // g, escuela, aspecto, equipo (no se usa), {x, y (pies), dir, t, moving, cast, scale, dead}
   // subclases: colores propios y un adorno que se reconoce de lejos
-  const SUBLOOK = { piromante: { h: "#7a1008", b: "#9a1a0c" }, fenix: { h: "#d8861a", b: "#e0701a" }, criomante: { h: "#bfe8ff", b: "#9ad4f6" }, caballero: { h: "#56708e", b: "#40587a" }, cambiaformas: { h: "#6a4422", b: "#7a5430" }, bosque: { h: "#24582a", b: "#2c6a32" }, nigromante: { h: "#1e3a30", b: "#27493c" }, invocador: { h: "#4a0e1c", b: "#661428" }, sacerdote: { h: "#f6f2e6", b: "#f6f2e6" }, monje: { h: "#a84a10", b: "#d8701a" } };
+  const SUBLOOK = { tempestario: { h: "#4a2a90", b: "#52359e" }, trueno: { h: "#16607a", b: "#1c7490" }, piromante: { h: "#7a1008", b: "#9a1a0c" }, fenix: { h: "#d8861a", b: "#e0701a" }, criomante: { h: "#bfe8ff", b: "#9ad4f6" }, caballero: { h: "#56708e", b: "#40587a" }, cambiaformas: { h: "#6a4422", b: "#7a5430" }, bosque: { h: "#24582a", b: "#2c6a32" }, nigromante: { h: "#1e3a30", b: "#27493c" }, invocador: { h: "#4a0e1c", b: "#661428" }, sacerdote: { h: "#f6f2e6", b: "#f6f2e6" }, monje: { h: "#a84a10", b: "#d8701a" } };
   function emblem(g, fr, sub, view, s, t) {                // coordenadas en celdas del dibujo (17 x 23)
     const P = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect((x + 1 + MX - fr.ax) * s, (y + fr.oy + MY - fr.ay) * s, w * s + 0.3, h * s + 0.3); };
     const glow = (c, x, y) => { P(c, x, y, 1.4, 1.4); g.globalAlpha = 0.35; P(c, x - 0.7, y - 0.7, 2.8, 2.8); g.globalAlpha = 1; };
     const orbit = (n, col, sp) => { for (let i = 0; i < n; i++) { const a = t / sp + i * 6.283 / n; glow(col, 7.5 + Math.cos(a) * 10, 15 + Math.sin(a) * 3); } };
-    if (sub === "piromante") {                             // corona de llamas
+    if (sub === "tempestario") {                           // nubes de tormenta sobre el sombrero
+      const bob = Math.sin(t / 380) * 0.5;
+      for (const [x, y, w] of [[-1, 0, 7], [1, -1.5, 4], [10, 1, 7], [12, -0.5, 4]]) { P("#3a3a56", x, y + bob, w, 2.6); P("#7a7aa0", x + 0.6, y + bob, w - 1.4, 1); }
+      if (Math.floor(t / 130) % 5 === 0) { const x = Math.floor(t / 650) % 2 ? 2 : 13; P("#fff27a", x, 2.5, 1, 2); P("#ffffff", x - 1, 4.5, 1.8, 0.8); P("#fff27a", x - 1, 5, 0.9, 2.4); }
+      orbit(2, "#c8a8ff", 380);
+    } else if (sub === "trueno") {                         // alas de ave y pluma central
+      for (const [x, d] of [[3, -1], [12, 1]]) for (let i = 0; i < 4; i++) { const lift = Math.sin(t / 220) * 0.4 * i; P("#0c3a4a", x + d * (i * 1.4) - 0.2, 6 - i * 1.5 + lift, 1.8, 4.4 - i * 0.5); P(i % 2 ? "#e8faff" : "#5ad8f0", x + d * (i * 1.4), 6.2 - i * 1.5 + lift, 1.3, 3.8 - i * 0.5); }
+      P("#fff27a", 7.2, -2, 1.4, 4.4); P("#ffffff", 7.6, -1.6, 0.6, 3);
+      orbit(2, "#9af0ff", 520);
+    } else if (sub === "piromante") {                             // corona de llamas
       for (let i = 0; i < 5; i++) { const h = 2 + (i % 2 ? 0 : 1.4) + Math.sin(t / 90 + i * 2) * 0.8; P("#e8300c", 4 + i * 1.8, 5 - h, 1.6, h); P("#ffb020", 4.4 + i * 1.8, 5.6 - h * 0.7, 0.8, h * 0.6); }
       P("#ffd24a", 4, 5, 9, 1); orbit(2, "#ff7a1a", 420);
     } else if (sub === "fenix") {                          // plumas doradas a los lados y gema solar

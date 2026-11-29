@@ -109,7 +109,7 @@
     const sch = D.SCHOOLS[profile.school]; $("lvlB").hidden = true; $("lvlB").classList.remove("on"); hotJson = ""; $("deadBox").className = ""; deadKey = "";
     $("hotbar").innerHTML = [0, 1, 2, 3].map(i => `<div class="slot" data-i="${i}" style="--c:${sch.color}"><img class="ic" alt=""><span class="k">${i + 1}</span><div class="tx"><b></b><small></small><em></em></div><div class="cd"></div></div>`).join("");
     $("hotbar").querySelectorAll(".slot").forEach(el => { if (TOUCH) { aimSlot(el, +el.dataset.i); el.onclick = null; } else el.onclick = () => cast(+el.dataset.i); if (!TOUCH) { el.onmouseenter = () => showSpellTip(+el.dataset.i, el); el.onmouseleave = () => { $("stip").hidden = true; }; } });
-    ArcVoice.stop(); ArcPaneles.close(); subAsked = false; seenMap = null; cvs.style.filter = ""; $("ghostBox").hidden = true; $("ui").classList.remove("spirit"); castAt.clear(); chg.clear(); lastForm.clear(); morph.clear(); status.clear(); shakeUntil = 0; talk = null; nextTalk = now() + 14000; talkLog.length = 0; $("talkBox").hidden = true; setTimeout(() => { if (S && net) mageSay(ArcMind.intro(mindCtx()), ArcVoice.LINES.intro); }, 2500); ctxAt = {}; tipSeen = []; tgtId = null; $("tgt").hidden = true; $("stip").hidden = true;
+    ArcVoice.stop(); ArcPaneles.close(); subAsked = false; seenMap = null; cvs.style.filter = ""; $("ghostBox").hidden = true; $("ui").classList.remove("spirit"); castAt.clear(); demons.clear(); chg.clear(); lastForm.clear(); morph.clear(); status.clear(); shakeUntil = 0; talk = null; nextTalk = now() + 14000; talkLog.length = 0; $("talkBox").hidden = true; setTimeout(() => { if (S && net) mageSay(ArcMind.intro(mindCtx()), ArcVoice.LINES.intro); }, 2500); ctxAt = {}; tipSeen = []; tgtId = null; $("tgt").hidden = true; $("stip").hidden = true;
     $("invBtn").hidden = md !== "coop"; $("worldBtn").hidden = md !== "coop"; $("world").hidden = true; $("vendor").hidden = true; duelUi.reset(); social.clear(); $("partyHud").hidden = true; $("partyBtn").hidden = md !== "coop";
     $("help").textContent = md === "coop" ? "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos · E: portal · Clic en un mago: elegirlo · Clic derecho: duelo, grupo y mazmorra · V: mapa · G: grupo · I: mochila · T: hablar con tu mago · Enter: chat" : "WASD: moverse · Clic: hechizo 1 · Clic der.: hechizo 2 · 1-4: hechizos hacia el mouse · Enter: chat";
     baseCursor = "url(" + ArcRender.cursorUrl(profile.school) + ") 16 16, crosshair"; curCursor = ""; cvs.style.cursor = baseCursor;
@@ -228,7 +228,7 @@
   function sound(e) {
     const A = ArcAudio;
     switch (e.t) {
-      case "cast": A.sfx("cast_" + e.s); if (e.fin) A.sfx("release"); break; case "charge": A.sfx("charge"); break; case "hit": A.sfx(e.id === myId ? "hurt" : "hit"); break; case "heal": A.sfx("heal"); break;
+      case "cast": A.sfx((e.sl === 0 ? "basic_" : "cast_") + e.s, e.id === myId ? 1 : 0.45); if (e.fin) A.sfx("release"); break; case "charge": A.sfx("charge"); break; case "hit": if (!e.dot) A.sfx(e.id === myId ? "hurt" : "hit"); break; case "heal": A.sfx("heal"); break;
       case "zone": A.sfx("zone"); break; case "imp": A.sfx("imp"); break; case "shield": A.sfx("shield"); break; case "claw": A.sfx("claw"); break;
       case "shape": A.sfx("shape"); break; case "raise": A.sfx("raise"); break; case "revive": A.sfx("revive"); break; case "loot": A.sfx("loot"); break;
       case "die": A.sfx(e.ks ? "die_" + e.ks : "die_default"); break; case "lvl": if (e.id === myId) A.sfx("levelup"); break; case "resp": if (e.id === myId && e.z !== undefined && S && mode === "coop") A.sfx("portal"); break;
@@ -243,10 +243,10 @@
         case "charge": shout(e); chg.set(e.id, { t0: now(), n: e.n, dur: e.dur, s: e.s, sl: e.sl, tx: e.tx, ty: e.ty, r: e.r, aim: e.aim }); burst(e.x, e.y, s.glow, 6, 20); break;
         case "hit": num(e.x, e.y, e.a === 0 ? "bloq" : "-" + e.a, e.id === myId ? "#ff6a5a" : e.dot ? "#ffa44a" : "#ffffff"); break;
         case "heal": num(e.x, e.y, "+" + e.a, "#7aff8a"); break;
-        case "zone": ring(e.x, e.y, e.r, s.color); burst(e.x, e.y, s.glow, 12, 45); if (e.s === "druida" && e.sl === 2) { for (let i = 1; i <= 3; i++) P({ k: "ring", x: e.x, y: e.y, r: e.r * (0.4 + i * 0.22), c: i % 2 ? "#ffe0a0" : "#ffffff", life: 300 + i * 110 }); shakeUntil = now() + 300; shakeAmp = 1.8; } else if (e.s === "druida" || e.s === "hielo" || e.s === "fuego") P({ k: "erupt", x: e.x, y: e.y, r: e.r, s: e.s, life: e.s === "druida" ? 1500 : 800 }); break;
+        case "zone": ring(e.x, e.y, e.r, s.color); burst(e.x, e.y, s.glow, 12, 45); if (e.s === "druida" && e.sl === 2) { for (let i = 1; i <= 3; i++) P({ k: "ring", x: e.x, y: e.y, r: e.r * (0.4 + i * 0.22), c: i % 2 ? "#ffe0a0" : "#ffffff", life: 300 + i * 110 }); shakeUntil = now() + 300; shakeAmp = 1.8; } else if (e.s === "druida" || e.s === "hielo" || e.s === "fuego") P({ k: "erupt", x: e.x, y: e.y, r: e.r, s: e.s, life: e.s === "druida" ? 1500 : 800 }); else if (e.s === "tormenta") { if (e.sl === 2) { for (let i = 0; i < 3; i++) P({ k: "bolt", x: e.x + (i - 1) * 22, y: e.y - 130, x1: e.x + (i - 1) * e.r * 0.4, y1: e.y + 8, w: i === 1 ? 2.4 : 1.1, seed: i, life: 380 }); shakeUntil = now() + 300; shakeAmp = 2.4; ArcAudio.sfx("thunder"); } else for (let i = 0; i < 8; i++) { const a = i * 0.785; P({ k: "bolt", x: e.x, y: e.y, x1: e.x + Math.cos(a) * e.r, y1: e.y + Math.sin(a) * e.r * 0.8, w: 0.8, seed: i, life: 260 }); } } break;
         case "imp": burst(e.x, e.y, s.color, e.h ? 7 : 4, 30); if (e.b) P({ k: "golpe", x: e.x, y: e.y, s: e.s, a: e.a, life: 240 }); break;
         case "ghost": for (let i = 0; i < 20; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 16, y: e.y + 8, vx: (Math.random() - 0.5) * 10, vy: -18 - Math.random() * 40, c: i % 2 ? "#bfe4ff" : "#ffffff", life: 800 + Math.random() * 500 }); ring(e.x, e.y + 8, 22, "#bfe4ff"); if (e.id === myId) { ArcAudio.sfx("raise"); say("Tu espíritu está en el cementerio. Buscá tu cuerpo para revivir entero.", "#bfe4ff"); } break;
-        case "dash": for (let i = 0; i <= 10; i++) { const u = i / 10; P({ k: "dot", x: e.x0 + (e.x - e.x0) * u + (rnd() - 0.5) * 6, y: e.y0 + (e.y - e.y0) * u + (rnd() - 0.5) * 8, vx: 0, vy: -6, c: e.s === "fuego" ? (i % 2 ? "#ff9a1a" : "#ffe45a") : i % 2 ? "#fff6a0" : "#ffffff", life: 200 + u * 220 }); } ring(e.x, e.y + 8, 18, "#ffe27a"); ArcAudio.sfx("release"); break;
+        case "dash": for (let i = 0; i <= 10; i++) { const u = i / 10; P({ k: "dot", x: e.x0 + (e.x - e.x0) * u + (rnd() - 0.5) * 6, y: e.y0 + (e.y - e.y0) * u + (rnd() - 0.5) * 8, vx: 0, vy: -6, c: e.s === "fuego" ? (i % 2 ? "#ff9a1a" : "#ffe45a") : e.s === "tormenta" ? (i % 2 ? "#fff27a" : "#5a86ff") : i % 2 ? "#fff6a0" : "#ffffff", life: 200 + u * 220 }); } if (e.s === "tormenta") P({ k: "bolt", x: e.x0, y: e.y0, x1: e.x, y1: e.y, w: 1.8, life: 320 }); ring(e.x, e.y + 8, 18, "#ffe27a"); ArcAudio.sfx("release"); break;
         case "cleave": for (let i = 0; i < 3; i++) P({ k: "slash", x: e.x + Math.cos(e.a) * (e.r * 0.45 + i * 3), y: e.y + Math.sin(e.a) * (e.r * 0.45 + i * 3), a: e.a, life: 220 + i * 50 }); for (let i = 0; i < 14; i++) { const a = e.a + (rnd() - 0.5) * 2; P({ k: "shard", x: e.x + Math.cos(a) * e.r * 0.6, y: e.y + Math.sin(a) * e.r * 0.6, vx: Math.cos(a) * 50, vy: Math.sin(a) * 40 - 10, gy: 90, c: i % 2 ? "#dff8ff" : "#7fd8ff", life: 380 }); } ArcAudio.sfx("thaw"); break;
         case "rebirth": P({ k: "beam", x: e.x, y: e.y + 8, life: 1000 }); ring(e.x, e.y, 30, "#ffe45a"); ring(e.x, e.y, 58, "#ff6a1a"); for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, v = 30 + rnd() * 80; P({ k: "dot", x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, c: ["#ff3a1a", "#ff9a1a", "#ffe45a"][i % 3], life: 700 + rnd() * 600 }); } shakeUntil = now() + 400; shakeAmp = 2.5; ArcAudio.sfx("revive"); if (e.id === myId) say("¡Renaciste de las cenizas!", "#ffb020"); break;
         case "punch": ring(e.x, e.y, 6, "#fff6a0"); burst(e.x, e.y, "#ffffff", 4, 26); ArcAudio.sfx("claw"); break;
@@ -264,6 +264,8 @@
         case "glow": burst(e.x, e.y - 6, "#ffffff", 8, 24); ring(e.x, e.y, 10, "#fff6a0"); break;
         case "revive": for (let i = 0; i < 18; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 14, y: e.y + 8, vx: 0, vy: -30 - Math.random() * 40, c: i % 2 ? "#fff6a0" : "#ffffff", life: 700 + Math.random() * 300 }); ring(e.x, e.y + 6, 16, "#fff6a0"); ring(e.x, e.y + 6, 26, "#ffe27a"); break;
         case "raise": for (let i = 0; i < 12; i++) P({ k: "dot", x: e.x + (Math.random() - 0.5) * 10, y: e.y, vx: 0, vy: -20 - Math.random() * 25, c: i % 2 ? "#b36bff" : "#6aff8a", life: 700 }); ring(e.x, e.y, 12, "#b36bff"); break;
+        case "chain": for (let i = 1; i < e.pts.length; i++) { const [x0, y0] = e.pts[i - 1], [x1, y1] = e.pts[i]; P({ k: "bolt", x: x0, y: y0, x1, y1, w: 1.3, seed: i, t0: now() + i * 45, life: 260 }); burst(x1, y1, "#fff27a", 5, 34); } ArcAudio.sfx("zap"); break;
+        case "combo": comboFx(e); break;
         case "aura": ring(e.x, e.y + 8, e.r, "#ff8a2a"); break;
         case "msg": say(e.text, e.k ? "#ff9a8a" : "#d8d0b0"); break;
         case "loot": say(e.text, e.rar >= 1 ? RAR[e.rar].c : "#9ae89a"); break;
@@ -332,6 +334,9 @@
       case "luz":
         for (let i = 0; i < 20; i++) P({ k: "dot", x: x + (rnd() - 0.5) * 12, y: y + 10 - rnd() * 16, vx: (rnd() - 0.5) * 8, vy: -22 - rnd() * 40, c: i % 2 ? "#fff6a0" : "#ffffff", life: 900 + rnd() * 700 });
         P({ k: "beam", x, y: y + 8, life: 700 }); ring(x, y + 6, 14, "#fff6a0"); break;
+      case "tormenta":
+        for (let i = 0; i < 6; i++) P({ k: "bolt", x, y: y + 2, x1: x + Math.cos(i * 1.05) * 20, y1: y + 2 + Math.sin(i * 1.05) * 15, w: 0.8, seed: i, life: 380 + i * 30 });
+        P({ k: "bolt", x: x + 8, y: y - 100, x1: x, y1: y + 6, w: 2, life: 260 }); burst(x, y, "#fff27a", 14, 55); ring(x, y + 6, 16, "#5a86ff"); break;
       case "druida":
         for (let i = 0; i < 12; i++) P({ k: "leaf", x: x + (rnd() - 0.5) * 12, y: y - rnd() * 8, vx: (rnd() - 0.5) * 20, vy: -14 - rnd() * 12, gy: 38, ph: rnd() * 6, c: ["#4aa040", "#74d44e", "#8a6a3a"][i % 3], life: 1100 + rnd() * 500 });
         P({ k: "flower", x: x - 4, y: e.y + 4, c: "#ffd84a", life: 3200, t0: T + 450 }); P({ k: "flower", x: x + 4, y: e.y + 5, c: "#f2a3b8", life: 3200, t0: T + 600 }); break;
@@ -366,6 +371,7 @@
     else if (p.sch === "hielo") { if (k > 0.4) return; src = tinted(im, "#bff0ff", 0.8); jit = (rnd() - 0.5) * 1.2; }
     else if (p.sch === "oscuridad") { src = tinted(im, "#5a1a98", Math.min(1, k * 1.6)); sx = sy = Math.max(0.05, 1 - k); al = 1 - k * 0.4; }
     else if (p.sch === "luz") { src = tinted(im, "#ffffff", Math.min(1, k * 3)); cut = k; al = 1 - k * 0.3; }
+    else if (p.sch === "tormenta") { src = tinted(im, Math.floor(k * 18) % 2 ? "#ffffff" : "#22307a", 0.85); jit = (rnd() - 0.5) * 3 * (1 - k); al = 1 - k * k; }
     else if (p.sch === "druida") { src = tinted(im, "#3a8a30", Math.min(0.85, k * 1.4)); sy = 1 - k * 0.45; al = 1 - Math.max(0, k - 0.5) * 2; }
     else { al = 1 - k; }
     g.save(); g.globalAlpha = Math.max(0, al); if (p.dir === "left") { g.translate(px, 0); g.scale(-1, 1); px = 0; }
@@ -380,8 +386,26 @@
       case "hielo": P({ k: "dot", x: wx + (rnd() - 0.5) * 6, y: wy - 4, vx: (rnd() - 0.5) * 6, vy: 10 + rnd() * 8, c: "#e8faff", life: 800 }); break;
       case "oscuridad": P({ k: "dot", x: wx + (rnd() - 0.5) * 6, y: wy + 2, vx: (rnd() - 0.5) * 6, vy: -10 - rnd() * 12, c: rnd() < 0.5 ? "#b36bff" : "#6aff8a", life: 900 }); break;
       case "luz": P({ k: "dot", x: wx + (rnd() - 0.5) * 8, y: wy - rnd() * 6, vx: 0, vy: -6 - rnd() * 8, c: "#fff6a0", life: 700 }); break;
+      case "tormenta": P({ k: "dot", x: wx + (rnd() - 0.5) * 10, y: wy + (rnd() - 0.5) * 8, vx: (rnd() - 0.5) * 46, vy: (rnd() - 0.5) * 46, c: rnd() < 0.6 ? "#fff27a" : "#9ab8ff", life: 220 }); break;
       case "druida": P({ k: "leaf", x: wx, y: wy, vx: (rnd() - 0.5) * 8, vy: -4, gy: 18, ph: rnd() * 6, c: rnd() < 0.5 ? "#74d44e" : "#4aa040", life: 1100 }); break;
     }
+  }
+
+  // combo entre dos escuelas: cartel, estallido propio y sonido
+  function comboFx(e) {
+    const c = D.COMBOS[e.k], mine = e.a === myId || e.b === myId;
+    num(e.x, e.y - 34, "¡" + c.n.toUpperCase() + "!", c.color);
+    if (e.k === "choque") {
+      ring(e.x, e.y + 8, e.r * 0.6, "#ffffff"); ring(e.x, e.y + 8, e.r, "#ff8a2a"); ring(e.x, e.y + 8, e.r * 1.3, "#7fd8ff"); shards(e.x, e.y, 18); burst(e.x, e.y, "#ffb030", 26, 80);
+      for (let i = 0; i < 12; i++) P({ k: "dot", x: e.x + (rnd() - 0.5) * 24, y: e.y, vx: (rnd() - 0.5) * 20, vy: -20 - rnd() * 30, c: "#e8f4ff", life: 700 + rnd() * 500 });
+    } else if (e.k === "eclipse") {
+      P({ k: "beam", x: e.x, y: e.y + 8, life: 900 }); ring(e.x, e.y, 14, "#14081e"); ring(e.x, e.y, e.r * 0.7, "#b36bff"); ring(e.x, e.y, e.r, "#fff6a0");
+      for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283, v = 45 + (i % 3) * 20; P({ k: "dot", x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, c: i % 2 ? "#fff6a0" : "#b36bff", life: 650 }); }
+    } else {
+      ring(e.x, e.y, 20, "#ffffff"); ring(e.x, e.y, 40, "#fff27a"); burst(e.x, e.y, "#fff27a", 18, 70);
+      for (let i = 0; i < 3; i++) P({ k: "bolt", x: e.x + (i - 1) * 18, y: e.y - 90, x1: e.x, y1: e.y, w: 1.4, seed: i, life: 300 });
+    }
+    shakeUntil = now() + 350; shakeAmp = mine ? 2.8 : 1.4; ArcAudio.sfx("combo_" + e.k, mine ? 1 : 0.5);
   }
 
   function levelUp(e) {
@@ -418,7 +442,8 @@
     hielo: { hop: 0.8, spd: 150, sway: 0.7, breath: 0.012, lean: 0.05, float: 1.6 },
     oscuridad: { hop: 0.6, spd: 175, sway: 1.1, breath: 0.010, lean: 0.08, float: 0.8 },
     luz: { hop: 1.1, spd: 140, sway: 0.4, breath: 0.014, lean: 0.04, float: 2.4 },
-    druida: { hop: 3.0, spd: 95, sway: 0.2, breath: 0.022, lean: 0.12, float: 0 }
+    druida: { hop: 3.0, spd: 95, sway: 0.2, breath: 0.022, lean: 0.12, float: 0 },
+    tormenta: { hop: 2.2, spd: 80, sway: 0.1, breath: 0.016, lean: 0.14, float: 1.2 }
   };
   const hid = id => { let h = 0; for (let i = 0; i < String(id).length; i++) h = (h * 31 + String(id).charCodeAt(i)) % 997; return h; };
   function dustStep(id, e, px, py, t) {                    // nubecita en cada pisada (un paso cada 260 ms)
@@ -446,6 +471,14 @@
     }
     return { ox, oy, sx, sy, lean };
   }
+  // demonios del invocador: aparecen desde un circulo abisal y su animacion de ataque arranca cuando pegan
+  const demons = new Map();
+  function demonFrame(e, t, stiff) {
+    let d = demons.get(e.id); if (!d) demons.set(e.id, d = { born: t, atk: -1e9, was: 0 });
+    if (e.ak && !d.was) d.atk = t; d.was = e.ak;
+    const k = (t - d.atk) / 450;
+    return ArcDemon.get(e.mk, stiff ? {} : { t, id: hid(e.id) | 0, moving: e.moving, atk: k >= 0 && k < 1 ? k : null });
+  }
   function mobElastic(m, id, t) {
     const off = hid(id); let ox = 0, oy = 0, sx = 1, sy = 1; const b = Math.sin(t / 420 + off);
     sy += b * 0.018; sx -= b * 0.012;
@@ -471,6 +504,7 @@
         case "hielo": for (let i = 0; i < 12; i++) { const a = tt * 2.6 + i * 0.52, r = 12 + 7 * Math.sin(i * 1.7) + 8 * k; g.globalAlpha = 0.9; g.fillStyle = i % 3 ? "#dff8ff" : "#7fd8ff"; g.fillRect(px + Math.cos(a) * r, py - 16 + Math.sin(a) * r * 0.45 - i, 3, 2); g.fillRect(px + Math.cos(a) * r + 1, py - 14 + Math.sin(a) * r * 0.45 - i, 1, 3); } g.fillStyle = "#fff"; for (let i = 0; i < 10; i++) { const h = hsh(i, 2), y2 = (tt * 24 + h * 60) % 56; g.globalAlpha = 0.8; g.fillRect(px + (h - 0.5) * 40, py - 56 + y2, 1, 1); } break;
         case "oscuridad": for (let i = 0; i < 20; i++) { const ph = (tt * 1.1 + i / 20) % 1, a = tt * 5 + i * 0.7, r = (1 - ph) * 30, y2 = py - 12 - ph * 4; g.globalAlpha = 0.35 + 0.65 * ph; g.fillStyle = i % 3 ? "#b36bff" : "#6aff8a"; g.fillRect(px + Math.cos(a) * r, y2 + Math.sin(a) * r * 0.55, 2 + (ph > 0.7), 2); } g.globalAlpha = 0.25 + 0.4 * k; g.fillStyle = "#12041e"; g.beginPath(); g.ellipse(px, py - 12, 8 + 6 * k, 10 + 8 * k, 0, 0, 7); g.fill(); break;
         case "luz": for (let i = 0; i < 16; i++) { const h = hsh(i, 3), y2 = (tt * 30 * (0.6 + h) + i * 9) % 70; g.globalAlpha = 1 - y2 / 70; g.fillStyle = i % 2 ? "#fff6a0" : "#ffffff"; g.fillRect(px + (h - 0.5) * 30, py - 2 - y2, 2, 2); } g.globalAlpha = 0.5 + 0.5 * k; g.strokeStyle = "#ffe27a"; g.lineWidth = 1.4; g.beginPath(); g.ellipse(px, py - 46 - 6 * k, 7 + 6 * k, 2.6 + 1.6 * k, 0, 0, 7); g.stroke(); for (let i = 0; i < 6; i++) { const a = tt * 3 + i * 1.047; g.fillStyle = "#fff"; g.fillRect(px + Math.cos(a) * (9 + 6 * k) - 1, py - 46 - 6 * k + Math.sin(a) * 3, 2, 2); } break;
+        case "tormenta": for (let i = 0; i < 5; i++) { const a = tt * 2 + i * 1.257, r = 12 + 10 * k; g.globalAlpha = 0.5 + 0.5 * k; ArcFx.bolt(g, px + Math.cos(a) * r, py - 14 + Math.sin(a) * r * 0.5, px, py - 22, t, 0.5 + 0.5 * k, i); } g.globalAlpha = k; ArcFx.bolt(g, px + Math.sin(tt * 9) * 6, py - 100, px, py - 46, t, 0.6 + k, 9); break;
         case "druida": for (let i = 0; i < 14; i++) { const h = hsh(i, 4), a = tt * 3.6 + i * 0.9, r = 8 + (i % 4) * 3, y2 = (tt * 22 * (0.6 + h) + i * 11) % 50; g.globalAlpha = 1 - y2 / 60; g.fillStyle = i % 3 ? "#74d44e" : "#4aa040"; g.fillRect(px + Math.cos(a) * r, py - 2 - y2, 3, 1.6); g.fillRect(px + Math.cos(a) * r + 1, py - 1 - y2, 1, 2); } g.globalAlpha = 0.6; g.strokeStyle = "#4aa040"; g.lineWidth = 1.4; for (let i = 0; i < 5; i++) { const a = i * 1.257 + tt * 0.5, r = 14 + 6 * k; g.beginPath(); g.moveTo(px + Math.cos(a) * r, py + Math.sin(a) * r * 0.42); g.quadraticCurveTo(px + Math.cos(a) * r * 1.1, py - 8 * k, px + Math.cos(a + 0.4) * r * 0.9, py - 14 * k); g.stroke(); } break;
       }
     }
@@ -625,12 +659,14 @@
         label(e.name + " (espíritu)", px, py - 46 + bob, "#dff0ff"); continue;
       }
       if (o.k !== "mob" && mode === "team") { g.save(); g.strokeStyle = CLAN[e.team].c; g.globalAlpha = 0.9; g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, py, 8, 3.4, 0, 0, 7); g.stroke(); g.restore(); }
-      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, o.k === "mob" ? (e.type === "boss" ? 16 : Math.max(8, e.mk ? 8 : ArcRender.mob(e.type, 0).width / 3 * (D.MOBS[e.type].scale || 1))) : 9, 3.2, 0, 0, 7); g.fill();
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(px, py, o.k === "mob" ? (e.type === "boss" ? 16 : Math.max(8, e.mk ? (ArcDemon.has(e.mk) ? ArcDemon.get(e.mk, {}).bw * 0.4 : 8) : ArcRender.mob(e.type, 0).width / 3 * (D.MOBS[e.type].scale || 1))) : 9, 3.2, 0, 0, 7); g.fill();
       if (o.k === "mob") {
-        const stiff = e.fx.includes("frozen"), im = e.mk ? ArcEsbirro.get(e.mk, stiff ? 0 : fr, stiff ? 0 : e.ak) : e.type === "mimico" ? ArcFx.mimic(stiff ? 0 : fr, stiff ? 0 : e.ak) : ArcRender.mob(e.type, stiff ? 0 : fr, stiff ? 0 : e.ak), W2 = im.gw || im.width, H2 = im.gh || im.height, boss = !!D.MOBS[e.type].boss, mineM = e.own === myId, minion = !!e.own; const me2 = stiff ? { ox: 0, oy: 0, sx: 1, sy: 1 } : mobElastic(e, id, t);
+        const stiff = e.fx.includes("frozen"), demon = !!e.mk && ArcDemon.has(e.mk), im = demon ? demonFrame(e, t, stiff) : e.mk ? ArcEsbirro.get(e.mk, stiff ? 0 : fr, stiff ? 0 : e.ak) : e.type === "mimico" ? ArcFx.mimic(stiff ? 0 : fr, stiff ? 0 : e.ak) : ArcRender.mob(e.type, stiff ? 0 : fr, stiff ? 0 : e.ak), W2 = demon ? im.bw : im.gw || im.width, H2 = demon ? im.hh : im.gh || im.height, boss = !!D.MOBS[e.type].boss, mineM = e.own === myId, minion = !!e.own; const me2 = stiff || demon ? { ox: 0, oy: 0, sx: 1, sy: 1 } : mobElastic(e, id, t);
         const st = statusOf(id, e.fx, e.x, e.y, H2, t);
         const big = e.el ? 1.25 : D.MOBS[e.type].scale || 1, hover = (e.mk === "s4" || e.mk === "d1") && !stiff ? 3 + Math.sin(t / 260) * 1.6 : 0;
-        drawWithStatus(e.fx, st, px, py, Math.min(W2, H2 * 1.1) * 0.8 * big, H2 * 0.9 * big, t, c => { c.save(); c.translate(px + me2.ox, py + me2.oy - hover); c.scale(me2.sx * big, me2.sy * big); c.imageSmoothingEnabled = false; c.translate(-px, -py); if (e.dir === "left") { c.translate(px, 0); c.scale(-1, 1); c.drawImage(im, -W2 / 2, py - H2 + 1, W2, H2); } else c.drawImage(im, px - W2 / 2, py - H2 + 1, W2, H2); c.restore(); }, e.el, e.rv ? { color: "#4ad87a", a: 0.42, outline: "#b8ffcc" } : null);
+        const age = demon ? (t - demons.get(e.id).born) / 900 : 1, born = Math.min(1, age * 1.35);
+        if (age < 1) ArcDemon.summon(g, px, py, age, e.mk);
+        drawWithStatus(e.fx, st, px, py, Math.min(W2, H2 * 1.1) * 0.8 * big, H2 * 0.9 * big, t, c => { c.save(); c.translate(px + me2.ox, py + me2.oy - hover); c.scale(me2.sx * big, me2.sy * big); c.imageSmoothingEnabled = false; c.translate(-px, -py); const iw = demon ? im.gw : W2, ih = demon ? im.gh : H2, ax = demon ? im.cx : W2 / 2, top = demon ? py - (im.gh - im.foot) : py - H2 + 1; if (born < 1) { c.beginPath(); c.rect(px - iw, py - ih - 20, iw * 2, ih + 24); c.clip(); c.translate(0, (1 - born) * (1 - born) * H2); } if (e.dir === "left") { c.translate(px, 0); c.scale(-1, 1); c.drawImage(im, -ax, top, iw, ih); } else c.drawImage(im, px - ax, top, iw, ih); c.restore(); }, e.el, e.rv ? { color: "#4ad87a", a: 0.42, outline: "#b8ffcc" } : null);
         if (e.key) { ArcScenery.light(g, "#ffd21a", px, py - H2 / 2, H2 * 0.7, 0.3); label("🔑", px, py - H2 * big - 22, "#ffe27a", 18); }
         if (e.el) sparkles(px, py, W2 * big, H2 * big, t);
         const lift = big > 1 ? Math.round(H2 * (big - 1)) : 0, bw = boss || e.el ? 30 : 20, md = D.MOBS[e.type], dl = md.lvl - y.lvl; bar(px - bw / 2, py - H2 - 4 - lift, bw, e.hp / e.maxhp, e.el ? "#ffc41a" : boss ? "#c040ff" : minion ? "#5ad05a" : "#d04040"); hpNum(e.hp, e.maxhp, px + bw / 2 + 3, py - H2 - 1 - lift);
@@ -696,6 +732,7 @@
       else if (p.k === "shard") { g.fillStyle = p.c; g.fillRect(px, py, 3, 2); g.fillRect(px + 1, py + 2, 1, 2); }
       else if (p.k === "leaf") { g.fillStyle = p.c; g.fillRect(px + Math.sin(dts * 6 + p.ph) * 2.5, py, 2, 1); g.fillRect(px + Math.sin(dts * 6 + p.ph) * 2.5 + 1, py + 1, 1, 1); }
       else if (p.k === "flower") { g.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25; g.fillStyle = "#3a8a30"; g.fillRect(px, py - 3, 1, 3); g.fillStyle = p.c; g.fillRect(px - 1, py - 5, 3, 1); g.fillRect(px, py - 6, 1, 3); g.fillStyle = "#fff"; g.fillRect(px, py - 5, 1, 1); }
+      else if (p.k === "bolt") { g.globalAlpha = Math.min(1, (1 - k) * 1.8); ArcFx.bolt(g, px, py, p.x1 - cam.x, p.y1 - cam.y, tn, p.w, p.seed); }
       else if (p.k === "slash") { g.strokeStyle = "#fff"; g.lineWidth = 1.6; g.beginPath(); g.arc(px, py, 9, p.a - 0.9 + k * 0.6, p.a + 0.5 + k * 0.6); g.stroke(); }
       else if (p.k === "beam") { const w = 12 * (1 - k * 0.6), gr = g.createLinearGradient(0, py - 110, 0, py); gr.addColorStop(0, "rgba(255,226,122,0)"); gr.addColorStop(1, "rgba(255,226,122,.85)"); g.fillStyle = gr; g.fillRect(px - w / 2, py - 110, w, 110); g.fillStyle = "rgba(255,250,200,.9)"; g.fillRect(px - w / 6, py - 110, w / 3, 110); }
       else if (p.k === "ring") { g.strokeStyle = p.c; g.lineWidth = 2 * (1 - k) + 0.5; g.beginPath(); g.arc(px, py, p.r * (0.3 + 0.7 * k), 0, 7); g.stroke(); }
@@ -840,7 +877,7 @@
   }
 
   // ---------- explicacion de los poderes al pasar el mouse ----------
-  const KINDN = { proj: "Proyectil: sale hacia donde apunta el mouse.", aoe_t: "Zona: cae en el punto que señalás con el mouse.", aoe_s: "Explosión alrededor tuyo.", self: "Se activa sobre vos (y aliados muy cercanos).", heal: "Cura a aliados cercanos (o a vos).", revive: "Revive a aliados caídos cercanos.", raise: "Levanta cadáveres cercanos como esbirros.", revenant: "Devuelve a la vida a un monstruo caído, de tu lado.", summon: "Trae un demonio sin necesitar cadáveres.", gate: "Abre un portal al abismo donde señales.", ward: "Protege a tus aliados más heridos.", dash: "Saltás hacia donde apunta el mouse.", flurry: "Golpeás en ráfaga hacia donde apunta el mouse.", wall: "Levanta un muro donde señales, de través.", rebirth: "Te protege: si caés, renacés.", storm: "Una tormenta donde señales.", cleave: "Tajo cercano hacia donde apunta el mouse.", grove: "Un claro sagrado donde señales.", form: "Te transformás en un animal." };
+  const KINDN = { proj: "Proyectil: sale hacia donde apunta el mouse.", aoe_t: "Zona: cae en el punto que señalás con el mouse.", aoe_s: "Explosión alrededor tuyo.", self: "Se activa sobre vos (y aliados muy cercanos).", heal: "Cura a aliados cercanos (o a vos).", revive: "Revive a aliados caídos cercanos.", raise: "Levanta cadáveres cercanos como esbirros.", revenant: "Devuelve a la vida a un monstruo caído, de tu lado.", summon: "Llama a un aliado que pelea por vos, sin necesitar cadáveres.", chain: "Un rayo que salta de enemigo en enemigo: apuntá al primero.", gate: "Abre un portal al abismo donde señales.", ward: "Protege a tus aliados más heridos.", dash: "Saltás hacia donde apunta el mouse.", flurry: "Golpeás en ráfaga hacia donde apunta el mouse.", wall: "Levanta un muro donde señales, de través.", rebirth: "Te protege: si caés, renacés.", storm: "Una tormenta donde señales.", cleave: "Tajo cercano hacia donde apunta el mouse.", grove: "Un claro sagrado donde señales.", form: "Te transformás en un animal." };
   const FXT = { burn: f => `Quema ${f.dps} por segundo durante ${f.dur} s`, slow: f => `Reduce la velocidad al ${Math.round(f.m * 100)}% durante ${f.dur} s`, root: f => `Inmoviliza ${f.dur} s`, stun: f => `Aturde ${f.dur} s`, curse: f => `El enemigo recibe ${Math.round(f.amp * 100)}% más de daño durante ${f.dur} s`, poison: f => `Envenena: ${f.dps} por segundo durante ${f.dur} s` };
   const kindText = k => { const t = KINDN[k] || ""; return !TOUCH ? t : t.replace("sale hacia donde apunta el mouse", "sale hacia el enemigo marcado (o hacia donde arrastres)").replace("cae en el punto que señalás con el mouse", "cae sobre el enemigo marcado (o donde arrastres)").replace(/con el mouse/g, "arrastrando").replace(/el mouse/g, "el dedo"); };
   function spellLines(sp, y) {
@@ -904,7 +941,13 @@
     if (powTab === "mob") { const h = renderMobs(); if (h !== powHtml) { powHtml = h; $("powBody").innerHTML = h; } return; }
     const how = TOUCH ? `<div class="howto"><b>Cómo se usan</b><div>👆 <b>Tocá</b> un poder: sale solo hacia el enemigo marcado con el <b>círculo punteado</b>.</div><div>✋ <b>Mantené y arrastrá</b>: aparece una guía; al soltar, sale hacia ahí. Volvé al centro y soltá para cancelar.</div><div>⭐ Las estrellas muestran cuánto mejoró cada poder; suben con tu nivel.</div></div>`
       : `<div class="howto"><b>Cómo se usan</b><div>Clic izquierdo: poder 1 · clic derecho: poder 2 · teclas 1 a 4: los cuatro poderes, hacia el mouse.</div><div>⭐ Las estrellas muestran cuánto mejoró cada poder; suben con tu nivel.</div></div>`;
-    powHtml = ""; $("powBody").innerHTML = `<div class="dim" style="margin-bottom:8px">${esc(sch.title)} · Nivel ${y.lvl}</div>` + how + [0, 1, 2, 3].map(i => `<div class="powc" style="--c:${sch.color}">${spellHtml(i) || ""}</div>`).join("");
+    powHtml = ""; $("powBody").innerHTML = `<div class="dim" style="margin-bottom:8px">${esc(sch.title)} · Nivel ${y.lvl}</div>` + how + [0, 1, 2, 3].map(i => `<div class="powc" style="--c:${sch.color}">${spellHtml(i) || ""}</div>`).join("") + comboHtml(y.school);
+  }
+
+  function comboHtml(school) {                             // en la Guia: con quien combina tu escuela y como
+    const list = Object.values(D.COMBOS), mine = list.filter(c => c.mark === school || c.hit === school), rest = list.filter(c => !mine.includes(c));
+    const row = c => `<div class="howto" style="border-left:3px solid ${c.color}"><b style="color:${c.color}">⚡ ${c.n}</b> · ${D.SCHOOLS[c.mark].name} + ${D.SCHOOLS[c.hit].name}<div>${c.how}</div>${mine.includes(c) ? `<div class="dim">${c.mark === school ? "Vos preparás: tu compañero de grupo remata." : "Vos rematás lo que prepare tu compañero de grupo."}</div>` : ""}</div>`;
+    return `<h4 style="margin:12px 0 6px">Combos de grupo (G para armarlo)</h4>` + mine.concat(rest).map(row).join("");
   }
 
   // ---------- el mago te habla: consejos de estrategia ----------

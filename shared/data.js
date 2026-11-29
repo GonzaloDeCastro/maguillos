@@ -31,7 +31,8 @@
     hielo:     { name: "Hielo",     title: "Mago de Hielo", color: "#7fd8ff", glow: "#e0f6ff", robe: "#3a78c8", hat: "#244f96", desc: "Ralentiza e inmoviliza al rival. Controla el combate." },
     oscuridad: { name: "Oscuridad", title: "Mago Oscuro",   color: "#b36bff", glow: "#e0b8ff", robe: "#3a2058", hat: "#221036", desc: "Roba vida y maldice a sus enemigos." },
     luz:       { name: "Luz",       title: "Mago de Luz",   color: "#ffe27a", glow: "#fffbe0", robe: "#e8e0c8", hat: "#c9a43c", desc: "Cura, protege y aturde. Muy resistente." },
-    druida:    { name: "Druida",    title: "Druida",        color: "#74d44e", glow: "#d0ffb0", robe: "#3f7a32", hat: "#2a5a22", desc: "Raíces, veneno y regeneración. Gana por desgaste." }
+    druida:    { name: "Druida",    title: "Druida",        color: "#74d44e", glow: "#d0ffb0", robe: "#3f7a32", hat: "#2a5a22", desc: "Raíces, veneno y regeneración. Gana por desgaste." },
+    tormenta:  { name: "Tormenta",  title: "Mago de Tormenta", color: "#5a86ff", glow: "#fff27a", robe: "#2c3a86", hat: "#1c2458", desc: "Rayos veloces que saltan y empujan. Pega y se escabulle." }
   };
 
   // Cada escuela tiene SIEMPRE 4 poderes. Cada poder tiene 4 rangos que mejoran de forma relacionada y se desbloquean por nivel.
@@ -108,6 +109,20 @@
         d: ["Recuperás vida con el tiempo", "Más vida por segundo", "Cura potente (también a aliados)", "Cura enorme durante 10 s"] },
       { n: "Forma animal", kind: "form", mana: 10, cd: 8, charge: 0.9, ranks: [{ form: 1 }, { form: 2 }, { form: 3 }, { form: 4 }],
         d: ["Te convertís en un gatito ágil", "Oso: grande y fuerte", "Tigre: veloz y muy resistente", "Tigre alfa: la forma definitiva"] }
+    ],
+    tormenta: [
+      { n: "Chispa", kind: "proj", mana: 7, cd: 0.5, speed: 235, r: 3, range: 180, ranks: [
+        { dmg: 14 }, { dmg: 18 }, { dmg: 22, jump: 1 }, { dmg: 27, jump: 2 }],
+        d: ["Un rayo muy veloz", "Chispa más potente", "Además salta a otro enemigo cercano", "Salta a 2 enemigos"] },
+      { n: "Onda de trueno", kind: "aoe_s", mana: 18, cd: 6, delay: 0.15, ranks: [
+        { r: 40, dmg: 14, push: 28 }, { r: 48, dmg: 18, push: 34 }, { r: 56, dmg: 23, push: 40, fx: { stun: { dur: 0.5 } } }, { r: 66, dmg: 30, push: 48, fx: { stun: { dur: 0.9 } } }],
+        d: ["Un estampido que empuja a los que te rodean", "Más grande y empuja más lejos", "Además aturde un instante", "Estampido enorme que aturde"] },
+      { n: "Relámpago", kind: "aoe_t", mana: 26, cd: 8, charge: 0.8, range: 160, delay: 0.25, ranks: [
+        { r: 26, dmg: 40 }, { r: 30, dmg: 52 }, { r: 34, dmg: 66, fx: { stun: { dur: 0.6 } } }, { r: 42, dmg: 84, fx: { stun: { dur: 1 } } }],
+        d: ["Un rayo cae donde apuntás", "Relámpago más fuerte", "Además aturde", "Relámpago devastador"] },
+      { n: "Paso del rayo", kind: "dash", mana: 14, cd: 8, range: 95, ranks: [
+        { dmg: 10 }, { dmg: 16 }, { dmg: 22, fx: { stun: { dur: 0.5 } } }, { dmg: 30, fx: { stun: { dur: 0.8 } } }],
+        d: ["Saltás como un rayo: para escapar o entrar", "Daña más a lo que atravesás", "Además aturde", "El salto del trueno"] }
     ]
   };
   const MINIONS = [null, "Esqueleto", "Esqueleto guerrero", "Esqueleto hechicero", "Segador de almas"];   // el esbirro segun el rango
@@ -123,11 +138,24 @@
     hielo: { criomante: { n: "Criomante", desc: "Control: prisiones de hielo y ventiscas que congelan grupos." },
              caballero: { n: "Caballero de escarcha", desc: "Pelea de cerca: filo helado y una coraza que enfría al que pega." } },
     druida: { cambiaformas: { n: "Cambiaformas", desc: "La bestia: rugido que paraliza y forma animal." },
-              bosque: { n: "Guardián del bosque", desc: "Aliados y cura: un ent que pelea por vos y un bosque sagrado." } }
+              bosque: { n: "Guardián del bosque", desc: "Aliados y cura: un ent que pelea por vos y un bosque sagrado." } },
+    tormenta: { tempestario: { n: "Tempestario", desc: "Daño en área: rayos que saltan en cadena y nubes de tormenta." },
+                trueno: { n: "Invocador del trueno", desc: "Llama a un ave de tormenta que pelea a tu lado." } }
   };
   const L = [10, 14, 20, 26];
   const L3 = [10, 15, 20, 28];
   const SUB_SPELLS = {
+    tempestario: {
+      2: { n: "Rayo en cadena", kind: "chain", mana: 24, cd: 6, range: 150, lv: [10, 14, 20, 26],
+        ranks: [{ dmg: 34, jumps: 2 }, { dmg: 44, jumps: 3 }, { dmg: 56, jumps: 4 }, { dmg: 72, jumps: 6 }],
+        d: ["Un rayo que salta entre 3 enemigos", "Salta entre 4", "Salta entre 5, más fuerte", "Salta entre 7 enemigos"] },
+      3: { n: "Tormenta eléctrica", kind: "storm", mana: 36, cd: 20, charge: 1, range: 140, lv: [10, 15, 20, 28],
+        ranks: [{ r: 46, dmg: 12, dur: 4, freeze: 0.3 }, { r: 54, dmg: 16, dur: 5, freeze: 0.4 }, { r: 64, dmg: 21, dur: 5, freeze: 0.5 }, { r: 78, dmg: 28, dur: 6, freeze: 0.7 }],
+        d: ["Una nube que descarga rayos sobre la zona", "Más grande y dura", "Rayos más fuertes", "La gran tempestad"] } },
+    trueno: {
+      2: { n: "Ave de tormenta", kind: "summon", prefix: "t", mana: 28, cd: 12, lv: [10, 14, 20, 26],
+        ranks: [{ tier: 1, hp: 1.3, power: 1.5, ranged: 1, spd: 90 }, { tier: 2, hp: 2.2, power: 2.2, ranged: 1, spd: 92 }, { tier: 3, hp: 3.2, power: 3, ranged: 1, spd: 94 }, { tier: 4, hp: 4.4, power: 4, ranged: 1, spd: 96 }],
+        d: ["Un polluelo de tormenta que dispara chispas", "Crece: halcón del trueno", "Águila de tormenta", "El gran ave del trueno"] } },
     piromante: { 3: { n: "Muro de fuego", kind: "wall", mana: 28, cd: 14, range: 130, lv: L3,
       ranks: [{ len: 70, dps: 14, dur: 5 }, { len: 90, dps: 19, dur: 6 }, { len: 110, dps: 25, dur: 7 }, { len: 140, dps: 34, dur: 8 }],
       d: ["Levanta un muro de fuego que quema al que lo cruza", "Muro más largo y ardiente", "Quema mucho más durante 7 s", "Muro enorme durante 8 s"] } },
@@ -179,8 +207,14 @@
         ranks: [{ hits: 6, dmg: 9, r: 34, steal: 0.3 }, { hits: 8, dmg: 10, r: 36, steal: 0.3 }, { hits: 10, dmg: 12, r: 38, steal: 0.35 }, { hits: 14, dmg: 13, r: 42, steal: 0.4 }],
         d: ["Ráfaga de 6 golpes que te cura", "8 golpes", "10 golpes más fuertes", "14 golpes devastadores"] } }
   };
+  // ---------- combos entre escuelas: un aliado prepara al enemigo y otro lo remata ----------
+  const COMBOS = {
+    choque:     { n: "Choque térmico", mark: "hielo",     hit: "fuego",    color: "#ffb060", how: "Hielo frena o congela y Fuego golpea: estalla en área." },
+    eclipse:    { n: "Eclipse",        mark: "oscuridad", hit: "luz",      color: "#e6c8ff", how: "Oscuridad maldice y Luz golpea: daña alrededor y cura al grupo." },
+    sobrecarga: { n: "Sobrecarga",     mark: "druida",    hit: "tormenta", color: "#fff27a", how: "Druida atrapa con raíces y Tormenta golpea: el rayo salta a los cercanos." }
+  };
   const subOf = (school, sub) => (SUBS[school] && SUBS[school][sub]) ? sub : null;
-  const MINION_NAMES = { s1: "Esqueleto", s2: "Esqueleto guerrero", s3: "Esqueleto hechicero", s4: "Segador de almas", d1: "Diablillo", d2: "Sabueso infernal", d3: "Demonio guardián", d4: "Guardián mayor", dl: "Señor demonio", e1: "Brote", e2: "Ent joven", e3: "Ent", e4: "Ent anciano" };
+  const MINION_NAMES = { s1: "Esqueleto", s2: "Esqueleto guerrero", s3: "Esqueleto hechicero", s4: "Segador de almas", d1: "Diablillo", d2: "Sabueso infernal", d3: "Demonio guardián", d4: "Guardián mayor", dl: "Señor demonio", e1: "Brote", e2: "Ent joven", e3: "Ent", e4: "Ent anciano", t1: "Polluelo de tormenta", t2: "Halcón del trueno", t3: "Águila de tormenta", t4: "Ave del trueno" };
   // ---------- mazmorras ----------
   const DUNGEONS = [
     { k: 0, n: "Cripta del Archimago", lv: "6-10", min: 1, boss: "boss", desc: "Elementales, sombras y raíces. La puerta de entrada.", lists: [["fuegoel", "hieloel"], ["sombra", "raiz"], ["fuegoel", "hieloel", "sombra", "raiz"]] },
@@ -220,7 +254,7 @@
     // Tierras Malditas (segunda zona): monstruos de nivel 8 a 15 para llegar al nivel maximo
     zombi:     { n: "Zombi",              lvl: 8,  hp: 240, dmg: 24, spd: 30, aggro: 90,  reach: 14, atkcd: 1.2, xp: 130, gold: [12, 24], drop: 0.5, luck: 0.08, color: "#8aa870", weak: { luz: 1.6, fuego: 1.25 }, resist: { oscuridad: 0.3 } },
     arana:     { n: "Araña gigante",      lvl: 9,  hp: 220, dmg: 27, spd: 58, aggro: 100, reach: 13, atkcd: 0.9, xp: 160, gold: [14, 28], drop: 0.5, luck: 0.08, color: "#3a2a44", weak: { fuego: 1.4 }, resist: { druida: 0.7 } },
-    gargola:   { n: "Gárgola",            lvl: 11, hp: 380, dmg: 34, spd: 46, aggro: 100, reach: 15, atkcd: 1.0, xp: 240, gold: [20, 38], drop: 0.55, luck: 0.1, color: "#8a8a9a", weak: { druida: 1.4 }, resist: { fuego: 0.6 } },
+    gargola:   { n: "Gárgola",            lvl: 11, hp: 380, dmg: 34, spd: 46, aggro: 100, reach: 15, atkcd: 1.0, xp: 240, gold: [20, 38], drop: 0.55, luck: 0.1, color: "#8a8a9a", weak: { druida: 1.4, tormenta: 1.3 }, resist: { fuego: 0.6 } },
     ogro:      { n: "Ogro",               lvl: 13, hp: 700, dmg: 46, spd: 34, aggro: 95,  reach: 19, atkcd: 1.5, xp: 380, gold: [30, 55], drop: 0.6, luck: 0.1, color: "#7a9a50" },
     caballero: { n: "Caballero maldito",  lvl: 15, hp: 900, dmg: 52, spd: 40, aggro: 110, reach: 16, atkcd: 1.1, xp: 520, gold: [40, 70], drop: 0.65, luck: 0.12, color: "#50505c", weak: { luz: 1.6 }, resist: { oscuridad: 0.3 } },
     // Cumbres Heladas y Pantano Sombrio: "base" reutiliza el dibujo de otro monstruo con un tinte
@@ -232,7 +266,7 @@
     escorpion:     { n: "Escorpión",          lvl: 9,  hp: 260,  dmg: 26, spd: 44, aggro: 90,  reach: 15, atkcd: 1.0, xp: 165,  gold: [15, 28], drop: 0.5,  luck: 0.08, color: "#c8782a", weak: { hielo: 1.5 }, resist: { fuego: 0.6 } },
     arana_arena:   { n: "Araña de las dunas", base: "arana", tint: ["#b86a10", 0.45], lvl: 10, hp: 300, dmg: 29, spd: 56, aggro: 95, reach: 13, atkcd: 0.9, xp: 190, gold: [16, 30], drop: 0.5, luck: 0.08, color: "#c8a050", weak: { hielo: 1.4 } },
     momia:         { n: "Momia",              lvl: 11, hp: 430,  dmg: 32, spd: 28, aggro: 90,  reach: 14, atkcd: 1.2, xp: 250,  gold: [20, 38], drop: 0.55, luck: 0.1,  color: "#d8ccA0", weak: { fuego: 1.6 }, resist: { oscuridad: 0.4 } },
-    murcielago:    { n: "Murciélago cavernario", lvl: 11, hp: 260, dmg: 30, spd: 62, aggro: 105, reach: 13, atkcd: 0.8, xp: 230, gold: [16, 32], drop: 0.45, luck: 0.08, color: "#6a4a8a", weak: { luz: 1.5 }, resist: { oscuridad: 0.5 } },
+    murcielago:    { n: "Murciélago cavernario", lvl: 11, hp: 260, dmg: 30, spd: 62, aggro: 105, reach: 13, atkcd: 0.8, xp: 230, gold: [16, 32], drop: 0.45, luck: 0.08, color: "#6a4a8a", weak: { luz: 1.5, tormenta: 1.4 }, resist: { oscuridad: 0.5 } },
     golem:         { n: "Gólem de cristal",   lvl: 14, hp: 850,  dmg: 46, spd: 28, aggro: 90,  reach: 19, atkcd: 1.5, xp: 430,  gold: [32, 58], drop: 0.6,  luck: 0.12, color: "#7a8ab8", weak: { druida: 1.5 }, resist: { hielo: 0.4 } },
     fantasma:      { n: "Ánima en pena",      lvl: 13, hp: 520,  dmg: 42, spd: 46, aggro: 105, reach: 14, atkcd: 1.0, xp: 380,  gold: [28, 50], drop: 0.55, luck: 0.12, color: "#bfe8e0", weak: { luz: 1.7 }, resist: { oscuridad: 0.3 } },
     lobo_sombrio:  { n: "Lobo sombrío",       base: "lobo", tint: ["#2a1848", 0.65], lvl: 13, hp: 560, dmg: 44, spd: 54, aggro: 100, reach: 13, atkcd: 0.9, xp: 390, gold: [28, 52], drop: 0.55, luck: 0.12, color: "#4a3a6a", weak: { luz: 1.5 } },
@@ -443,7 +477,8 @@
     hielo:     ["#3a78c8", "#5ab0e8", "#8fd8ff", "#2a5aa8", "#bfeaff", "#e8f6ff", "#4a98d8", "#7fc8f0", "#244f96", "#a0d8f8"],
     oscuridad: ["#3a2058", "#5a2c88", "#7a40b0", "#221036", "#9a5ad0", "#4a2a78", "#b36bff", "#2a1848", "#6a3aa8", "#1a0c2a"],
     luz:       ["#e8e0c8", "#fff6d8", "#ffe27a", "#f0d070", "#ffffff", "#c9a43c", "#fff0a0", "#e8c25a", "#fffbe0", "#d8c890"],
-    druida:    ["#3f7a32", "#4aa040", "#74d44e", "#2a5a22", "#6a8a3a", "#8a6a3a", "#5a8a30", "#a0d060", "#4a3418", "#2f8a30"]
+    druida:    ["#3f7a32", "#4aa040", "#74d44e", "#2a5a22", "#6a8a3a", "#8a6a3a", "#5a8a30", "#a0d060", "#4a3418", "#2f8a30"],
+    tormenta:  ["#2c3a86", "#3a56c8", "#5a86ff", "#1c2458", "#7aa8ff", "#e0c020", "#4a2a90", "#fff27a", "#34406a", "#8a6aff"]
   };
   // economia: los monstruos dan mas oro y pocos objetos; el oro compra Bless, y cada Bless mejora +1 una pieza puesta
   const GOLD_MULT = 3, DROP_MULT = 0.6, BLESS_PRICE = 300, MAX_PLUS = 7;
@@ -510,6 +545,7 @@
     return { slot, rar, v: 2, lvl, stats, ci, color: COLORS[ci], name: BASES[slot][Math.floor(rnd() * 3)] + " " + SUFFIX[main] };
   }
   const xpNeed = l => Math.round(30 * Math.pow(l, 1.6));
+  const DEATH_XP = 0.1;                                    // al morir se pierde el 10% de lo que pide el nivel
 
-  return { TS, MW, MH, SCHOOLS, SPELLS, FORMS, MINIONS, MINION_NAMES, SUBS, SUB_SPELLS, SUB_LVL, RESPEC_PRICE, subOf, DUNGEONS, DUN_MODS, RANK_LVLS, rankOf, spellFor, spellsFor, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, migrateItem, itemColor, PALETTE, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, genWild, wildSpawns, ZONES, genZone, zoneSpawns, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 30, ARENA_LVL: 20, visOf, BASES, GOLD_MULT, DROP_MULT, BLESS_PRICE, MAX_PLUS, itemStats, itemName, sellPrice, SPECIALS, specialOf };
+  return { COMBOS, DEATH_XP, TS, MW, MH, SCHOOLS, SPELLS, FORMS, MINIONS, MINION_NAMES, SUBS, SUB_SPELLS, SUB_LVL, RESPEC_PRICE, subOf, DUNGEONS, DUN_MODS, RANK_LVLS, rankOf, spellFor, spellsFor, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, migrateItem, itemColor, PALETTE, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, genWild, wildSpawns, ZONES, genZone, zoneSpawns, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 30, ARENA_LVL: 20, visOf, BASES, GOLD_MULT, DROP_MULT, BLESS_PRICE, MAX_PLUS, itemStats, itemName, sellPrice, SPECIALS, specialOf };
 });

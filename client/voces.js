@@ -36,7 +36,7 @@
   function next(vol) { if (!queue.length) { speech = null; return; } speech = play(queue.shift(), vol); speech.onended = () => next(vol); }
   // voz masculina del navegador, solo para respuestas armadas en el momento (con nombres y numeros)
   const maleVoice = () => window.speechSynthesis ? speechSynthesis.getVoices().find(v => /^es/i.test(v.lang) && /pablo|raul|raúl|alvaro|álvaro|jorge|tomas|tomás|diego|enrique|carlos|\bmale\b|hombre/i.test(v.name)) : null;
-  const SYN = { fuego: [0.7, 0.98], hielo: [0.95, 0.82], oscuridad: [0.35, 0.8], luz: [0.8, 0.88], druida: [0.55, 0.86] };
+  const SYN = { fuego: [0.7, 0.98], hielo: [0.95, 0.82], oscuridad: [0.35, 0.8], luz: [0.8, 0.88], druida: [0.55, 0.86], tormenta: [0.85, 1.02] };
 
   function talk(school, text) {
     if (!on) return; hush();
