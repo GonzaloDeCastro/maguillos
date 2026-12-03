@@ -259,12 +259,26 @@
     g.restore();
   }
 
-  // muro de fuego: una fila de llamas entre dos puntos
+  // muro de fuego: suelo chamuscado con grieta al rojo vivo, llamas con nucleo claro, brasas que suben y brillo de calor
   function wall(g, x1, y1, x2, y2, left, t) {
-    const len = Math.hypot(x2 - x1, y2 - y1), n = Math.max(2, Math.round(len / 7)), up = Math.min(1, left / 0.6);
-    g.save(); g.strokeStyle = "rgba(60,16,4,.5)"; g.lineWidth = 7; g.lineCap = "round"; g.beginPath(); g.moveTo(x1, y1 + 8); g.lineTo(x2, y2 + 8); g.stroke(); g.globalAlpha = 0.93;
+    const len = Math.hypot(x2 - x1, y2 - y1), n = Math.max(2, Math.round(len / 7)), up = Math.min(1, left / 0.6), fade = Math.min(1, left / 1.2);
+    g.save(); g.lineCap = "round";
+    g.strokeStyle = "rgba(24,8,4,.6)"; g.lineWidth = 9; g.beginPath(); g.moveTo(x1, y1 + 8); g.lineTo(x2, y2 + 8); g.stroke();
+    g.strokeStyle = "rgba(255,70,10," + ((0.35 + 0.15 * Math.sin(t / 110)) * up).toFixed(2) + ")"; g.lineWidth = 3; g.beginPath(); g.moveTo(x1, y1 + 8); g.lineTo(x2, y2 + 8); g.stroke();
+    g.globalAlpha = 0.93;
     const pts = []; for (let i = 0; i <= n; i++) pts.push([x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n + 8, i]);
-    for (const [x, y, i] of pts.sort((a, b) => a[1] - b[1])) flame(g, x + Math.sin(i * 2.7) * 2, y, 3.6, (14 + hs(i, 51) * 9) * up, t, i);
+    for (const [x, y, i] of pts) { const px = Math.round(x + Math.sin(i * 5.1) * 3); g.fillStyle = "#1a0804"; g.fillRect(px - 1, y - 1, 3, 2); g.fillStyle = i % 2 ? "#ff6a1a" : "#ffd24a"; g.fillRect(px, y - 1, 1, 1); }
+    for (const [x, y, i] of pts.slice().sort((a, b) => a[1] - b[1])) {
+      const fx = x + Math.sin(i * 2.7) * 2, hh = (14 + hs(i, 51) * 9) * up;
+      flame(g, fx, y, 3.6, hh, t, i);
+      flame(g, fx + Math.sin(t / 90 + i) * 0.6, y - 1, 1.5, hh * 0.55, t + 40, i + 0.5);
+    }
+    for (let i = 0; i < n + 3; i++) {
+      const ph = (t / 900 + hs(i, 53)) % 1, u = hs(i, 54), x = x1 + (x2 - x1) * u + Math.sin(t / 200 + i) * 2.5, y = y1 + (y2 - y1) * u + 6 - ph * 30 * up;
+      g.globalAlpha = (1 - ph) * fade; g.fillStyle = i % 3 ? "#ffb030" : "#fff0a0"; g.fillRect(Math.round(x), Math.round(y), i % 4 ? 1 : 2, i % 4 ? 1 : 2);
+    }
+    g.globalAlpha = (0.09 + 0.03 * Math.sin(t / 130)) * up; g.globalCompositeOperation = "lighter"; g.strokeStyle = "#ff6a1a"; g.lineWidth = 16;
+    g.beginPath(); g.moveTo(x1, y1 - 2); g.lineTo(x2, y2 - 2); g.stroke();
     g.restore();
   }
   // rayo quebrado entre dos puntos; cambia de forma cada 50 ms
