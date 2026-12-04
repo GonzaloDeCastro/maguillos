@@ -9,7 +9,8 @@
 (function () {
   "use strict";
   const SAME = ["sp", "inv", "equip", "gear", "vis"];   // partes de "tu mago" que casi nunca cambian
-  const PROTO = 1, PREFIX = "maguitos-", MAX_GUESTS = 4, CHUNK = 15000;
+  const PST = ["name", "look", "school", "team", "sub", "vis", "bot", "lvl", "maxhp"];   // partes de los otros magos que casi nunca cambian
+  const PROTO = 2, PREFIX = "maguitos-", MAX_GUESTS = 4, CHUNK = 15000;
   const PEER_CDN = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
   const qs = new URLSearchParams(location.search);
 
@@ -71,8 +72,10 @@
   // un "enlace" = una conexion con otro jugador: { send(obj), onMsg(fn), onClose(fn), busy(), close() }
   function makeLink(rawSend, rawClose, busyFn) {
     const f = framed(rawSend); let onMsg = null, onClose = null, closed = false;
+    const send = o => { if (!closed) try { f.send(o); } catch (e) {} };
     return {
-      send: o => { if (!closed) try { f.send(o); } catch (e) {} },
+      send, sendFast: send, route: () => Promise.resolve(null),
+      _msg: o => onMsg && onMsg(o),
       onMsg: fn => { onMsg = fn; }, onClose: fn => { onClose = fn; },
       busy: busyFn || (() => false),
       close: () => { if (!closed) { closed = true; try { rawClose(); } catch (e) {} } },
@@ -107,6 +110,24 @@
   const wrapConn = conn => {
     const L = makeLink(s => conn.send(s), () => conn.close(), () => { const dc = conn.dataChannel; return (!!dc && dc.bufferedAmount > 256 * 1024) || (conn.bufferSize || 0) > 4; });
     conn.on("data", d => L._in(d)); conn.on("close", () => L._closed()); conn.on("error", () => L._closed());
+    // Canal rapido para las fotos del mundo: sin orden ni reintentos. Si se pierde una, la siguiente la reemplaza
+    // (en el canal seguro, un paquete perdido frena todo lo que viene detras hasta que se reenvia).
+    const pc = conn.peerConnection;
+    try {
+      const ch = pc.createDataChannel("fotos", { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 });
+      ch.onmessage = ev => { let o = null; try { o = JSON.parse(ev.data); } catch (e) {} if (o) L._msg(o); };
+      L.sendFast = o => {
+        if (ch.readyState === "open") { const s = JSON.stringify(o); if (s.length < 60000) { if (ch.bufferedAmount < 128 * 1024) try { ch.send(s); } catch (e) {} return; } }
+        L.send(o);
+      };
+    } catch (e) {}
+    L.route = () => pc && pc.getStats ? pc.getStats().then(st => {                 // conexion directa o por un servidor intermedio
+      let pair = null;
+      st.forEach(r => { if (r.type === "transport" && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId); });
+      if (!pair) st.forEach(r => { if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") pair = r; });
+      if (!pair) return null; const lc = st.get(pair.localCandidateId), rc = st.get(pair.remoteCandidateId);
+      return { relay: !!((lc && lc.candidateType === "relay") || (rc && rc.candidateType === "relay")) };
+    }).catch(() => null) : Promise.resolve(null);
     return L;
   };
   // Transporte de prueba: ?red=local conecta pestanas del mismo navegador (BroadcastChannel), sin internet.
@@ -186,8 +207,17 @@
         for (const [id, g] of guests) {
           if (g.link.busy()) continue;                      // ~30 fotos por segundo; si la conexion va lenta se espera (los eventos se juntan)
           const s = world.snapshot(id); if (!s) continue;
-          for (const k of SAME) { const j = JSON.stringify(s.you[k]); if (g.last[k] === j) delete s.you[k]; else g.last[k] = j; }   // lo que no cambio no se vuelve a mandar
-          g.link.send({ t: "s", s });
+          // Lo que no se puede perder (eventos y cambios de equipo/aspecto) va por el canal seguro, solo cuando cambia.
+          // La foto (posiciones, vida...) va por el canal rapido.
+          if (s.ev.length) g.link.send({ t: "ev", ev: s.ev }); delete s.ev;
+          const yd = {}; let ych = false;
+          for (const k of SAME) { const j = JSON.stringify(s.you[k]); if (g.last[k] !== j) { g.last[k] = j; yd[k] = s.you[k]; ych = true; } delete s.you[k]; }
+          if (ych) g.link.send({ t: "you", d: yd });
+          for (const o of s.players) {
+            const st = {}; for (const k of PST) { st[k] = o[k]; delete o[k]; }
+            const j = JSON.stringify(st); if (g.pl.get(o.id) !== j) { g.pl.set(o.id, j); g.link.send({ t: "pl", id: o.id, d: st }); }
+          }
+          s.n = ++g.n; g.link.sendFast({ t: "s", s });
         }
       });
       const world = W.world;
@@ -198,10 +228,12 @@
           if (m.t === "hello" && !pid) {
             if (m.v !== PROTO) { link.send({ t: "no", why: "Tu versión del juego es distinta a la de tu amigo. Recargá la página (Ctrl+F5) los dos." }); setTimeout(link.close, 300); return; }
             if (guests.size >= MAX_GUESTS) { link.send({ t: "no", why: "La sala está llena (máximo " + (MAX_GUESTS + 1) + " jugadores)." }); setTimeout(link.close, 300); return; }
-            const p = world.addPlayer(m.profile || {}, {}); pid = p.id; guests.set(pid, { link, name: p.name, last: {} });
+            const p = world.addPlayer(m.profile || {}, {}); pid = p.id; guests.set(pid, { link, name: p.name, last: {}, pl: new Map(), st: null, n: 0 });
             link.send({ t: "welcome", id: pid, mode: world.mode });
             world.ev({ t: "msg", text: "🔗 " + p.name + " entró a la partida" }); notify();
           } else if (m.t === "c" && pid) world.command(pid, m.c);
+          else if (m.t === "ping") link.send({ t: "pong", at: m.at });
+          else if (m.t === "st" && pid) { const g = guests.get(pid); if (g) { g.st = { ping: m.ping | 0, ups: m.ups | 0, relay: typeof m.relay === "boolean" ? m.relay : null }; notify(); } }
         });
         link.onClose(() => {
           if (!pid) return; const g = guests.get(pid), p = world.players.get(pid); guests.delete(pid);
@@ -214,6 +246,7 @@
         return Object.assign(api, {
           room: code, link: roomLink(code), multi: "host",
           players: list, onRoom: fn => { roomFn = fn; },
+          guestStats: () => [...guests.values()].map(g => Object.assign({ name: g.name }, g.st || {})),
           pause: () => {},                                  // con amigos conectados el mundo no se detiene
           stop: () => { stop0(); for (const g of guests.values()) { g.link.send({ t: "bye" }); setTimeout(g.link.close, 150); } guests.clear(); setTimeout(room.close, 300); }
         });
@@ -225,27 +258,41 @@
       code = cleanCode(code);
       if (!code) return Promise.reject(new Error("Falta el código de la sala."));
       return transport().join(code).then(link => new Promise((ok, ko) => {
-        let listener = null, last = null, ended = false, endFn = null, welcomed = false;
-        const end = why => { if (ended) return; ended = true; link.close(); if (endFn) endFn(why); };
+        let listener = null, last = null, ended = false, endFn = null, welcomed = false, statFn = null;
+        let youSt = {}, pend = [], lastT = -1, frames = 0; const plSt = new Map(), stats = { ping: 0, ups: 0, relay: null };
+        const end = why => { if (ended) return; ended = true; clearInterval(meter); link.close(); if (endFn) endFn(why); };
+        const meter = setInterval(() => {                    // cada 2 s: demora (ping), fotos por segundo y tipo de conexion
+          if (ended) return; stats.ups = Math.round(frames / 2); frames = 0; link.send({ t: "ping", at: performance.now() });
+          link.route().then(r => { if (r) stats.relay = r.relay; link.send({ t: "st", ping: stats.ping, ups: stats.ups, relay: stats.relay }); if (statFn) statFn(stats); });
+        }, 2000);
         const api = {
           mode: "coop", id: null, seed: 0, room: code, link: roomLink(code), multi: "guest",
           send: cmd => link.send({ t: "c", c: cmd }),
           onSnapshot: fn => { listener = fn; },
-          onEnd: fn => { endFn = fn; },
+          onEnd: fn => { endFn = fn; }, onStats: fn => { statFn = fn; }, stats: () => stats,
           exportProfile: () => {                            // el progreso de tu mago viene en cada foto del mundo
             const y = last && last.you; if (!y) return null;
             return { name: y.name, school: y.school, sub: y.sub, look: y.look, lvl: y.lvl, xp: y.xp, gold: y.gold, bless: y.bless, kills: y.kills, deaths: y.deaths, inv: y.inv, equip: y.equip };
           },
-          stop: () => { ended = true; link.close(); }, pause: () => {}
+          stop: () => { ended = true; clearInterval(meter); link.close(); }, pause: () => {}
         };
-        const to = setTimeout(() => { if (!welcomed) { link.close(); ko(new Error("La sala no respondió.")); } }, 10000);
+        const to = setTimeout(() => { if (!welcomed) { clearInterval(meter); link.close(); ko(new Error("La sala no respondió.")); } }, 10000);
         link.onMsg(m => {
-          if (m.t === "s") { const y = m.s.you, p = last && last.you; if (p) for (const k of SAME) if (!(k in y)) y[k] = p[k]; last = m.s; if (listener) listener(m.s); }
+          if (m.t === "s") {
+            const s = m.s; if (s.n <= lastT || !SAME.every(k => k in youSt)) return;   // foto vieja (llego tarde) o todavia falta tu mago
+            lastT = s.n; Object.assign(s.you, youSt);
+            s.players = s.players.filter(o => plSt.has(o.id)).map(o => Object.assign(o, plSt.get(o.id)));
+            s.ev = pend; pend = []; frames++; last = s; if (listener) listener(s);
+          }
+          else if (m.t === "ev") { for (const e of m.ev) pend.push(e); if (pend.length > 400) pend.splice(0, pend.length - 400); }
+          else if (m.t === "you") Object.assign(youSt, m.d);
+          else if (m.t === "pl") plSt.set(m.id, m.d);
+          else if (m.t === "pong") stats.ping = Math.round(performance.now() - m.at);
           else if (m.t === "welcome") { welcomed = true; clearTimeout(to); api.id = m.id; api.mode = m.mode; ok(api); }
-          else if (m.t === "no") { clearTimeout(to); link.close(); ko(new Error(m.why)); }
+          else if (m.t === "no") { clearTimeout(to); clearInterval(meter); link.close(); ko(new Error(m.why)); }
           else if (m.t === "bye") end("Tu amigo cerró la partida.");
         });
-        link.onClose(() => { if (!welcomed) { clearTimeout(to); ko(new Error("Se cortó la conexión con la sala.")); } else end("Se perdió la conexión con la partida."); });
+        link.onClose(() => { if (!welcomed) { clearTimeout(to); clearInterval(meter); ko(new Error("Se cortó la conexión con la sala.")); } else end("Se perdió la conexión con la partida."); });
         link.send({ t: "hello", v: PROTO, profile });
       }));
     },

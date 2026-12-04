@@ -1,5 +1,10 @@
 # Historial de versiones
 
+## v1.2.2 - 2026-12-04
+- Menos trabas al jugar como invitado: las fotos del mundo viajan por un canal rápido que no espera paquetes perdidos (si se pierde una, la siguiente la reemplaza). Lo importante (golpes, objetos, mensajes) sigue por el canal seguro.
+- Se manda mucha menos información: el aspecto y el nombre de cada mago solo se envían cuando cambian.
+- Medidor de conexión: el botón «🔗 Sala» del invitado muestra la demora (ms) y se pone naranja si la conexión es lenta. En el panel se ve si la conexión es directa o pasa por un servidor intermedio (más lento). El anfitrión ve la demora de cada amigo.
+
 ## v1.2.1 - 2026-12-04
 - Jugar en la sala de un amigo ahora se siente fluido: tu mago se mueve al instante cuando apretás las teclas o el joystick, sin esperar la respuesta del anfitrión (después se corrige solo si hace falta).
 - El invitado recibe el mundo más seguido (30 veces por segundo en vez de 20) y se manda menos información repetida.

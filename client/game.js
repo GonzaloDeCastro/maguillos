@@ -138,17 +138,23 @@
   function salaUi(n) {                                       // boton "Sala" arriba: solo en partidas con amigos
     const on = !!(n && n.multi); $("salaBtn").hidden = !on; $("salaBox").hidden = true; $("pauseBox").querySelector("h2").textContent = on ? "Menú (la partida sigue)" : "Pausa";
     if (!on) return;
-    const upd = () => { $("salaBtn").textContent = n.multi === "host" ? "🔗 Sala · " + (n.players().length + 1) + " jugador" + (n.players().length ? "es" : "") : "🔗 Sala de tu amigo"; if (!$("salaBox").hidden) showSala(true); };
-    if (n.onRoom) n.onRoom(upd); upd();
+    const upd = () => {
+      const st = n.stats ? n.stats() : null;
+      $("salaBtn").textContent = n.multi === "host" ? "🔗 Sala · " + (n.players().length + 1) + " jugador" + (n.players().length ? "es" : "") : "🔗 Sala de tu amigo" + (st && st.ping ? " · " + st.ping + " ms" : "");
+      $("salaBtn").classList.toggle("slow", !!(st && (st.ping > 180 || st.relay)));
+      if (!$("salaBox").hidden) showSala(true);
+    };
+    if (n.onRoom) n.onRoom(upd); if (n.onStats) n.onStats(upd); upd();
   }
   function showSala(on) {
     if (!net || !net.multi || !on) { $("salaBox").hidden = true; return; }
-    const host = net.multi === "host", file = location.protocol === "file:", who = host ? net.players() : null;
+    const host = net.multi === "host", file = location.protocol === "file:", who = host ? net.guestStats() : null;
+    const conn = st => !st || !st.ups ? "midiendo…" : `${st.ping} ms · ${st.ups} fotos/s · ${st.relay === true ? "<span class='warn'>por servidor intermedio (más lento)</span>" : st.relay === false ? "directa" : "?"}`;
     $("salaBody").innerHTML = `${host ? `<p>Tu navegador corre el mundo para todos. Pasales este link a tus amigos (hasta 4) para que entren con su mago:</p>` : `<p>Estás en la partida de tu amigo. Podés pasar este link a otro amigo para que también entre:</p>`}
       <div class="lnk"><input id="salaLink" readonly value="${esc(net.link)}"><button id="salaCopy" class="go">Copiar</button></div>
       <div>Código de la sala: <span class="code">${esc(net.room)}</span></div>
       ${file ? `<p class="warn">Abriste el juego como archivo, así que este link solo sirve en tu computadora. Que tus amigos abran la página web del juego y pongan el código en «Unirme a una sala».</p>` : ""}
-      ${host ? `<p><b>En la partida:</b></p><ul><li>${esc(curProf ? curProf.name : "Vos")} (vos, anfitrión)</li>${who.map(n => `<li>${esc(n)}</li>`).join("")}</ul><p class="dim">Si cerrás esta pestaña o salís, la partida termina para todos (cada uno conserva lo que ganó).</p>` : `<p class="dim">Si tu amigo cierra su pestaña, la partida termina (tu progreso queda guardado).</p>`}
+      ${host ? `<p><b>En la partida:</b></p><ul><li>${esc(curProf ? curProf.name : "Vos")} (vos, anfitrión)</li>${who.map(g => `<li>${esc(g.name)} <span class="dim">— ${conn(g)}</span></li>`).join("")}</ul><p class="dim">Si cerrás esta pestaña o salís, la partida termina para todos (cada uno conserva lo que ganó).</p>` : `<p><b>Tu conexión:</b> ${conn(net.stats())}</p>${net.stats().relay ? `<p class="warn">La conexión pasa por un servidor intermedio gratuito y por eso va con demora. Suele pasar con datos móviles o redes de trabajo/escuela: probá con los dos en wifi de casa.</p>` : ""}<p class="dim">Si tu amigo cierra su pestaña, la partida termina (tu progreso queda guardado).</p>`}
       <div class="acts">${navigator.share && !file ? `<button id="salaShare" class="ghost">Compartir…</button>` : ""}<button id="salaClose" class="ghost">Seguir jugando</button></div>`;
     $("salaBox").hidden = false; keys = {};
     $("salaCopy").onclick = () => {
