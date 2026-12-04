@@ -88,22 +88,86 @@
     const box = $("menuBody"), s = D.SCHOOLS[profile.school], maxed = profile.lvl >= D.ARENA_LVL; $("menu").hidden = false; $("ui").hidden = true;
     const lock = `<span class="need">Requiere nivel ${D.ARENA_LVL}. Tu nivel: ${profile.lvl}. Subí de nivel en la campaña.</span>`;
     box.innerHTML = `<h2>Elegí cómo jugar</h2><p class="dim">${esc(profile.name)} · ${s.title} · Nivel ${profile.lvl}</p>
+      ${inviteRoom ? `<div class="card invite"><b>🔗 Te invitaron a una partida</b><span class="dim">Sala <b>${esc(inviteRoom)}</b>. Entrás con ${esc(profile.name)} y tu progreso se guarda en este navegador.</span><button id="joinInv" class="go">Entrar a la sala</button></div>` : ""}
       <div id="modes">
-        <div class="card mode" data-m="coop"><b>Campaña cooperativa</b><span class="dim">El mundo común. Subí de nivel tranquilo, cazá monstruos, juntá objetos y mejorá tu mago. Formá un grupo de <b>al menos 2 magos</b> para entrar a la mazmorra y vencer al jefe.</span><span class="sp">Tu progreso se guarda · sin combate entre magos</span></div>
+        <div class="card mode" data-m="coop"><b>Campaña cooperativa</b><span class="dim">El mundo común. Subí de nivel tranquilo, cazá monstruos, juntá objetos y mejorá tu mago. Formá un grupo de <b>al menos 2 magos</b> para entrar a la mazmorra y vencer al jefe.</span><span class="sp">Tu progreso se guarda · sin combate entre magos</span><div class="sala"><button data-sala="host">👥 Crear sala con amigos</button><button data-sala="join">🔗 Unirme a una sala</button></div></div>
         <div class="card mode ${maxed ? "" : "locked"}" data-m="dm"><b>Todos contra todos</b><span class="dim">Arena de combate. Cada mago pelea por su cuenta. Gana quien llegue primero a 15 derrotas o tenga más a los 5 minutos.</span>${maxed ? `<span class="sp">Con todos tus poderes · reaparecés al instante</span>` : lock}</div>
         <div class="card mode ${maxed ? "" : "locked"}" data-m="team"><b>Clan contra clan</b><span class="dim">4 contra 4. Jugás solo con magos de tu clan contra el otro. Gana el clan con más derrotas.</span>${maxed ? `<span class="sp">Elegí tu clan:</span>
           <div class="clans"><button data-t="0" style="border-color:${CLAN[0].c};color:${CLAN[0].c}">${CLAN[0].n}</button><button data-t="1" style="border-color:${CLAN[1].c};color:${CLAN[1].c}">${CLAN[1].n}</button></div>` : lock}</div>
       </div><button id="back" class="ghost">Volver a mis magos</button>`;
-    box.querySelectorAll(".mode").forEach(c => c.onclick = e => { const m = c.dataset.m; if (c.classList.contains("locked")) return; if (m === "team") { const tb = e.target.closest("button[data-t]"); if (tb) start(profile, "team", +tb.dataset.t); } else start(profile, m, null); });
+    if ($("joinInv")) $("joinInv").onclick = () => startMulti(profile, "join", inviteRoom);
+    box.querySelectorAll(".mode").forEach(c => c.onclick = e => { const m = c.dataset.m; const sb = e.target.closest("[data-sala]"); if (sb) { if (sb.dataset.sala === "host") startMulti(profile, "host"); else askRoom(profile); return; } if (c.classList.contains("locked")) return; if (m === "team") { const tb = e.target.closest("button[data-t]"); if (tb) start(profile, "team", +tb.dataset.t); } else start(profile, m, null); });
     $("back").onclick = () => showMenu();
   }
 
+  // ---------- jugar con amigos: salas sin servidor (ver client/net.js) ----------
+  let inviteRoom = ArcNet.roomFromUrl();                    // abriste un link de invitacion (?sala=...)
+  function askRoom(profile) {
+    const box = $("menuBody");
+    box.innerHTML = `<h2>Unirme a una sala</h2><p class="dim">Pegá el link o el código que te pasó tu amigo.</p>
+      <div id="joinForm"><input id="roomIn" placeholder="Link o código de la sala" autocomplete="off"><button id="roomGo" class="go">Entrar</button><button id="back" class="ghost">Volver</button></div>`;
+    const go = () => { const c = ArcNet.cleanCode($("roomIn").value); if (c) startMulti(profile, "join", c); else $("roomIn").focus(); };
+    $("roomGo").onclick = go; $("roomIn").onkeydown = e => { if (e.key === "Enter") go(); }; $("back").onclick = () => showModes(profile); $("roomIn").focus();
+  }
+  function startMulti(profile, kind, code) {
+    const box = $("menuBody"); $("menu").hidden = false; $("ui").hidden = true; if (net) { net.stop(); net = null; S = null; }
+    box.innerHTML = `<h2>${kind === "host" ? "Abriendo la sala…" : "Entrando a la sala…"}</h2><p class="dim">Conectando con ${kind === "host" ? "el servicio de salas" : "tu amigo"}. Puede tardar unos segundos.</p><button id="back" class="ghost">Cancelar</button>`;
+    let cancel = false; $("back").onclick = () => { cancel = true; showModes(profile); };
+    const pr = kind === "host" ? ArcNet.host(profile, { mode: "coop", seed: 1337 }) : ArcNet.join(code, profile);
+    pr.then(api => {
+      if (cancel) { api.stop(); return; }
+      if (kind === "join") {
+        inviteRoom = null; try { const u = new URL(location.href); u.searchParams.delete("sala"); history.replaceState(null, "", u); } catch (e) {}
+        api.onEnd(why => roomEnded(why));
+      }
+      start(profile, "coop", null, api);
+      say(kind === "host" ? "Sala abierta. Tocá «🔗 Sala» (arriba) para copiar el link y pasárselo a tus amigos." : "¡Entraste a la partida de tu amigo!", "#9affb0");
+      if (kind === "host") showSala(true);
+    }, err => {
+      if (cancel) return;
+      box.innerHTML = `<h2>${kind === "host" ? "No se pudo abrir la sala" : "No se pudo entrar a la sala"}</h2><p class="dim">${esc(err.message)}</p><button id="retry" class="go">Probar de nuevo</button><button id="back" class="ghost">Volver</button>`;
+      $("retry").onclick = () => startMulti(profile, kind, code); $("back").onclick = () => showModes(profile);
+    });
+  }
+  function roomEnded(why) {                                 // se cerro la sala del amigo: se guarda el progreso y se vuelve al menu
+    saveProf(); const prof = curProf; if (net) { net.stop(); net = null; S = null; }
+    $("pauseBox").hidden = true; $("salaBox").hidden = true; $("endBox").hidden = true; $("ui").hidden = true; $("menu").hidden = false; ArcVoice.stop();
+    $("menuBody").innerHTML = `<h2>Terminó la partida en sala</h2><p class="dim">${esc(why)} Tu progreso quedó guardado.</p><button id="back" class="go">Volver</button>`;
+    $("back").onclick = () => prof ? showModes(prof) : showMenu();
+  }
+  function salaUi(n) {                                       // boton "Sala" arriba: solo en partidas con amigos
+    const on = !!(n && n.multi); $("salaBtn").hidden = !on; $("salaBox").hidden = true; $("pauseBox").querySelector("h2").textContent = on ? "Menú (la partida sigue)" : "Pausa";
+    if (!on) return;
+    const upd = () => { $("salaBtn").textContent = n.multi === "host" ? "🔗 Sala · " + (n.players().length + 1) + " jugador" + (n.players().length ? "es" : "") : "🔗 Sala de tu amigo"; if (!$("salaBox").hidden) showSala(true); };
+    if (n.onRoom) n.onRoom(upd); upd();
+  }
+  function showSala(on) {
+    if (!net || !net.multi || !on) { $("salaBox").hidden = true; return; }
+    const host = net.multi === "host", file = location.protocol === "file:", who = host ? net.players() : null;
+    $("salaBody").innerHTML = `${host ? `<p>Tu navegador corre el mundo para todos. Pasales este link a tus amigos (hasta 4) para que entren con su mago:</p>` : `<p>Estás en la partida de tu amigo. Podés pasar este link a otro amigo para que también entre:</p>`}
+      <div class="lnk"><input id="salaLink" readonly value="${esc(net.link)}"><button id="salaCopy" class="go">Copiar</button></div>
+      <div>Código de la sala: <span class="code">${esc(net.room)}</span></div>
+      ${file ? `<p class="warn">Abriste el juego como archivo, así que este link solo sirve en tu computadora. Que tus amigos abran la página web del juego y pongan el código en «Unirme a una sala».</p>` : ""}
+      ${host ? `<p><b>En la partida:</b></p><ul><li>${esc(curProf ? curProf.name : "Vos")} (vos, anfitrión)</li>${who.map(n => `<li>${esc(n)}</li>`).join("")}</ul><p class="dim">Si cerrás esta pestaña o salís, la partida termina para todos (cada uno conserva lo que ganó).</p>` : `<p class="dim">Si tu amigo cierra su pestaña, la partida termina (tu progreso queda guardado).</p>`}
+      <div class="acts">${navigator.share && !file ? `<button id="salaShare" class="ghost">Compartir…</button>` : ""}<button id="salaClose" class="ghost">Seguir jugando</button></div>`;
+    $("salaBox").hidden = false; keys = {};
+    $("salaCopy").onclick = () => {
+      const inp = $("salaLink"), ok = () => { $("salaCopy").textContent = "¡Copiado!"; setTimeout(() => { if ($("salaCopy")) $("salaCopy").textContent = "Copiar"; }, 1500); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(net.link).then(ok, () => { inp.select(); try { document.execCommand("copy"); ok(); } catch (e) {} });
+      else { inp.select(); try { document.execCommand("copy"); ok(); } catch (e) {} }
+    };
+    if ($("salaShare")) $("salaShare").onclick = () => navigator.share({ title: "Maguitos", text: "¡Vení a jugar conmigo a Maguitos!", url: net.link }).catch(() => {});
+    $("salaClose").onclick = () => showSala(false);
+  }
+  $("salaBtn").onclick = () => showSala($("salaBox").hidden);
+  $("salaX").onclick = () => showSala(false);
+
   // ---------- partida ----------
-  function start(profile, md, team) {
+  function start(profile, md, team, link) {
     if (md !== "coop" && profile.lvl < D.ARENA_LVL) { showModes(profile); return; }
     if (net) net.stop(); $("pauseBox").hidden = true;
     mode = md; curProf = profile; curTeam = team || 0; endShown = false; partyJson = "";
-    net = ArcNet.local(profile, { mode: md, team: curTeam, seed: md === "coop" ? 1337 : 100 + Math.floor(Math.random() * 9000) }); myId = net.id; S = null; map = null; mapKey = ""; parts = []; disp.clear(); invJson = "";
+    net = link || ArcNet.local(profile, { mode: md, team: curTeam, seed: md === "coop" ? 1337 : 100 + Math.floor(Math.random() * 9000) }); myId = net.id; salaUi(net); S = null; map = null; mapKey = ""; parts = []; disp.clear(); invJson = "";
     net.onSnapshot(s => { const k = s.mapk.k + s.mapk.s; if (!map || k !== mapKey) { mapKey = k; map = D.genMapFor(s.mapk.k, s.mapk.s); buildMini(); disp.clear(); } S = s; syncDoor(); offerSub(); ArcAudio.music(mode === "coop" ? "z" + s.z : mode); onEvents(s.ev); });
     $("menu").hidden = true; $("ui").hidden = false; $("deadBox").hidden = true; $("endBox").hidden = true; $("feed").innerHTML = ""; $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true;
     const sch = D.SCHOOLS[profile.school]; $("lvlB").hidden = true; $("lvlB").classList.remove("on"); hotJson = ""; $("deadBox").className = ""; deadKey = "";
@@ -146,6 +210,7 @@
     if (typing()) { if (document.activeElement === $("talkIn")) { if (e.key === "Enter") { const v = $("talkIn").value.trim(); $("talkIn").value = ""; if (v) askMage(v); } else if (e.key === "Escape") openTalk(false); return; } if (e.key === "Enter") { const v = $("chatIn").value; if (v.trim() && net) net.send({ t: "chat", text: v }); $("chatIn").value = ""; $("chatIn").blur(); e.preventDefault(); } else if (e.key === "Escape") $("chatIn").blur(); return; }
     if (!net || $("menu").hidden === false) return;
     const k = e.key.toLowerCase(); if (k === "m") { ArcAudio.setMusic(); return; } if (k === "n") { ArcAudio.setSfx(); return; } if (!$("pauseBox").hidden) { if (k === "escape") togglePause(false); return; }
+    if (!$("salaBox").hidden) { if (k === "escape") showSala(false); return; }
     if (k >= "1" && k <= "4") { cast(+k - 1); e.preventDefault(); return; }
     if (ArcPaneles.open) { if (k === "escape") ArcPaneles.close(); return; }
     if (k === "e") { useKey(); return; }

@@ -10,6 +10,10 @@ El juego se divide en dos partes que solo hablan por mensajes simples:
 El "cable" entre ambos es `client/net.js`. Hoy es **local** (el mundo corre en la misma página). Para ir online se agrega
 `ArcNet.online(url, perfil)` con la **misma interfaz** (`send`, `onSnapshot`, `exportProfile`) y el resto del cliente no cambia.
 
+### Salas entre navegadores (ya implementado)
+`ArcNet.host(perfil)` corre el mundo como `local` y además abre una sala (PeerJS/WebRTC): cada amigo que entra con `ArcNet.join(código, perfil)`
+se suma con `addPlayer`, sus órdenes van a `command` y recibe `snapshot(id)` unas 20 veces por segundo. Es el mismo contrato que tendrá el servidor.
+
 ### Mensajes (ya definidos)
 - Cliente → mundo: `{t:"input",mx,my}`, `{t:"cast",slot,tx,ty}`, `{t:"equip",id}`, `{t:"unequip",slot}`, `{t:"discard",id}`, `{t:"chat",text}`
 - Mundo → cliente: `snapshot` (tu estado completo + lo que hay cerca + eventos nuevos). Ya pasa por JSON, como pasaría por internet.

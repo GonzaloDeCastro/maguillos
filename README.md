@@ -43,6 +43,14 @@ E: portal · G: grupo · I: mochila · Enter: chat.
 
 **En el celular** (horizontal): joystick en la mitad izquierda. Tocar un poder lo lanza al enemigo marcado con el círculo punteado; mantener y arrastrar muestra una guía para apuntar y al soltar sale hacia ahí (volver al centro y soltar cancela). Tocar la mitad derecha del juego lanza el poder 1 hacia ese punto.
 
+## Jugar con amigos (sin servidor)
+- En **Campaña cooperativa** tocá **👥 Crear sala con amigos**. Arriba aparece el botón **🔗 Sala**: ahí está el link privado para copiar o compartir (y el código de la sala).
+- Tus amigos abren el link, eligen su mago y tocan **Entrar a la sala** (o ponen el link o el código en **🔗 Unirme a una sala**). Hasta 5 jugadores.
+- Tu navegador corre el mundo para todos (sos el anfitrión). Si cerrás la pestaña, la partida termina para todos. Cada uno guarda su progreso en su propio navegador.
+- La conexión va directo entre navegadores (WebRTC). Para encontrarse usan el servicio público y gratuito de [PeerJS](https://peerjs.com), que se carga solo al usar una sala; jugar solo sigue funcionando sin internet.
+- El link sirve si el juego está abierto desde la web (por ejemplo GitHub Pages). Si lo abrís como archivo, pasá el código y que tu amigo lo ponga en *Unirme a una sala*.
+- Para probar sin internet en una sola computadora: abrí dos pestañas con `?red=local` desde un servidor local.
+
 ## Zonas
 - **Mundo común** (base segura en el oeste). Puertas: al **norte** las *Cumbres Heladas* (nivel 5 a 10), al **sur** el *Pantano Sombrío* (nivel 7 a 12) y al **este** las *Tierras Malditas* (nivel 8 a 15).
 - **Más allá**: *Desierto de las Dunas* (9 a 13), *Cavernas de Cristal* (11 a 15), *Bosque de las Ánimas* (13 a 16), *Volcán Ardiente* (15 a 18) y *El Abismo* (17 a 20).
