@@ -54,6 +54,7 @@
   };
   const FLOOR = { 1: "grass", 7: "base", 13: "ash", 15: "ash", 17: "snow", 20: "swamp", 23: 0, 26: 1, 29: 2, 32: 3, 35: 4 };
   const LIGHT = { 7: ["#8ad8ff", 16, -26], 26: ["#b890ff", 17, -12], 32: ["#ff7a2a", 13, -8], 35: ["#c070ff", 15, -16] };
+  const SWAY = { 1: 1.2, 17: 0.9, 20: 1.3 };               // arboles que se mecen y cuanto
   const SEE = { 1: 1, 13: 1, 17: 1, 20: 1, 23: 1, 7: 1, 26: 1, 35: 1, 32: 1 };
 
   function sprite(v, variant) {
@@ -80,7 +81,13 @@
     g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(fx - cam.x + 2, fy - cam.y - 2, w * 0.36, 3.4, 0, 0, 7); g.fill();
     const hides = SEE[v] && me && me.y < fy - 4 && me.y > fy - h - 4 && Math.abs(me.x - fx) < w / 2 + 2;
     if (hides) g.globalAlpha = 0.45;
-    g.drawImage(im, x, y, w, h); g.globalAlpha = 1;
+    if (SWAY[v]) {                                           // viento: la copa se mece en tres franjas (ola que cruza el mapa)
+      const s = Math.sin(t / 900 + tx * 0.55 + ty * 0.3) * (0.6 + 0.4 * Math.sin(t / 3100 + tx * 0.11)), a = Math.round(s * 2 * SWAY[v]) / 2, b = Math.round(s * SWAY[v]) / 2, ih = im.height, h1 = Math.round(ih * 0.34), h2 = Math.round(ih * 0.66);
+      g.drawImage(im, 0, 0, im.width, h1, x + a, y, w, h1 / 2);
+      g.drawImage(im, 0, h1, im.width, h2 - h1, x + b, y + h1 / 2, w, (h2 - h1) / 2);
+      g.drawImage(im, 0, h2, im.width, ih - h2, x, y + h2 / 2, w, (ih - h2) / 2);
+    } else g.drawImage(im, x, y, w, h);
+    g.globalAlpha = 1;
     if (LIGHT[v]) { const [c, r, dy] = LIGHT[v]; light(g, c, fx - cam.x, fy - cam.y + dy, r, 0.2 + 0.08 * Math.sin(t / 420 + tx * 3 + ty)); }
   }
 
