@@ -19,7 +19,7 @@
     const me = world.addPlayer(profile, { team: opts.mode === "team" ? (opts.team || 0) : null });
     world.populate(me);
     let listener = null, last = performance.now(), acc = 0, paused = false;
-    const timer = setInterval(() => {
+    const timer = (opts.steady ? steadyInterval : setInterval)(() => {
       const now = performance.now(); acc += Math.min(0.25, (now - last) / 1000); last = now; if (paused) acc = 0;
       while (acc >= ArcSim.TICK) { world.step(ArcSim.TICK); acc -= ArcSim.TICK; }
       const snap = world.snapshot(me.id);
@@ -33,10 +33,19 @@
         send: cmd => world.command(me.id, cmd),
         onSnapshot: fn => { listener = fn; },
         exportProfile: () => world.exportProfile(me.id),
-        stop: () => clearInterval(timer), pause: v => { paused = !!v; },
+        stop: () => { if (timer && timer.stop) timer.stop(); else clearInterval(timer); }, pause: v => { paused = !!v; },
         _world: world
       }
     };
+  }
+
+  // El anfitrion no puede frenarse si cambia de pestana o minimiza (el navegador frena los setInterval a 1 por segundo):
+  // el ritmo lo marca un Worker, que no se frena. Si no se puede crear, se usa setInterval comun.
+  function steadyInterval(fn, ms) {
+    try {
+      const url = URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0)," + ms + ")"], { type: "text/javascript" })), w = new Worker(url);
+      w.onmessage = fn; return { stop: () => { w.terminate(); URL.revokeObjectURL(url); } };
+    } catch (e) { const id = setInterval(fn, ms); return { stop: () => clearInterval(id) }; }
   }
 
   // ---------- transporte: mensajes de texto con troceo (los canales cortan mensajes grandes) ----------
@@ -101,13 +110,15 @@
     return L;
   };
   // Transporte de prueba: ?red=local conecta pestanas del mismo navegador (BroadcastChannel), sin internet.
+  const LAG = Math.min(1000, +qs.get("lag") || 0);         // ?lag=150 simula una conexion lenta (solo pruebas)
+  const post = (ch, m) => LAG ? setTimeout(() => { try { ch.postMessage(m); } catch (e) {} }, LAG / 2) : ch.postMessage(m);
   const BC = {
     host(code, onLink) {
       const ch = new BroadcastChannel("maguitos-sala-" + code), links = new Map();
       ch.onmessage = ev => {
         const m = ev.data; if (!m || !m.from) return;
         if (m.k === "hi" && !links.has(m.from)) {
-          const L = makeLink(s => ch.postMessage({ to: m.from, k: "d", s }), () => { ch.postMessage({ to: m.from, k: "bye" }); links.delete(m.from); });
+          const L = makeLink(s => post(ch, { to: m.from, k: "d", s }), () => { ch.postMessage({ to: m.from, k: "bye" }); links.delete(m.from); });
           links.set(m.from, L); ch.postMessage({ to: m.from, k: "ok" }); onLink(L);
         } else if (links.has(m.from)) { const L = links.get(m.from); if (m.k === "d") L._in(m.s); else if (m.k === "bye") { links.delete(m.from); L._closed(); } }
       };
@@ -118,7 +129,7 @@
         const ch = new BroadcastChannel("maguitos-sala-" + code), me = Math.random().toString(36).slice(2); let L = null;
         ch.onmessage = ev => {
           const m = ev.data; if (!m || m.to !== me) return;
-          if (m.k === "ok" && !L) { L = makeLink(s => ch.postMessage({ from: me, k: "d", s }), () => { ch.postMessage({ from: me, k: "bye" }); setTimeout(() => ch.close(), 50); }); ok(L); }
+          if (m.k === "ok" && !L) { L = makeLink(s => post(ch, { from: me, k: "d", s }), () => { ch.postMessage({ from: me, k: "bye" }); setTimeout(() => ch.close(), 50); }); ok(L); }
           else if (L && m.k === "d") L._in(m.s); else if (L && m.k === "bye") L._closed();
         };
         ch.postMessage({ from: me, k: "hi" });
@@ -167,15 +178,14 @@
 
     // Crea una sala: devuelve una promesa con la interfaz de siempre + { room, link, players(), onRoom(fn) }.
     host(profile, opts) {
-      opts = Object.assign({ mode: "coop" }, opts || {});
+      opts = Object.assign({ mode: "coop" }, opts || {}, { steady: true });
       const code = newCode(), guests = new Map();          // id del jugador -> { link, name }
       let roomFn = null; const notify = () => roomFn && roomFn(list());
       const list = () => [...guests.values()].map(g => g.name);
       const W = runWorld(profile, opts, world => {
-        const now = performance.now();
         for (const [id, g] of guests) {
-          if (now - (g.at || 0) < 45 || g.link.busy()) continue;   // ~20 fotos por segundo; si la conexion va lenta se espera (los eventos se juntan)
-          const s = world.snapshot(id); if (!s) continue; g.at = now;
+          if (g.link.busy()) continue;                      // ~30 fotos por segundo; si la conexion va lenta se espera (los eventos se juntan)
+          const s = world.snapshot(id); if (!s) continue;
           for (const k of SAME) { const j = JSON.stringify(s.you[k]); if (g.last[k] === j) delete s.you[k]; else g.last[k] = j; }   // lo que no cambio no se vuelve a mandar
           g.link.send({ t: "s", s });
         }

@@ -264,13 +264,13 @@
     saveProf(); togglePause(false); const nm = curProf ? curProf.name : "mago"; if (net) { net.stop(); net = null; S = null; } $("ui").hidden = true; $("menu").hidden = false;
     $("menuBody").innerHTML = `<h2>¡Hasta pronto, ${esc(nm)}!</h2><p class="dim">Tu progreso quedó guardado. Ya podés cerrar esta pestaña.</p><button id="again2" class="go">Volver a entrar</button>`; $("again2").onclick = () => showMenu(); try { window.close(); } catch (e) {}
   };
-  const joyV = { mx: 0, my: 0 };
+  const joyV = { mx: 0, my: 0 }, inVec = { mx: 0, my: 0 };
   function sendInput() {
     if (!net) return;
     let mx = ((keys.d || keys.arrowright) ? 1 : 0) - ((keys.a || keys.arrowleft) ? 1 : 0), my = ((keys.s || keys.arrowdown) ? 1 : 0) - ((keys.w || keys.arrowup) ? 1 : 0);
     if (joyV.mx || joyV.my) { mx = joyV.mx; my = joyV.my; }
     const s = mx + "," + my;
-    if (s !== lastIn) { lastIn = s; net.send({ t: "input", mx, my }); }
+    inVec.mx = mx; inVec.my = my; if (s !== lastIn) { lastIn = s; net.send({ t: "input", mx, my }); }
   }
   const lbl = $("lbl"), lc = lbl.getContext("2d");
   window.addEventListener("resize", resize); if (window.visualViewport) visualViewport.addEventListener("resize", resize); window.addEventListener("orientationchange", () => setTimeout(resize, 250));
@@ -487,6 +487,27 @@
   }
 
   // ---------- dibujo ----------
+  // En la sala de un amigo tu mago se mueve al instante en tu pantalla (sin esperar el viaje de ida y vuelta)
+  // y la foto del anfitrion lo va corrigiendo. Las paredes se respetan igual que en el mundo.
+  const pred = { x: 0, y: 0, key: "", idle: 9 };
+  const solidAt = (x, y) => { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); return !map || tx < 0 || ty < 0 || tx >= map.w || ty >= map.h || D.SOLID[map.t[ty * map.w + tx]]; };
+  const blockedAt = (x, y) => solidAt(x - 5, y - 4) || solidAt(x + 5, y - 4) || solidAt(x - 5, y + 2) || solidAt(x + 5, y + 2);
+  function predictMe(y, dt) {
+    if (!net || net.multi !== "guest" || y.ghost || y.dead) { pred.key = ""; return smooth("me", y.x, y.y, dt); }
+    const k = mapKey + "|" + S.z, err = Math.hypot(y.x - pred.x, y.y - pred.y);
+    if (pred.key !== k || err > 56) { pred.key = k; pred.x = y.x; pred.y = y.y; return pred; }   // primer cuadro, cambio de zona o teletransporte
+    const len = Math.hypot(inVec.mx, inVec.my), fx = y.fx || [], duel = y.duel && (S.duels || []).find(d => d.id === y.duel);
+    const stuck = y.chg || fx.includes("stun") || fx.includes("root") || fx.includes("frozen") || fx.includes("vines") || (duel && duel.st !== "fight");
+    if (len > 0 && !stuck) {
+      const form = y.form && D.FORMS[y.form] ? D.FORMS[y.form].spd || 1 : 1, slow = fx.includes("chill") || fx.includes("slow") ? 0.6 : 1;
+      const v = 62 * (1 + ((y.gear && y.gear.spd) || 0) / 100) * form * slow * Math.min(dt, 0.05), dx = inVec.mx / len * v, dy = inVec.my / len * v;
+      if (!blockedAt(pred.x + dx, pred.y)) pred.x += dx; if (!blockedAt(pred.x, pred.y + dy)) pred.y += dy;
+      y.moving = true; y.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+      pred.idle = 0; if (err > 20) { const c = Math.min(1, dt * 2); pred.x += (y.x - pred.x) * c; pred.y += (y.y - pred.y) * c; }   // muy desfasado: se acomoda de a poco
+    } else { pred.idle += dt; const c = Math.min(1, dt * (pred.idle > 0.25 ? 10 : 3)); pred.x += (y.x - pred.x) * c; pred.y += (y.y - pred.y) * c; }   // quieto (o caminando solo hacia algo): sigue al anfitrion
+    return pred;
+  }
+  if (/[?&]debug=1/.test(location.search)) window.ArcDebug = () => ({ pred: Object.assign({}, pred), you: S && { x: S.you.x, y: S.you.y }, multi: net && net.multi });
   function smooth(id, x, y, dt) {
     let d = disp.get(id); if (!d) { d = { x, y }; disp.set(id, d); }
     const k = Math.min(1, dt * 16); d.x += (x - d.x) * k; d.y += (y - d.y) * k; if (Math.abs(x - d.x) > 40 || Math.abs(y - d.y) > 40) { d.x = x; d.y = y; } return d;
@@ -665,7 +686,7 @@
   function draw(t, dt) {
     g.setTransform(RES, 0, 0, RES, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = "#101810"; g.fillRect(0, 0, VW, VH); L = [];
     if (!S || !map) { lc.clearRect(0, 0, lbl.width, lbl.height); return; }
-    const y = S.you, me = smooth("me", y.x, y.y, dt), dun = ["dun", "wild", "swamp", "cave", "grave", "abyss"].includes(map.kind);
+    const y = S.you, me = predictMe(y, dt), dun = ["dun", "wild", "swamp", "cave", "grave", "abyss"].includes(map.kind);
     cam.x = Math.round(clamp(me.x - VW / 2, 0, map.w * TS - VW)); cam.y = Math.round(clamp(me.y - VH / 2, 0, map.h * TS - VH));
     if (shakeUntil > t) { const a = shakeAmp * (shakeUntil - t) / 450; cam.x += Math.round((rnd() - 0.5) * 2 * a); cam.y += Math.round((rnd() - 0.5) * 2 * a); }
     const x0 = Math.floor(cam.x / TS), x1 = Math.ceil((cam.x + VW) / TS), y0 = Math.floor(cam.y / TS), y1 = Math.ceil((cam.y + VH) / TS), wf = Math.floor(t / 500) % 2;
