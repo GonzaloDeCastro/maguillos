@@ -1,5 +1,8 @@
 # Historial de versiones
 
+## v1.3.0 - 2026-12-05
+- El agua ahora brilla: aparecen destellos blancos que titilan sobre lagos y mares. En la lava de los volcanes y en el agua del pantano suben burbujas que revientan con un anillo. Es solo visual: no cambia el juego.
+
 ## v1.2.2 - 2026-12-04
 - Menos trabas al jugar como invitado: las fotos del mundo viajan por un canal rápido que no espera paquetes perdidos (si se pierde una, la siguiente la reemplaza). Lo importante (golpes, objetos, mensajes) sigue por el canal seguro.
 - Se manda mucha menos información: el aspecto y el nombre de cada mago solo se envían cuando cambian.

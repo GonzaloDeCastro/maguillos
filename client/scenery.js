@@ -115,12 +115,29 @@
   const DECAL_KIND = { 0: "grass", 3: "path", 12: "ash", 16: "snow", 19: "swamp", 22: "desert", 25: "cave", 28: "grave", 31: "volcano", 34: "abyss" };
   const COUNT = { grass: 4, path: 2, snow: 4, swamp: 4, ash: 3, desert: 4, cave: 3, grave: 3, volcano: 3, abyss: 3 };
   const LIQUID = { 2: "#e8f6ff", 14: "#ffd24a", 18: "#f4fbff", 21: "#8aaa4a", 24: "#d8f8f4", 27: "#6ac8e8", 30: "#6a9a8a", 33: "#ffe27a", 36: "#9a60e0" };
+  // brillos que titilan en el agua, burbujas que revientan en la lava y el pantano (solo unos pocos pixeles por casillero)
+  function shimmer(g, v, tx, ty, px, py, t) {
+    const lava = v === 14 || v === 33, bog = v === 21;
+    if (H(tx, ty, 81) > (lava ? 0.45 : 0.6)) return;
+    const per = lava ? 2400 : bog ? 3000 : 2000, k = ((t + H(tx, ty, 83) * per) % per) / per, x = px + 2 + Math.floor(H(tx, ty, 85) * 11), y = py + 3 + Math.floor(H(tx, ty, 87) * 10);
+    if (lava || bog) {
+      if (k > 0.5) return; const u = k / 0.5, r = 1 + u * 2.4; g.globalAlpha = 1 - u * u;
+      g.strokeStyle = lava ? "#ffd24a" : "#b8e87a"; g.lineWidth = 1; g.beginPath(); g.arc(x + 0.5, y + 0.5, r, 0, 7); g.stroke();
+      if (u < 0.4) { g.fillStyle = lava ? "#fff3a0" : "#e8ffc0"; g.fillRect(x, y, 1, 1); }
+      g.globalAlpha = 1; return;
+    }
+    if (k > 0.3) return; const u = k / 0.3, a = Math.sin(u * Math.PI);                  // destello: punto, luego cruz chica
+    g.globalAlpha = 0.35 + 0.65 * a; g.fillStyle = "#ffffff"; g.fillRect(x, y, 1, 1);
+    if (a > 0.6) { g.fillStyle = "#cdeeff"; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); g.fillStyle = "#fff"; g.fillRect(x, y, 1, 1); }
+    g.globalAlpha = 1;
+  }
   function ground(g, v, tx, ty, px, py, t, at) {
     const kind = DECAL_KIND[v];
     if (kind && H(tx, ty, 61) < (kind === "path" ? 0.14 : 0.055)) {
       const d = decal(kind, Math.floor(H(tx, ty, 63) * COUNT[kind]));
       if (d) { const size = TS * (0.75 + H(tx, ty, 67) * 0.4); g.save(); g.translate(px + TS / 2 + (H(tx, ty, 69) - 0.5) * 10, py + TS / 2 + (H(tx, ty, 75) - 0.5) * 10); if (H(tx, ty, 77) > 0.5) g.scale(-1, 1); g.drawImage(d.im, -size / 2, -size / 2, size, size); g.restore(); }
     }
+    if (v === 2 || v === 14 || v === 21 || v === 33) shimmer(g, v, tx, ty, px, py, t);
     if (v >= 14 && LIQUID[v]) {                              // orilla de lagos, pantanos y lava
       g.fillStyle = LIQUID[v];
       for (const [dx, dy, x, y, w, h] of [[0, -1, 0, 0, 1, 0], [0, 1, 0, 14.5, 1, 0], [-1, 0, 0, 0, 0, 1], [1, 0, 14.5, 0, 0, 1]]) {
