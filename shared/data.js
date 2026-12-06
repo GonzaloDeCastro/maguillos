@@ -547,5 +547,8 @@
   const xpNeed = l => Math.round(30 * Math.pow(l, 1.6));
   const DEATH_XP = 0.1;                                    // al morir se pierde el 10% de lo que pide el nivel
 
-  return { COMBOS, DEATH_XP, TS, MW, MH, SCHOOLS, SPELLS, FORMS, MINIONS, MINION_NAMES, SUBS, SUB_SPELLS, SUB_LVL, RESPEC_PRICE, subOf, DUNGEONS, DUN_MODS, RANK_LVLS, rankOf, spellFor, spellsFor, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, migrateItem, itemColor, PALETTE, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, genWild, wildSpawns, ZONES, genZone, zoneSpawns, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 30, ARENA_LVL: 20, visOf, BASES, GOLD_MULT, DROP_MULT, BLESS_PRICE, MAX_PLUS, itemStats, itemName, sellPrice, SPECIALS, specialOf };
+  // 8 direcciones para dibujar a los magos (dir sigue siendo de 4 para el resto del juego)
+  const D8 = ["right", "downright", "down", "downleft", "left", "upleft", "up", "upright"];
+  const dir8 = (dx, dy) => (!dx && !dy) ? "down" : D8[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
+  return { dir8, MAXINV: 16, COMBOS, DEATH_XP, TS, MW, MH, SCHOOLS, SPELLS, FORMS, MINIONS, MINION_NAMES, SUBS, SUB_SPELLS, SUB_LVL, RESPEC_PRICE, subOf, DUNGEONS, DUN_MODS, RANK_LVLS, rankOf, spellFor, spellsFor, MOBS, SOLID, SLOTS, SLOT_N, STAT_N, STAT_U, RARITY, migrateItem, itemColor, PALETTE, mulberry32, hash2, genMap, genArena, genDungeon, dungeonSpawns, genMapFor, genWild, wildSpawns, ZONES, genZone, zoneSpawns, inBaseTile, mobSpawns, rollItem, xpNeed, MAXLVL: 30, ARENA_LVL: 20, visOf, BASES, GOLD_MULT, DROP_MULT, BLESS_PRICE, MAX_PLUS, itemStats, itemName, sellPrice, SPECIALS, specialOf };
 });

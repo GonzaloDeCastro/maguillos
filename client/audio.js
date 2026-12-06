@@ -40,6 +40,7 @@
   // ---------- efectos ----------
   const SFX = {
     click: t => tone(660, t, 0.04, "triangle", 0.18, sfxG, { rel: 0.06 }),
+    full: t => { tone(392, t, 0.07, "triangle", 0.13, sfxG, { rel: 0.08 }); tone(262, t + 0.11, 0.14, "triangle", 0.13, sfxG, { rel: 0.14 }); },
     charge: t => { tone(180, t, 1.3, "sawtooth", 0.07, sfxG, { to: 900, att: 0.7, rel: 0.2 }); tone(360, t, 1.3, "sine", 0.1, sfxG, { to: 1900, vib: 9, rel: 0.2 }); noise(t, 1.3, 0.1, "bandpass", 300, 3200, sfxG, 2); },
     release: t => { tone(110, t, 0.5, "sine", 0.4, sfxG, { to: 38, rel: 0.3 }); noise(t, 0.5, 0.4, "lowpass", 2600, 150, sfxG); tone(880, t, 0.25, "triangle", 0.12, sfxG, { to: 1760, rel: 0.4, send: 0.4 }); },
     // poder basico: se repite todo el tiempo, asi que es corto, suave, sin ondas asperas y cambia un poco cada vez

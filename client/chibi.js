@@ -106,6 +106,7 @@
     for (const [x, y] of [[6, 19], [6, 20], [9, 20]]) set(x, y, "x");                      // pliegues de la tunica
     if (!(school === "oscuridad" && L.sk !== 0)) for (const x of [6, 10]) if (g[12][x] === "f") set(x, 12, "p");   // mejillas
     if (view === "back") backView(g, school, L, set, hoodCh, hm); else if (view === "side") sideView(g, school, L, set, hoodCh);
+    else if (view === "q") quarterView(g, school, L, set, hoodCh); else if (view === "qb") { backView(g, school, L, set, hoodCh, hm); quarterBack(g, school, L, set, hoodCh); }
     return g;
   }
   // ---- espalda: sin cara ni barba, pelo o capucha por detras ----
@@ -117,6 +118,32 @@
     if (hood) for (let y = 0; y <= 13; y++) for (let x = 0; x < W; x++) { if (g[y][x] === "x" || (school === "hielo" && g[y][x] === "m")) g[y][x] = "b"; }
     for (let x = 6; x <= 10; x++) set(x, 14, "b"); for (let x = 7; x <= 9; x++) set(x, 15, "b"); set(8, 16, "b");
     if (g[6][8] === "y") set(8, 6, "k"); set(7, 18, "k"); set(8, 18, "k");
+  }
+  // ---- 3/4 de frente (mira abajo a la derecha): la cara se corre hacia el lado al que mira, el ojo lejano queda cerca del centro ----
+  function quarterView(g, school, L, set, hood) {
+    const FACE = "fEHpeSg";
+    for (let y = 10; y <= 13; y++) {
+      const r = g[y].slice();
+      for (let x = 6; x <= 11; x++) if (FACE.indexOf(r[x - 1]) >= 0) g[y][x] = r[x - 1];
+      if (g[y][11] === "E" || g[y][11] === "S") { g[y][10] = g[y][11]; g[y][11] = "f"; }     // el ojo cercano no pega con el borde
+      set(12, y, hood || "a"); if (hood) set(13, y, "a");
+      if (school === "luz" && L.hs === 2) { set(12, y, "H"); set(13, y, "a"); }
+    }
+    if (L.hs && !hood && !(school === "oscuridad" && L.sk !== 0)) { set(5, 10, "H"); set(5, 11, "H"); }   // pelo del lado lejano
+    if (school === "oscuridad" && L.sk !== 0) {                                       // calavera en 3/4: cuencas redibujadas
+      for (let y = 10; y <= 13; y++) for (let x = 5; x <= 11; x++) set(x, y, "f");
+      for (const x of [6, 7, 9, 10]) { set(x, 10, "S"); set(x, 11, "S"); } set(7, 11, "E"); set(10, 11, "E"); set(9, 12, "S"); set(10, 12, "S"); for (const x of [7, 9, 11]) set(x, 13, "e");
+    }
+    for (let y = 14; y <= 16; y++) {                                                  // barba y cuello tambien se corren
+      const r = g[y].slice();
+      for (let x = 6; x <= 11; x++) { const sh = "He"; g[y][x] = sh.indexOf(r[x - 1]) >= 0 && x - 1 >= 6 ? r[x - 1] : sh.indexOf(r[x]) >= 0 ? "b" : r[x]; }
+    }
+  }
+  // ---- 3/4 de espalda (mira arriba a la derecha): se asoma la mejilla y la punta de la barba ----
+  function quarterBack(g, school, L, set, hood) {
+    if (hood) { set(11, 11, "x"); set(11, 12, "x"); return; }
+    for (const y of [11, 12]) set(10, y, "f"); set(10, 10, L.hs ? "H" : "f"); set(11, 11, "f"); set(12, 11, "a");
+    if (L.b === 1 && !(school === "oscuridad" && L.sk !== 0)) { set(10, 13, "H"); set(11, 12, "H"); set(12, 12, "a"); set(10, 14, "H"); }
   }
   // ---- costado (mira a la derecha) ----
   function sideView(g, school, L, set, hood) {
@@ -198,7 +225,7 @@
       if (!noLine) for (const [x, y] of px.values()) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = idx(x + dx, y + dy); if (i >= 0 && !out[i + 3] && !px.has((x + dx) + "," + (y + dy))) out.set(DARK, i); }
       for (const [x, y, c] of px.values()) { const i = idx(x, y); if (i >= 0 && (!behind || !out[i + 3] || (out[i] === DARK[0] && out[i + 2] === DARK[2]))) out.set(c, i); }
     };
-    const b = vis.bm, w = vis.wm, r = vis.rm, back = view === "back";
+    const b = vis.bm, w = vis.wm, r = vis.rm, back = view === "back" || view === "qb";
     if (b && b.k === 1) {                                      // MANTO: capa
       const c1 = mul(robe, 0.55), c2 = mul(robe, 0.75), edge = b.t ? GOLD : c2;
       piece((p, box) => {
@@ -357,8 +384,8 @@
       put(x, y, [255, 255, 255]); if (h > 2) put(x + w - 1, y + h - 1, mul(rgb(eyeC), 1.9));
       if (!skull) for (let xx = -1; xx <= w; xx++) put(x + xx, y - 2, L.hs || L.b ? mul(hairC, 0.72) : mul(eyeSkin, 0.6), 0.75);   // cejas
     }
-    if (eyes.length >= 2 && view === "front" && !skull) {
-      const nx = Math.round((eyes[0][0] + eyes[eyes.length - 1][0]) / 2), ny = eyes[0][1] + 3;
+    if (eyes.length >= 2 && (view === "front" || view === "q") && !skull) {
+      const nx = view === "q" ? Math.max(...eyes.map(e => e[0])) + 2 : Math.round((eyes[0][0] + eyes[eyes.length - 1][0]) / 2), ny = eyes[0][1] + 3;
       for (const [dx, dy, k] of [[0, 0, 1.08], [1, 0, 0.92], [0, 1, 0.88], [1, 1, 0.74]]) put(nx + dx, ny + dy, mul(eyeSkin, k));
     }
     // luz de contorno (arriba a la izquierda) del color de la escuela
@@ -366,8 +393,8 @@
     for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { const c = at(x, y); if (c < 0 || dark(c)) continue; const lf = at(x - 1, y), up = at(x, y - 1); if (lf < 0 || dark(lf) || up < 0) put(x, y, rim, y < headY ? 0.34 : 0.24); }
     finery(put, at, skinC, skull, G, school, vis, view, ph, L, headY, midX);
     // 5) emblema de la escuela en la hebilla
-    if (view === "front" && !(vis.bm && vis.bm.k === 2)) {
-      const [ex, ey] = G(7, 17), [light, base] = EMB[school].map(hx);
+    if ((view === "front" || view === "q") && !(vis.bm && vis.bm.k === 2)) {
+      const [ex, ey] = G(view === "q" ? 8 : 7, 17), [light, base] = EMB[school].map(hx);
       EMBLEM[school].forEach((row, j) => [...row].forEach((ch, i) => { if (ch === ".") return; put(ex + i - 0, ey + j, ch === "a" ? light : base); }));
       for (let i = -1; i <= 6; i++) { if (EMBLEM[school].some(r => r[i] && r[i] !== ".")) put(ex + i, ey + 6, [20, 12, 24], 0.45); }
     }
@@ -398,14 +425,14 @@
   function finery(put, at, skinC, skull, G, school, vis, view, ph, L, headY, midX) {
     const S = SCHOOLS[school], T = TOPS[school], gold = hx("#ffd24a"), goldD = hx("#a86a14"), light = hx(S.y), accent = hx(S.m), robe = hx(vis.b || S.robe);
     const mark = (x, y, c, a) => { if (at(x, y) >= 0) put(x, y, c, a); };
-    const front = view === "front";
+    const front = view === "front" || view === "q"; if (view === "q") midX += 2;
     if (!vis.bm) {                                                    // ribete bordado, cuello y puños
       const [x0, hemY] = G(3, 20), [x1] = G(11, 0);
       for (let x = x0; x < x1 + 2; x++) { mark(x, hemY - 2, mul(robe, 0.55)); const up = (x % 4 < 2) ? 0 : 1; mark(x, hemY - 4 + up, accent); if (x % 4 === 2) mark(x, hemY - 5, light); }
       if (front && L.b !== 1) { const [, ny] = G(0, 14); for (let i = 0; i < 6; i++) for (const x of [midX - 7 + i, midX + 7 - i]) { mark(x, ny + i, accent); mark(x, ny + i + 1, mul(accent, 0.6)); } }
       for (const gx of [2, 12]) { const [cx, cy] = G(gx, 15); for (let k = 0; k < 4; k++) { mark(cx - 1 + k, cy - 1, gold); mark(cx - 1 + k, cy, goldD); } }
     }
-    if (!vis.hm && view !== "back") {                                 // detalle del gorro de cada escuela
+    if (!vis.hm && view !== "back" && view !== "qb") {                                 // detalle del gorro de cada escuela
       if (school === "fuego") { const [bx, by] = G(8, 7); for (let k = -9; k <= 9; k += 4) mark(bx + k, by + 1, gold); for (const [dx, dy, c] of [[0, -1, "#a86a14"], [1, -1, "#a86a14"], [-1, 0, "#ffd24a"], [0, 0, "#ffffff"], [1, 0, "#ff5a1a"], [2, 0, "#ffd24a"], [0, 1, "#c8301a"], [1, 1, "#8a1a10"], [0, 2, "#a86a14"], [1, 2, "#a86a14"]]) put(bx + dx, by + dy, hx(c)); }
       if (school === "hielo") { const [bx, by] = G(8, 6); for (let k = -8; k <= 9; k += 3) mark(bx + k, by + 2 + (k & 1), hx("#bfe0f8")); for (const [dx, dy] of [[0, -3], [0, -2], [0, -1], [0, 0], [-2, -2], [2, -2], [-1, -1], [1, -1], [-1, -3], [1, -3], [0, -4], [-3, -2], [3, -2]]) mark(bx + dx, by + dy - 1, hx(dx === 0 && dy === -2 ? "#ffffff" : "#d8f6ff")); }
       if (school === "druida") for (const [gx, gy] of [[5, 5], [10, 6], [4, 8], [11, 4]]) { const [x, y] = G(gx, gy); for (const [dx, dy, c] of [[0, 0, "#74d44e"], [1, 0, "#a8f070"], [2, 0, "#74d44e"], [1, -1, "#74d44e"], [1, 1, "#3f8a30"], [2, 1, "#3f8a30"]]) mark(x + dx, y + dy, hx(c)); }
@@ -423,7 +450,7 @@
       const [sx, sy] = G(14, 14); for (let k = 0; k < 3; k++) { put(sx, sy + k * 2, goldD); put(sx + 1, sy + k * 2, gold); }
       for (let k = 0; k < 3; k++) { const a = ph * 1.7 + k * 2.1; put(Math.round(wx + 4 + Math.cos(a) * 8), Math.round(wy + 4 + Math.sin(a) * 6), cols[k % 2]); }
     }
-    if (view === "back" && !(vis.bm && vis.bm.k)) {                   // emblema grande en la espalda
+    if ((view === "back" || view === "qb") && !(vis.bm && vis.bm.k)) {                   // emblema grande en la espalda
       const [ex, ey] = G(6, 16), [a, b] = EMB[school].map(hx);
       EMBLEM[school].forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== ".") mark(ex + i + 1, ey + j, ch === "a" ? a : b); }));
     }
@@ -507,39 +534,40 @@
       P("#ffd24a", 4, 5, 9, 1); orbit(2, "#ff7a1a", 420);
     } else if (sub === "fenix") {                          // plumas doradas a los lados y gema solar
       for (const [x, d] of [[3, -1], [12, 1]]) for (let i = 0; i < 3; i++) { P(i % 2 ? "#ffd24a" : "#ff6a1a", x + d * i * 1.2, 5 - i * 1.4, 1.4, 4 - i * 0.6); P("#fff3a0", x + d * i * 1.2, 5 - i * 1.4, 1.4, 1); }
-      if (view !== "back") { P("#8a1a08", 6.5, 5.5, 3, 3); glow("#ffe45a", 7.2, 6.2); }
+      if ((view !== "back" && view !== "qb")) { P("#8a1a08", 6.5, 5.5, 3, 3); glow("#ffe45a", 7.2, 6.2); }
     } else if (sub === "criomante") {                      // tiara y cristales flotantes
       for (const [x, h] of [[5, 2.4], [7.2, 4.4], [9.4, 2.4]]) { P("#2f7ac0", x - 0.2, 5 - h, 1.8, h + 0.6); P("#e8fbff", x + 0.2, 5.4 - h, 0.9, h); }
       orbit(4, "#bff0ff", 700);
     } else if (sub === "caballero") {                      // yelmo, hombreras y espada de hielo
       P("#1c2838", 3.5, 3.5, 9, 5.4); P("#7a94b0", 4, 4, 8, 4); P("#c8dcf0", 4.5, 4.4, 3, 1.2); P("#1c2838", 7.5, 1.5, 1.4, 2.4); P("#8fe0ff", 7.7, 0.5, 1, 2.4);
-      if (view !== "back") { P("#0c1420", 5, 7, 6, 1.2); P("#8fe0ff", 6, 7.2, 1, 0.8); P("#8fe0ff", 9, 7.2, 1, 0.8); }
+      if ((view !== "back" && view !== "qb")) { P("#0c1420", 5, 7, 6, 1.2); P("#8fe0ff", 6, 7.2, 1, 0.8); P("#8fe0ff", 9, 7.2, 1, 0.8); }
       for (const x of [2.5, 11]) { P("#1c2838", x, 11.5, 3.6, 3); P("#a8c0d8", x + 0.4, 12, 2.8, 1.8); }
       P("#1c4a70", 0.4, 7, 2, 11); P("#bff0ff", 0.9, 7.5, 1, 9.5); P("#c8a24a", -0.4, 17, 3.6, 1.2); P("#6a4a2a", 0.9, 18, 1, 2.5);
     } else if (sub === "cambiaformas") {                   // orejas de bestia y collar de colmillos
       for (const [x, d] of [[3.5, 0], [10.5, 1]]) { P("#1a0e06", x - 0.4, 2, 3, 4); P("#a86a2a", x, 2.6, 2.2, 3); P("#f0c090", x + 0.6, 3.4, 1, 1.8); }
-      if (view !== "back") for (let i = 0; i < 4; i++) P("#f4efe0", 5 + i * 1.7, 14 + (i === 1 || i === 2 ? 0.8 : 0), 0.8, 1.6);
+      if ((view !== "back" && view !== "qb")) for (let i = 0; i < 4; i++) P("#f4efe0", 5 + i * 1.7, 14 + (i === 1 || i === 2 ? 0.8 : 0), 0.8, 1.6);
     } else if (sub === "bosque") {                         // corona de flores y mariposas
       for (let i = 0; i < 6; i++) { P("#1e4a1c", 3.5 + i * 1.5, 4.2 + (i % 2) * 0.6, 1.8, 1.8); P(["#fff3a0", "#ffb0d0", "#e8fbff"][i % 3], 4 + i * 1.5, 4.5 + (i % 2) * 0.6, 0.9, 0.9); }
       orbit(3, "#b8ff6a", 900);
     } else if (sub === "nigromante") {                            // calavera en el gorro y fuegos verdes que lo rondan
-      if (view !== "back") { P("#140c18", 5.5, 4.5, 5, 5); P("#e8e4d0", 6, 5, 4, 3); P("#e8e4d0", 7, 8, 2, 1); P("#1a3a24", 6.5, 6, 1, 1); P("#1a3a24", 8.5, 6, 1, 1); }
+      if ((view !== "back" && view !== "qb")) { P("#140c18", 5.5, 4.5, 5, 5); P("#e8e4d0", 6, 5, 4, 3); P("#e8e4d0", 7, 8, 2, 1); P("#1a3a24", 6.5, 6, 1, 1); P("#1a3a24", 8.5, 6, 1, 1); }
       for (let i = 0; i < 3; i++) { const a = t / 600 + i * 2.1; glow("#8affb0", 7.5 + Math.cos(a) * 10, 15 + Math.sin(a) * 3); }
     } else if (sub === "invocador") {                      // cuernos y brasas
       for (const [x, d] of [[3.5, -1], [11.5, 1]]) { P("#14080a", x - 0.5, 3.5, 2, 5); P("#14080a", x + d * 1.2 - 0.5, 1.5, 2, 3); P("#e8d0a8", x, 4, 1, 4); P("#e8d0a8", x + d * 1.2, 2, 1, 2.5); P("#fff0d0", x + d * 2, 0.8, 1, 1.4); }
       for (let i = 0; i < 3; i++) { const a = -t / 500 + i * 2.1; glow(i % 2 ? "#ff5a2a" : "#ff2a6a", 7.5 + Math.cos(a) * 10, 17 + Math.sin(a) * 3); }
     } else if (sub === "sacerdote") {                      // mitra blanca y dorada y estola
       P("#8a6a14", 4.5, -0.5, 7, 7); P("#fffaf0", 5, 1, 6, 5); P("#fffaf0", 6, 0, 4, 1); P("#f0b820", 5, 5, 6, 1.4); P("#f0b820", 7.4, 0.5, 1.2, 4.5); P("#f0b820", 6, 2, 4, 1.2);
-      if (view !== "back") { P("#f0b820", 5.5, 13, 1.4, 8); P("#f0b820", 9.1, 13, 1.4, 8); P("#c02a3a", 5.5, 17, 1.4, 1.4); P("#c02a3a", 9.1, 17, 1.4, 1.4); }
+      if ((view !== "back" && view !== "qb")) { P("#f0b820", 5.5, 13, 1.4, 8); P("#f0b820", 9.1, 13, 1.4, 8); P("#c02a3a", 5.5, 17, 1.4, 1.4); P("#c02a3a", 9.1, 17, 1.4, 1.4); }
     } else if (sub === "monje") {                          // vincha, cinta y puños encendidos
       P("#3a0808", 3.5, 7, 9, 2.4); P("#e8302a", 4, 7.4, 8, 1.4); P("#e8302a", 2, 8, 2, 1.2); P("#e8302a", 1, 9.5 + Math.sin(t / 150), 2, 1.2);
       P("#f0c850", 4, 17, 8, 1.4);
       for (const x of [2, 13]) glow("#fff3a0", x + Math.sin(t / 130 + x) * 0.3, 15 + Math.cos(t / 170 + x) * 0.4);
     }
   }
+  const VIEW8 = { down: "front", downright: "q", downleft: "q", right: "side", left: "side", upright: "qb", upleft: "qb", up: "back" };
   function draw(g, school, look, vis, o) {
     const sl = vis && vis.sub && SUBLOOK[vis.sub]; if (sl) vis = Object.assign({}, vis, sl);
-    const dir = o.dir || "down", t = o.t || 0, flip = /left$/.test(dir), view = dir === "down" ? "front" : dir.indexOf("up") === 0 ? "back" : (dir === "left" || dir === "right" || !/^down/.test(dir)) ? "side" : "side";
+    const dir = o.dir || "down", t = o.t || 0, flip = /left$/.test(dir), view = VIEW8[dir] || "front";
     const step = o.moving ? [1, 0, 2, 0][Math.floor(t / 120) % 4] : 0, blink = !o.moving && !o.cast && t % 4300 > 4150, fr = frame(school, look, view, step, !!o.cast, vis, Math.floor(t / 420) % 2, blink), s = (o.scale || SC0) * (SIZE / SC0);
     g.save(); g.imageSmoothingEnabled = false; g.translate(o.x, o.y);
     if (o.dead) { g.translate(0, -5); g.rotate(-Math.PI / 2); g.globalAlpha *= 0.92; }

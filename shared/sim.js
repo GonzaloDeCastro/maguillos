@@ -5,7 +5,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory(require("./data.js")); else root.ArcSim = factory(root.ArcData);
 })(typeof self !== "undefined" ? self : this, function (D) {
   "use strict";
-  const { TS } = D, TICK = 1 / 30, MAXINV = 16, MAXPARTY = 4;
+  const { TS } = D, TICK = 1 / 30, MAXINV = D.MAXINV, MAXPARTY = 4;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const facing = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
   const BOT_NAMES = ["Aldric", "Morgana", "Thalion", "Ysolde", "Kaelen", "Nimue", "Orwen", "Vexa", "Lyra", "Brom", "Sorcha", "Ewan"];
@@ -125,7 +125,7 @@
       if (this.mode !== "coop" || !p.dead || p.ghost || p.duel) return;
       const list = this.gravesOf(p.z || 0), dist = g => Math.hypot(g.x - p.x, g.y - p.y);
       const far = list.filter(g => dist(g) >= 140).sort((a, b) => dist(a) - dist(b)), g = far[0] || list.slice().sort((a, b) => dist(b) - dist(a))[0]; if (!g) return;
-      p.body = { x: p.x, y: p.y, dir: p.dir }; p.ghost = true; p.stay = false; p.input = { mx: 0, my: 0 }; p.x = g.x; p.y = g.y + 10;
+      p.body = { x: p.x, y: p.y, dir: p.dir, d8: p.d8 }; p.ghost = true; p.stay = false; p.input = { mx: 0, my: 0 }; p.x = g.x; p.y = g.y + 10;
       this.ev({ t: "ghost", id: p.id, x: p.x, y: p.y - 8, z: p.z });
     }
     nearBody(p) { return !!(p.ghost && p.body && Math.hypot(p.x - p.body.x, p.y - p.body.y) <= 34); }
@@ -134,11 +134,11 @@
       this.unghost(p); p.dead = false; p.stay = false; p.hp = p.maxhp; p.mp = p.maxmp; p.fx = []; p.invUntil = this.t + 4;
       this.ev({ t: "revive", id: p.id, x: p.x, y: p.y - 8, z: p.z });
     }
-    unghost(p) { if (p.body) { p.x = p.body.x; p.y = p.body.y; p.dir = p.body.dir; } p.body = null; p.ghost = false; }
+    unghost(p) { if (p.body) { p.x = p.body.x; p.y = p.body.y; p.dir = p.body.dir; p.d8 = p.body.d8; } p.body = null; p.ghost = false; }
     moveGhost(p, dt) {                                      // el espiritu flota por encima de todo
       const m = this.mapOf(p.z), len = Math.hypot(p.input.mx, p.input.my); p.moving = len > 0; if (!len || !m) return;
       const mx = p.input.mx / len, my = p.input.my / len, v = 96 * dt;
-      p.x = clamp(p.x + mx * v, 12, m.w * TS - 12); p.y = clamp(p.y + my * v, 16, m.h * TS - 8); p.dir = facing(mx, my);
+      p.x = clamp(p.x + mx * v, 12, m.w * TS - 12); p.y = clamp(p.y + my * v, 16, m.h * TS - 8); p.dir = facing(mx, my); p.d8 = D.dir8(mx, my);
     }
 
     // ---------- vender ----------
@@ -186,7 +186,7 @@
       const d = { id: this.idc++, z, x, y, r: R, a: a.id, b: b.id, state: "count", until: t + DUEL_COUNT, win: null, back: {} };
       this.duels.push(d);
       [[a, -80, "right"], [b, 80, "left"]].forEach(([p, dx, dir]) => {
-        d.back[p.id] = { x: p.x, y: p.y }; p.duel = d.id; p.x = x + dx; p.y = y; p.dir = dir; p.input = { mx: 0, my: 0 }; this.duelReset(p);
+        d.back[p.id] = { x: p.x, y: p.y }; p.duel = d.id; p.x = x + dx; p.y = y; p.dir = dir; p.d8 = dir; p.input = { mx: 0, my: 0 }; this.duelReset(p);
         this.ev({ t: "resp", id: p.id, x: p.x, y: p.y, z });
       });
       this.asks = this.asks.filter(q => q.from !== a.id && q.from !== b.id && q.to !== a.id && q.to !== b.id);
@@ -300,7 +300,8 @@
       else if (c.t === "pick") this.pick(p, c.id);
       else if (c.t === "goVendor") this.goVendor(p);
       else if (c.t === "bless") this.useBless(p, c.slot);
-      else if (c.t === "discard") p.inv = p.inv.filter(i => i.id !== c.id);
+      else if (c.t === "discard") this.toss(p, c.id, c.slot);
+      else if (c.t === "invMove") this.invMove(p, c.id, c.to | 0);
       else if (c.t === "use") this.use(p);
       else if (c.t === "dungeon") this.openDungeon(p, false, c.d | 0);
       else if (c.t === "travel") this.travel(p, c.z | 0);
@@ -339,6 +340,19 @@
       if (p.bless < 1) { this.sys(p, "No tenés Bless: comprá uno con oro en la mochila"); return; }
       p.bless--; it.plus = (it.plus | 0) + 1; this.recalc(p);
       this.ev({ t: "bless", id: p.id, x: p.x, y: p.y - 8, z: p.z, n: it.plus, s: p.school, name: D.itemName(it) });
+    }
+    toss(p, id, slot) {                                            // arrojar: el objeto cae al suelo delante tuyo (se puede volver a juntar)
+      if (this.mode !== "coop" || p.dead) return; let it;
+      if (slot && D.SLOTS.includes(slot) && p.equip[slot] && p.equip[slot].id === id) { it = p.equip[slot]; delete p.equip[slot]; this.recalc(p); }
+      else { const i = p.inv.findIndex(x => x.id === id); if (i < 0) return; it = p.inv.splice(i, 1)[0]; }
+      const v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[p.dir] || [0, 1];
+      let x = p.x + v[0] * 22, y = p.y + v[1] * 22; if (this.blocked(x, y, p.z)) { x = p.x; y = p.y + 4; }
+      this.dropItem(x, y, p.z || 0, it); const d = this.drops[this.drops.length - 1]; d.by = p.id; d.born = this.t;
+      this.ev({ t: "sys", to: p.id, text: "Arrojaste: " + D.itemName(it) });
+    }
+    invMove(p, id, to) {                                     // reordenar la mochila arrastrando
+      const i = p.inv.findIndex(x => x.id === id); if (i < 0) return; const it = p.inv.splice(i, 1)[0];
+      p.inv.splice(clamp(to, 0, p.inv.length), 0, it);
     }
     unequip(p, slot) { if (this.mode !== "coop") return; const it = p.equip[slot]; if (!it || p.inv.length >= MAXINV) return; delete p.equip[slot]; p.inv.push(it); this.recalc(p); }
     sys(p, text) { if (p.isBot || this.t - p.msgT < 1) return; p.msgT = this.t; this.ev({ t: "sys", to: p.id, text }); }
@@ -588,11 +602,11 @@
       let first = null; if (sp.kind === "chain") { first = this.nearestFoe(p, cx, cy, 60) || this.nearestFoe(p, p.x, p.y - 8, sp.range); if (!first) { this.sys(p, "No hay un enemigo al alcance"); return; } }
       if (sp.kind === "raise") { bodies = this.corpsesNear(p, cx, cy, 60, sp.count); if (!bodies.length) { this.sys(p, "No hay cadáveres cerca del punto"); return; } }
       if (sp.charge && !fin) {                                // poder con tiempo de carga: el mago queda quieto y concentrándose
-        p.mp -= sp.mana; p.cd[slot] = t + sp.cd * p.cdm + sp.charge; p.dir = facing(dx, dy); p.invUntil = Math.min(p.invUntil, t);
+        p.mp -= sp.mana; p.cd[slot] = t + sp.cd * p.cdm + sp.charge; p.dir = facing(dx, dy); p.d8 = D.dir8(dx, dy); p.invUntil = Math.min(p.invUntil, t);
         p.charge = { slot, tx, ty, until: t + sp.charge, dur: sp.charge }; p.input = { mx: 0, my: 0 };
         this.ev({ t: "charge", n: sp.n, id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx: cx, ty: cy, dur: sp.charge, r: sp.r || sp.radius || 30, aim: sp.kind === "aoe_t" ? 1 : 0, z: p.z }); return;
       }
-      if (!fin) { p.mp -= sp.mana; p.cd[slot] = t + sp.cd * p.cdm; } p.dir = facing(dx, dy); p.castT = t; p.invUntil = Math.min(p.invUntil, t);
+      if (!fin) { p.mp -= sp.mana; p.cd[slot] = t + sp.cd * p.cdm; } p.dir = facing(dx, dy); p.d8 = D.dir8(dx, dy); p.castT = t; p.invUntil = Math.min(p.invUntil, t);
       this.ev({ t: "cast", n: sp.n, fin: fin ? 1 : 0, id: p.id, s: p.school, sl: slot, x: p.x, y: p.y - 8, tx, ty, z: p.z });
       const mkProj = (ang) => { const c = Math.cos(ang), s2 = Math.sin(ang); this.proj.push({ id: this.idc++, o: p.id, z: p.z, x: p.x, y: p.y - 8, vx: (dx * c - dy * s2) * sp.speed, vy: (dx * s2 + dy * c) * sp.speed, r: sp.r, dmg: sp.dmg, fx: sp.fx, steal: sp.steal, splash: sp.splash, s: p.school, sl: slot, life: sp.range / sp.speed, born: t, jump: sp.jump }); };
       if (sp.kind === "proj") { const n = sp.shots || 1; for (let i = 0; i < n; i++) mkProj(n === 1 ? 0 : (i - (n - 1) / 2) * 0.2); }
@@ -662,7 +676,7 @@
       const t = this.t, f = D.FORMS[p.form]; if (p.cd[0] > t) return;
       if (this.inBase(p.x, p.y, p.z)) { this.sys(p, "No se puede atacar dentro de la base"); return; }
       let dx = tx - p.x, dy = ty - (p.y - 8), d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-      p.cd[0] = t + 0.5; p.dir = facing(dx, dy); p.castT = t; p.invUntil = Math.min(p.invUntil, t);
+      p.cd[0] = t + 0.5; p.dir = facing(dx, dy); p.d8 = D.dir8(dx, dy); p.castT = t; p.invUntil = Math.min(p.invUntil, t);
       const cx = p.x + dx * f.claw.r * 0.7, cy = p.y - 8 + dy * f.claw.r * 0.7;
       this.ev({ t: "claw", id: p.id, x: cx, y: cy, z: p.z, dx, dy, f: p.form });
       for (const o of [...this.players.values(), ...this.mobs.values()]) if (o !== p && this.canHit(o, p) && Math.hypot(o.x - cx, o.y - 8 - cy) <= f.claw.r + 6) this.damage(o, f.claw.dmg, p.id, {});
@@ -805,15 +819,15 @@
       const a = this.rnd() * 6.283; let gx = x + Math.cos(a) * 7, gy = y + Math.sin(a) * 5; if (this.blocked(gx, gy, z)) { gx = x; gy = y; }
       this.drops.push({ id: "i" + this.idc++, x: gx, y: gy, z, gold, owner, until: this.t + 120, born: this.t });
     }
-    takeDrop(p, d) {
+    takeDrop(p, d, asked) {
       const i = this.drops.indexOf(d); if (i < 0) return false;
       if (d.gold) { this.drops.splice(i, 1); p.gold += d.gold; this.ev({ t: "coin", to: p.id, x: d.x, y: d.y, a: d.gold, z: d.z }); return true; }
-      if (p.inv.length >= MAXINV) return false;
+      if (p.inv.length >= MAXINV) { if (!p.isBot && (p.fullD !== d.id || this.t - (p.fullT || -99) > (asked ? 0.8 : 10))) { p.fullT = this.t; p.fullD = d.id; this.ev({ t: "full", to: p.id, x: d.x, y: d.y, z: d.z }); } return false; }
       this.drops.splice(i, 1); p.inv.push(d.item); this.ev({ t: "loot", to: p.id, text: "Recogiste: " + d.item.name, rar: d.item.rar }); return true;
     }
     pick(p, id) {                                            // clic sobre algo del suelo: lo junta si esta cerca, o camina hasta ahi
       const d = this.drops.find(o => o.id === id && o.z === (p.z || 0)); if (!d || p.dead || p.duel || (d.owner && d.owner !== p.id)) return;
-      if (Math.hypot(d.x - p.x, d.y - p.y) < 90) this.takeDrop(p, d); else p.goto = { id, until: this.t + 6 };
+      if (Math.hypot(d.x - p.x, d.y - p.y) < 90) this.takeDrop(p, d, true); else p.goto = { id, until: this.t + 6 };
     }
     walkTo(p) {                                              // paso automatico hacia lo clickeado; moverse a mano lo cancela
       if (!p.goto) return null;
@@ -821,7 +835,7 @@
       const d = this.drops.find(o => o.id === p.goto.id && o.z === (p.z || 0));
       const to = d || p.goto.at; if (!to) { p.goto = null; return null; }
       const dist = Math.hypot(to.x - p.x, to.y - p.y);
-      if (dist < (d ? 12 : 30)) { if (d) this.takeDrop(p, d); p.goto = null; return null; }
+      if (dist < (d ? 12 : 30)) { if (d) this.takeDrop(p, d, true); p.goto = null; return null; }
       return this.steer(p, to.x, to.y);
     }
     dropItem(x, y, z, item) { item.id = "i" + this.idc++; this.drops.push({ id: item.id, x, y, z, item, until: this.t + 90 }); }
@@ -905,10 +919,10 @@
         if (p.flurry) { if (this.fxv(p, "stun")) p.flurry = null; else if (t >= p.flurry.next) this.punch(p); }
         const spd = p.charge || (p.duel && this.duelOf(p).state !== "fight") ? 0 : this.speedOf(p, 62), auto = this.walkTo(p), go = auto || p.input, len = Math.hypot(go.mx, go.my);
         p.moving = false;
-        if (len > 0 && spd > 0) { const mx = go.mx / len, my = go.my / len; this.move(p, mx * spd * dt, my * spd * dt, false); p.dir = facing(mx, my); p.moving = true; }
+        if (len > 0 && spd > 0) { const mx = go.mx / len, my = go.my / len; this.move(p, mx * spd * dt, my * spd * dt, false); p.dir = facing(mx, my); p.d8 = D.dir8(mx, my); p.moving = true; }
         p.mp = Math.min(p.maxmp, p.mp + (2.5 + p.lvl * 0.25) * dt);
         if (t - p.lastHurt > 4 && p.hp < p.maxhp) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.012 * dt);
-        if (!p.isBot) for (let i = this.drops.length - 1; i >= 0; i--) { const dr = this.drops[i]; if (dr.z === p.z && Math.abs(dr.x - p.x) < 11 && Math.abs(dr.y - p.y) < 11 && (!dr.owner || (dr.owner === p.id && this.t - dr.born > 0.35))) this.takeDrop(p, dr); }
+        if (!p.isBot) for (let i = this.drops.length - 1; i >= 0; i--) { const dr = this.drops[i]; if (dr.z === p.z && Math.abs(dr.x - p.x) < 11 && Math.abs(dr.y - p.y) < 11 && (!dr.owner || (dr.owner === p.id && this.t - dr.born > 0.35)) && !(dr.by === p.id && this.t - dr.born < 3)) this.takeDrop(p, dr); }
       }
       this.stepDuels();
       this.stepElite();
@@ -1157,10 +1171,10 @@
       const out = {
         t: r1(t), seed: this.seed, mode: this.mode, mapk: { k: z === 1 ? "dun" : z >= 2 ? D.ZONES[z].k : (this.mode === "coop" ? "over" : this.mode), s: z === 1 ? map.seed : this.seed }, z,
         duels: this.duels.filter(d => d.z === z).map(d => { const f = id => { const p = this.players.get(id); return p ? { id, name: p.name, school: p.school, lvl: p.lvl, hp: Math.max(0, Math.round(p.hp)), max: p.maxhp } : null; }; return { id: d.id, x: r1(d.x), y: r1(d.y), r: d.r, st: d.state, left: Math.max(0, r1(d.until - t)), a: f(d.a), b: f(d.b), win: d.win }; }),
-        you: { ...duelFlags(me), id: me.id, name: me.name, look: me.look, school: me.school, sub: me.sub, team: me.team, x: r1(me.x), y: r1(me.y), dir: me.dir, hp: Math.round(me.hp), maxhp: me.maxhp, mp: Math.round(me.mp), maxmp: me.maxmp, lvl: me.lvl, xp: me.xp, need: D.xpNeed(me.lvl), gold: me.gold, bless: me.bless, nearVendor: this.nearVendor(me) ? 1 : 0, kills: me.kills, deaths: me.deaths,
+        you: { ...duelFlags(me), id: me.id, name: me.name, look: me.look, school: me.school, sub: me.sub, team: me.team, x: r1(me.x), y: r1(me.y), dir: me.dir, d8: me.d8 || me.dir, hp: Math.round(me.hp), maxhp: me.maxhp, mp: Math.round(me.mp), maxmp: me.maxmp, lvl: me.lvl, xp: me.xp, need: D.xpNeed(me.lvl), gold: me.gold, bless: me.bless, nearVendor: this.nearVendor(me) ? 1 : 0, kills: me.kills, deaths: me.deaths,
           inv: me.inv, equip: me.equip, gear: me.gear, cd: me.cd.map(c => Math.max(0, r1(c - t))), dead: me.dead, respIn: me.dead && me.respawnAt < 1e8 ? Math.max(0, r1(me.respawnAt - t)) : 0, invl: Math.max(0, r1(me.invUntil - t)), pow: r1(me.pow), def: r1(me.def), fx: fxs(me), sh: Math.round(me.shield), moving: me.moving, form: me.form, formLeft: me.form ? Math.max(0, r1(me.formUntil - t)) : 0, stay: me.stay, choose: me.dead && this.mode === "coop" && me.respawnAt > 1e8, ghost: me.ghost ? 1 : 0, body: me.body ? { x: r1(me.body.x), y: r1(me.body.y) } : null, atBody: this.nearBody(me) ? 1 : 0, minions: this.minionsOf(me).length, minion: (this.minionsOf(me).find(m => !m.temp) || {}).mk || null,
           sp: this.spellsOf(me).map(x => ({ n: x.n, k: x.kind, rg: x.range || 0, ar: x.r || x.radius || 0, mana: x.mana, cd: x.cd, ch: x.charge || 0, rank: x.rank, desc: x.desc, nl: x.nl })), vis: vis(me), inBase: this.inBase(me.x, me.y, z), cast: t - me.castT < 0.3 ? 1 : 0, nearPortal: this.portalKind(me), chg: me.charge ? { l: Math.max(0, r1(me.charge.until - t)), d: me.charge.dur, sl: me.charge.slot } : null },
-        players: [...this.players.values()].filter(p => p !== me && near(p.body ? { x: p.body.x, y: p.body.y, z: p.z } : p)).map(p => ({ party: p.party ? 1 : 0, ...duelFlags(p), id: p.id, name: p.name, look: p.look, school: p.school, team: p.team, rel: rel(p), x: r1((p.body || p).x), y: r1((p.body || p).y), sub: p.sub, dir: p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, form: p.form, cast: t - p.castT < 0.3 ? 1 : 0, ch: p.charge ? 1 : 0, inv: p.invUntil > t ? 1 : 0, wait: p.waiting && !p.party ? 1 : 0 })),
+        players: [...this.players.values()].filter(p => p !== me && near(p.body ? { x: p.body.x, y: p.body.y, z: p.z } : p)).map(p => ({ party: p.party ? 1 : 0, ...duelFlags(p), id: p.id, name: p.name, look: p.look, school: p.school, team: p.team, rel: rel(p), x: r1((p.body || p).x), y: r1((p.body || p).y), sub: p.sub, dir: p.dir, d8: p.d8 || p.dir, hp: Math.round(p.hp), maxhp: p.maxhp, lvl: p.lvl, dead: p.dead, moving: p.moving, fx: fxs(p), sh: p.shield > 0 ? 1 : 0, vis: vis(p), bot: p.isBot ? 1 : 0, form: p.form, cast: t - p.castT < 0.3 ? 1 : 0, ch: p.charge ? 1 : 0, inv: p.invUntil > t ? 1 : 0, wait: p.waiting && !p.party ? 1 : 0 })),
         mobs: [...this.mobs.values()].filter(m => !m.dead && near(m)).map(m => ({ tier: m.tier || 0, mk: m.mk || null, rv: m.rv || 0, key: m.key ? 1 : 0, el: m.elite ? 1 : 0, casting: m.cast ? 1 : 0, rage: m.rage > t ? 1 : 0, id: m.id, type: m.type, x: r1(m.x), y: r1(m.y), dir: m.dir, hp: Math.round(m.hp), maxhp: m.maxhp, moving: m.moving, fx: fxs(m), own: m.owner || null, ak: m.lastAtk !== undefined && t - m.lastAtk < 0.4 ? 1 : 0 })),
         proj: this.proj.filter(near).map(q => { const b = q.sl === 0 && this.players.has(q.o); return { id: q.id, x: r1(q.x), y: r1(q.y), r: q.r, s: q.s, sl: q.sl, k: q.skull ? 1 : 0, b: b ? 1 : 0, a: b || q.skull ? Math.atan2(q.vy, q.vx) : 0, d: b ? r1((t - q.born) * Math.hypot(q.vx, q.vy)) : 0 }; }),
         zones: this.zones.filter(near).map(zz => ({ x: r1(zz.x), y: r1(zz.y), r: zz.r, s: zz.s, left: r1(zz.at - t), total: r1(zz.at - zz.t0) })),

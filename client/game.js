@@ -8,6 +8,10 @@
   const CLAN = [{ n: "Clan Fénix", c: "#ff7a6a" }, { n: "Clan Cuervo", c: "#6ab4ff" }];
   let net = null, S = null, map = null, mapKey = "", mini = null, myId = null, mode = "coop", curProf = null, curTeam = 0, parts = [], keys = {}, mouse = { x: VW / 2, y: VH / 2 }, cam = { x: 0, y: 0 }, lastIn = "", invJson = "", partyJson = "", hudAt = 0, chosen = null, delArmed = null, endShown = false, hotJson = "", deadKey = "", L = [], sc = 4;
   const disp = new Map(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), now = () => performance.now();
+  // zoom de la camara: Z > 1 acerca, Z < 1 aleja. WVW x WVH = cuanto mundo entra en pantalla
+  // continuo como en warcrito: Zt es a donde va el zoom y Z lo sigue suave cuadro a cuadro
+  const ZMIN = 0.7, ZMAX = 2.2, ZKEY = "arcanos_zoom_v1"; let Z = 1, Zt = 1, WVW = 480, WVH = 300, zSaveAt = 0;
+  try { const z = +localStorage.getItem(ZKEY); if (z >= ZMIN && z <= ZMAX) Z = Zt = z; } catch (e) {}
   const KEY2 = "arcanos_personajes_v2", MAXCHARS = 6, uid = () => "c" + Math.random().toString(36).slice(2, 9);
   const loadOld = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
   function loadAll() {
@@ -59,7 +63,7 @@
       const syncOpts = () => box.querySelectorAll(".chips").forEach(ch => ch.querySelectorAll("[data-i]").forEach(el => el.classList.toggle("sel", +el.dataset.i === curLook[ch.dataset.k])));
       box.querySelectorAll(".chips").forEach(ch => ch.onclick = e => { const el = e.target.closest("[data-i]"); if (el) { curLook[ch.dataset.k] = +el.dataset.i; syncOpts(); } });
       $("rndLook").onclick = () => { curLook = ArcPixel.random(Math.random); syncOpts(); };
-      $("pvLook").onclick = () => { pvDir = { down: "right", right: "up", up: "left", left: "down" }[pvDir]; };
+      $("pvLook").onclick = () => { pvDir = { down: "downright", downright: "right", right: "upright", upright: "up", up: "upleft", upleft: "left", left: "downleft", downleft: "down" }[pvDir]; };
       syncOpts(); startPreview($("pvLook"));
       box.querySelectorAll(".sc").forEach(c => { preview(c.querySelector("canvas"), c.dataset.s, null); c.onclick = () => { chosen = c.dataset.s; box.querySelectorAll(".sc").forEach(x => x.classList.toggle("sel", x === c)); schoolInfo(); upd(); }; });
       const schoolInfo = () => { const k = D.SCHOOLS[chosen]; $("schoolInfo").style.setProperty("--c", k.color); $("schoolInfo").innerHTML = `<b>${k.title}</b> ${k.desc}<div class="pows">${D.SPELLS[chosen].map((sp, i) => `<span><img src="${ArcIcons.url(chosen, i)}" alt="">${sp.n}</span>`).join("")}</div>`; };
@@ -204,7 +208,7 @@
     if (!net || !S) return;
     if (S.you.ghost) net.send({ t: "reclaim" }); else if (S.you.nearVendor) vendorShop(); else if (atDungeonDoor() && !S.you.dead) dungeonMenu(); else net.send({ t: "use" });
   }
-  function cast(slot) { if (net && S && !S.you.dead) net.send({ t: "cast", slot, tx: cam.x + mouse.x, ty: cam.y + mouse.y }); }
+  function cast(slot) { if (net && S && !S.you.dead) net.send({ t: "cast", slot, tx: cam.x + mouse.x / Z, ty: cam.y + mouse.y / Z }); }
   function say(text, color) {
     const d = document.createElement("div"); d.textContent = text; d.style.color = color || "#d8d0b0"; const f = $("feed"); f.appendChild(d);
     while (f.children.length > 9) f.removeChild(f.firstChild); setTimeout(() => d.classList.add("old"), 9000);
@@ -226,10 +230,21 @@
     if (k === "i" && mode === "coop") { panel("inv"); return; }
     if (k === "g" && mode === "coop") { panel("party"); return; }
     if (k === "enter") { $("chatIn").focus(); e.preventDefault(); return; }
+    if (k === "+" || k === "=" || k === "add") { zoomBy(1); e.preventDefault(); return; }
+    if (k === "-" || k === "_" || k === "subtract") { zoomBy(-1); e.preventDefault(); return; }
     if (k === "escape") { if (social.menuOpen || social.selected) { social.clear(); return; } if (!$("vendor").hidden) { vendorShop(false); return; } if (!$("world").hidden) { worldMap(false); return; } if (!$("inv").hidden || !$("party").hidden || !$("pow").hidden || !$("talkBox").hidden) { $("inv").hidden = true; $("party").hidden = true; $("pow").hidden = true; openTalk(false); } else togglePause(); return; }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) { keys[k] = true; e.preventDefault(); }
   });
   window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+  function zoomTo(z) {
+    z = clamp(z, ZMIN, ZMAX); if (Math.abs(z - Zt) < 1e-4) return; Zt = z;
+    const b = $("zoomLvl"); if (b) b.textContent = Math.round(Zt * 100) + "%";
+    clearTimeout(zSaveAt); zSaveAt = setTimeout(() => { try { localStorage.setItem(ZKEY, Zt.toFixed(3)); } catch (e) {} }, 400);
+  }
+  const zoomBy = d => zoomTo(Zt * (d > 0 ? 1.25 : 0.8));
+  // rueda: cada muesca 12 %; los touchpads mandan pasos chicos y se suman proporcionales
+  cvs.addEventListener("wheel", e => { e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; zoomTo(Zt * Math.pow(1.12, -clamp(dy, -200, 200) / 100)); }, { passive: false });
+  $("zoomIn").onclick = () => zoomBy(1); $("zoomOut").onclick = () => zoomBy(-1); $("zoomLvl").textContent = Math.round(Zt * 100) + "%";
   window.addEventListener("blur", () => { keys = {}; });
   cvs.addEventListener("mousemove", e => { const r = cvs.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * VW / r.width; mouse.y = (e.clientY - r.top) * VH / r.height; });
   cvs.addEventListener("mousedown", e => {
@@ -238,7 +253,7 @@
   });
   function mageAt(slack) {                                   // mago bajo el puntero (solo en el mundo comun)
     if (!S || mode !== "coop" || S.you.dead || S.you.duel) return null;
-    const wx = cam.x + mouse.x, wy = cam.y + mouse.y, k = slack || 0; let best = null, bd = 1e9;
+    const wx = cam.x + mouse.x / Z, wy = cam.y + mouse.y / Z, k = slack || 0; let best = null, bd = 1e9;
     for (const p of S.players) { const dx = Math.abs(p.x - wx), dy = wy - p.y; if (dx < 11 + k && dy > -34 - k && dy < 6 + k) { const d = dx + Math.abs(dy + 14); if (d < bd) { bd = d; best = p; } } }
     return best;
   }
@@ -246,18 +261,19 @@
   function thingAt(wx, wy, reach) {                          // moneda, objeto o mercader bajo el puntero
     if (!S || !map || S.you.dead || S.you.duel || mode !== "coop") return null;
     let best = null, bd = reach;
-    for (const d of S.drops) { const dist = Math.hypot(d.x - wx, d.y - wy - 3); if (dist < bd) { bd = dist; best = d; } }
-    if (best) return { id: best.id };
+    for (const d of S.drops) { const dist = d.gold ? Math.hypot(d.x - wx, d.y - wy - 3) : Math.abs(wx - d.x) < 15 && wy > d.y - 30 && wy < d.y + 6 ? Math.hypot(d.x - wx, d.y - 12 - wy) * 0.4 : 1e9; if (dist < bd) { bd = dist; best = d; } }
+    if (best) return { id: best.id, gold: !!best.gold };
     const v = map.vendor; return v && Math.abs(wx - v.x) < 24 && wy > v.y - 40 && wy < v.y + 8 ? { vendor: 1 } : null;
   }
   function clickThing(reach) {
-    const h = thingAt(cam.x + mouse.x, cam.y + mouse.y, reach || 10); if (!h) return false;
+    const h = thingAt(cam.x + mouse.x / Z, cam.y + mouse.y / Z, reach || 10); if (!h) return false;
     if (h.vendor) { if (S.you.nearVendor) vendorShop(true); else net.send({ t: "goVendor" }); } else net.send({ t: "pick", id: h.id });
     return true;
   }
   function updateCursor() {
-    hover = TOUCH ? null : thingAt(cam.x + mouse.x, cam.y + mouse.y, 10);
-    const c = hover ? ArcScenery.cursor(hover.vendor ? "Comprar" : "Recoger") : !TOUCH && mageAt() ? ArcScenery.cursor("Elegir") : baseCursor;
+    hover = TOUCH ? null : thingAt(cam.x + mouse.x / Z, cam.y + mouse.y / Z, 10);
+    const full = hover && !hover.vendor && !hover.gold && S.you.inv.length >= D.MAXINV;
+    const c = hover ? (full ? ArcScenery.cursor("Mochila llena", "#ff8a8a") : ArcScenery.cursor(hover.vendor ? "Comprar" : "Recoger")) : !TOUCH && mageAt() ? ArcScenery.cursor("Elegir") : baseCursor;
     if (c !== curCursor) { curCursor = c; cvs.style.cursor = c; }
   }
   cvs.addEventListener("contextmenu", e => e.preventDefault());
@@ -341,6 +357,7 @@
         case "msg": say(e.text, e.k ? "#ff9a8a" : "#d8d0b0"); break;
         case "loot": say(e.text, e.rar >= 1 ? RAR[e.rar].c : "#9ae89a"); break;
         case "sys": say(e.text, "#ffcc66"); break;
+        case "full": num(e.x, e.y - 30, "¡Mochila llena!", "#ff8a8a"); say("Tu mochila está llena (" + D.MAXINV + "/" + D.MAXINV + "). Vendé o arrojá algo para juntar más.", "#ff8a8a"); ArcAudio.sfx("full"); break;
         case "chat": say(e.n + ": " + e.text, "#ffffff"); break;
         case "shield": ring(e.x, e.y, 14, s.glow); break;
         case "resp": burst(e.x, e.y, "#ffffff", 10, 30); break;
@@ -508,7 +525,7 @@
       const form = y.form && D.FORMS[y.form] ? D.FORMS[y.form].spd || 1 : 1, slow = fx.includes("chill") || fx.includes("slow") ? 0.6 : 1;
       const v = 62 * (1 + ((y.gear && y.gear.spd) || 0) / 100) * form * slow * Math.min(dt, 0.05), dx = inVec.mx / len * v, dy = inVec.my / len * v;
       if (!blockedAt(pred.x + dx, pred.y)) pred.x += dx; if (!blockedAt(pred.x, pred.y + dy)) pred.y += dy;
-      y.moving = true; y.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+      y.moving = true; y.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"); y.d8 = D.dir8(dx, dy);
       pred.idle = 0; if (err > 20) { const c = Math.min(1, dt * 2); pred.x += (y.x - pred.x) * c; pred.y += (y.y - pred.y) * c; }   // muy desfasado: se acomoda de a poco
     } else { pred.idle += dt; const c = Math.min(1, dt * (pred.idle > 0.25 ? 10 : 3)); pred.x += (y.x - pred.x) * c; pred.y += (y.y - pred.y) * c; }   // quieto (o caminando solo hacia algo): sigue al anfitrion
     return pred;
@@ -519,13 +536,13 @@
     const k = Math.min(1, dt * 16); d.x += (x - d.x) * k; d.y += (y - d.y) * k; if (Math.abs(x - d.x) > 40 || Math.abs(y - d.y) > 40) { d.x = x; d.y = y; } return d;
   }
   const txt = () => TOUCH ? clamp(sc / 1.7, 0.72, 0.9) : 1;     // tamaño de las letras sobre el mundo
-  const label = (text, x, y, c, s) => L.push({ t: text, x: x * sc, y: y * sc, c, s: s || 12, a: 1 });
+  const label = (text, x, y, c, s) => L.push({ t: text, x: x * sc * Z, y: y * sc * Z, c, s: s || 12, a: 1 });
   function bar(x, y, w, v, c) { g.fillStyle = "#000"; g.fillRect(x - 1, y - 1, w + 2, 5); g.fillStyle = "#3a0e0e"; g.fillRect(x, y, w, 3); g.fillStyle = c; g.fillRect(x, y, Math.max(0, Math.min(1, v)) * w, 3); g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x, y, Math.max(0, Math.min(1, v)) * w, 1); }
   const diffColor = d => d <= -5 ? "#a0a8a8" : d <= -2 ? "#7aff8a" : d <= 1 ? "#ffe27a" : d <= 3 ? "#ffa040" : "#ff5a4a";
   const diffWord = d => d <= -5 ? "trivial" : d <= -2 ? "fácil" : d <= 1 ? "parejo" : d <= 3 ? "difícil" : "muy peligroso";
-  function hpNum(hp, max, x, y2) { L.push({ t: hp + "/" + max, x: x * sc, y: y2 * sc, c: "#fff", s: 10, a: 1, al: "left" }); }
+  function hpNum(hp, max, x, y2) { L.push({ t: hp + "/" + max, x: x * sc * Z, y: y2 * sc * Z, c: "#fff", s: 10, a: 1, al: "left" }); }
   const FXC = { aura: "#ff8a2a", burn: "#ff8a2a", poison: "#74d44e", slow: "#7fd8ff", root: "#8a6a3a", stun: "#ffe27a", frozen: "#e8fbff", chill: "#7fd8ff", vines: "#74d44e", might: "#ff5a5a", phoenix: "#ffb020", frostarmor: "#bfe8ff", curse: "#b36bff", haste: "#ffffff", hot: "#7aff8a" };
-  function fxIcons(list, x, y) { list.forEach((k, i) => { g.fillStyle = "#000"; g.fillRect(x - list.length * 2 + i * 4 - 0.5, y - 0.5, 4, 4); g.fillStyle = FXC[k] || "#fff"; g.fillRect(x - list.length * 2 + i * 4, y, 3, 3); }); }
+  function fxIcons(list, x, y) { const ks = [...new Set(list)].filter(k => ArcFx.BADGE[k]); ks.forEach((k, i) => ArcFx.badge(g, k, x + (i - (ks.length - 1) / 2) * 11, y - 3, now())); }
   function nameColor(e, me) { if (me) return "#ffe27a"; if (mode === "team") return CLAN[e.team].c; if (mode === "dm") return "#ffd0d0"; return e.rel === 1 ? "#9affb0" : e.wait ? "#cfe8ff" : "#e8e8ff"; }
   // ---------- movimiento elastico: respirar, rebotar al caminar, estirarse al lanzar, flotar al cargar un poder ----------
   const castAt = new Map(), chg = new Map(), stepAt = new Map(); let shakeUntil = 0, shakeAmp = 0;
@@ -637,17 +654,27 @@
   // dibuja un cuerpo con sus estados encima. paint(ctx) dibuja solo el cuerpo.
   function drawWithStatus(fx, st, px, py, w, h, t, paint, gold, tint) {
     const frozen = fx.includes("frozen"), burn = fx.includes("burn"), vine = fx.includes("vines") || fx.includes("root");
+    const poison = fx.includes("poison"), curse = fx.includes("curse"), stun = fx.includes("stun"), slow = fx.includes("slow") && !fx.includes("chill") && !frozen;
+    if (curse) ArcFx.curse(g, px, py, w, h, t, false);
+    if (slow) ArcFx.slow(g, px, py, w, h, t, false);
+    if (poison) ArcFx.poison(g, px, py, w, h, t, false);
     if (burn) ArcFx.flames(g, px, py, w, h, t, false);
     if (vine) ArcFx.vines(g, px, py, w, h, t, st.vines ? t - st.vines : 999, false);
     const big = h > 44 || w > 40;
     if (frozen) ArcFx.tinted(g, px, py, paint, { big, color: "#79d8ff", a: 0.68, outline: "#e8fbff" });
     else if (fx.includes("chill")) ArcFx.tinted(g, px, py, paint, { big, color: "#79d8ff", a: 0.45, outline: "#8fe4ff" });
     else if (burn) ArcFx.tinted(g, px, py, paint, { big, color: "#ff6a10", a: 0.28 + 0.18 * Math.sin(t / 60), outline: "#ffb030" });
+    else if (poison) ArcFx.tinted(g, px, py, paint, { big, color: "#5fd23a", a: 0.3 + 0.12 * Math.sin(t / 240), outline: "#2f8a1a" });
+    else if (curse) ArcFx.tinted(g, px, py, paint, { big, color: "#3a1260", a: 0.38 + 0.1 * Math.sin(t / 300), outline: "#b36bff" });
     else if (tint) ArcFx.tinted(g, px, py, paint, Object.assign({ big }, tint));
     else if (gold) ArcFx.tinted(g, px, py, paint, { big, color: "#ffc81a", a: 0.55 + 0.1 * Math.sin(t / 220), outline: "#fff3a0" });
     else paint(g);
     if (vine) ArcFx.vines(g, px, py, w, h, t, st.vines ? t - st.vines : 999, true);
     if (burn) { ArcFx.flames(g, px, py, w, h, t, true); ArcScenery.light(g, "#ff8a20", px, py - h / 2, h * 0.9, 0.22); }
+    if (poison) ArcFx.poison(g, px, py, w, h, t, true);
+    if (curse) ArcFx.curse(g, px, py, w, h, t, true);
+    if (slow) ArcFx.slow(g, px, py, w, h, t, true);
+    if (stun && !frozen) ArcFx.stun(g, px, py, w, h, t);
     if (frozen) ArcFx.ice(g, px, py, w, h, t, st.frozen ? t - st.frozen : 999);
     else if (fx.includes("chill")) ArcFx.chill(g, px, py, w, h, t);
   }
@@ -691,11 +718,14 @@
   const social = ArcSocial.ui(c => { if (c.t === "dungeon") dungeonMenu(); else if (net) net.send(c); });
   function draw(t, dt) {
     g.setTransform(RES, 0, 0, RES, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = "#101810"; g.fillRect(0, 0, VW, VH); L = [];
+    if (Z !== Zt) { Z += (Zt - Z) * (1 - Math.exp(-Math.min(dt || 0.016, 0.1) * 14)); if (Math.abs(Z - Zt) < 0.002) Z = Zt; }
+    WVW = VW / Z; WVH = VH / Z; g.setTransform(RES * Z, 0, 0, RES * Z, 0, 0); g.imageSmoothingEnabled = false;
     if (!S || !map) { lc.clearRect(0, 0, lbl.width, lbl.height); return; }
     const y = S.you, me = predictMe(y, dt), dun = ["dun", "wild", "swamp", "cave", "grave", "abyss"].includes(map.kind);
-    cam.x = Math.round(clamp(me.x - VW / 2, 0, map.w * TS - VW)); cam.y = Math.round(clamp(me.y - VH / 2, 0, map.h * TS - VH));
+    const camAt = (c, size, view) => size <= view ? (size - view) / 2 : clamp(c - view / 2, 0, size - view);   // mapa mas chico que la vista: centrado
+    cam.x = Math.round(camAt(me.x, map.w * TS, WVW)); cam.y = Math.round(camAt(me.y, map.h * TS, WVH));
     if (shakeUntil > t) { const a = shakeAmp * (shakeUntil - t) / 450; cam.x += Math.round((rnd() - 0.5) * 2 * a); cam.y += Math.round((rnd() - 0.5) * 2 * a); }
-    const x0 = Math.floor(cam.x / TS), x1 = Math.ceil((cam.x + VW) / TS), y0 = Math.floor(cam.y / TS), y1 = Math.ceil((cam.y + VH) / TS), wf = Math.floor(t / 500) % 2;
+    const x0 = Math.floor(cam.x / TS), x1 = Math.ceil((cam.x + WVW) / TS), y0 = Math.floor(cam.y / TS), y1 = Math.ceil((cam.y + WVH) / TS), wf = Math.floor(t / 500) % 2;
     for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
       if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) continue;
       const v = map.t[ty * map.w + tx], px = tx * TS - cam.x, py = ty * TS - cam.y;
@@ -731,7 +761,7 @@
     ents.push({ k: "me", e: y, y: y.dead && !y.ghost ? me.y - 100 : me.y });
     if (y.body) ents.push({ k: "body", y: y.body.y - 100 });
     if (S.dun) { for (const q of S.dun.props) ents.push({ k: "obj", q, y: q.y }); if (S.dun.exit) ents.push({ k: "exit", y: S.dun.exit.y - 4 }); }
-    for (const q of S.graves || []) if (q.x > cam.x - 60 && q.x < cam.x + VW + 60 && q.y > cam.y - 40 && q.y < cam.y + VH + 50) ents.push({ k: "grave", x: q.x, y: q.y - 18 });
+    for (const q of S.graves || []) if (q.x > cam.x - 60 && q.x < cam.x + WVW + 60 && q.y > cam.y - 40 && q.y < cam.y + WVH + 50) ents.push({ k: "grave", x: q.x, y: q.y - 18 });
     for (let ty = Math.max(0, y0); ty < Math.min(map.h, y1 + 3); ty++) for (let tx = Math.max(0, x0 - 1); tx < Math.min(map.w, x1 + 1); tx++) { const v = map.t[ty * map.w + tx]; if (ArcScenery.tall(v)) ents.push({ k: "tall", v, tx, ty, y: (ty + 1) * TS - 3 }); }
     for (const [name, x, yy] of ArcScenery.baseProps(map)) ents.push({ k: "prop", name, x, y: yy });
     ents.sort((a, b) => a.y - b.y);
@@ -746,7 +776,7 @@
       if (o.k === "me" && y.ghost) {                                          // tu espiritu: transparente y flotando
         const bob = Math.sin(t / 330) * 2.5 - 4;
         ArcScenery.light(g, "#bfe4ff", px, py - 18 + bob, 30, 0.5);     // halo suave; el cuerpo se ve a traves
-        ArcFx.tinted(g, px, py + bob, c => ArcPixel.draw(c, e.school, e.look, e.vis, { x: px, y: py + bob, dir: e.dir, t, moving: false }), { color: "#bfe4ff", a: 0.42, alpha: 0.62 + 0.08 * Math.sin(t / 200) });
+        ArcFx.tinted(g, px, py + bob, c => ArcPixel.draw(c, e.school, e.look, e.vis, { x: px, y: py + bob, dir: e.d8 || e.dir, t, moving: false }), { color: "#bfe4ff", a: 0.42, alpha: 0.62 + 0.08 * Math.sin(t / 200) });
         if (Math.random() < 0.15) P({ k: "dot", x: d.x + (Math.random() - 0.5) * 14, y: d.y - 4, vx: 0, vy: -12 - Math.random() * 10, c: "#dff0ff", life: 700 });
         label(e.name + " (espíritu)", px, py - 46 + bob, "#dff0ff"); continue;
       }
@@ -775,7 +805,7 @@
           if (o.k === "pl" && social.selected === e.id) ArcSocial.marker(g, px, py, t);
           if (o.k === "me" ? !!S.party : e.rel === 1) { g.save(); g.strokeStyle = "rgba(120,255,160,.75)"; g.lineWidth = 0.8; g.setLineDash([3, 3]); g.lineDashOffset = -t / 90; g.beginPath(); g.ellipse(px, py + 0.5, 10, 3.6, 0, 0, 7); g.stroke(); g.restore(); }
         }
-        if (e.dead && pup) { ArcPixel.draw(g, e.school, e.look, e.vis, { x: px, y: py - 2, dir: e.dir, t, dead: true, }); g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 18 + Math.round(Math.sin(t / 300) * 2), 2, 2); label(e.name + " (caído)", px, py - 20, "#d8b0ff"); continue; }
+        if (e.dead && pup) { ArcPixel.draw(g, e.school, e.look, e.vis, { x: px, y: py - 2, dir: e.d8 || e.dir, t, dead: true, }); g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 18 + Math.round(Math.sin(t / 300) * 2), 2, 2); label(e.name + " (caído)", px, py - 20, "#d8b0ff"); continue; }
         if (e.dead) {                                                           // el mago caido queda tendido en el suelo
           g.save(); g.translate(px, py - 3); g.rotate(Math.PI / 2); g.globalAlpha = 0.85; { const im = ArcRender.wizard(e.school, e.vis, "down", 0, 0), iw = im.gw || im.width, ih = im.gh || im.height; g.drawImage(im, -iw / 2, -ih / 2, iw, ih); } g.restore();
           g.fillStyle = "#fff6a0"; g.fillRect(px - 1, py - 14 + Math.round(Math.sin(t / 300) * 2), 2, 2);
@@ -793,7 +823,7 @@
           if (fm) ArcForms.draw(c, fm, { id: cid, x: px, y: py, dir: e.dir, t: at, moving: walking, attack: !!e.cast && !stiff });
           else {
             c.translate(px + el.ox, py + el.oy); c.transform(1, 0, -el.lean, 1, 0, 0); c.scale(el.sx, el.sy); c.translate(-px, -py);
-            if (ArcPixel.has(e.school)) ArcPixel.draw(c, e.school, e.look, e.vis, { x: px, y: py, dir: e.dir, t: at, moving: walking, cast: e.cast || !!cs });
+            if (ArcPixel.has(e.school)) ArcPixel.draw(c, e.school, e.look, e.vis, { x: px, y: py, dir: e.d8 || e.dir, t: at, moving: walking, cast: e.cast || !!cs });
             else { const bobY = e.moving || e.cast ? 0 : (Math.floor(at / 520 + (id.length + id.charCodeAt(id.length - 1))) % 2 ? 0 : -1), im = ArcRender.wizard(e.school, e.vis, e.dir, stiff ? 0 : fr, e.cast || !!cs, walking); c.drawImage(im, px - (im.ax || 13), py - (im.ay || 41) + (im.ax ? 0 : bobY), im.gw || im.width, im.gh || im.height); }
           }
           c.restore();
@@ -828,11 +858,12 @@
       else if (p.k === "slash") { g.strokeStyle = "#fff"; g.lineWidth = 1.6; g.beginPath(); g.arc(px, py, 9, p.a - 0.9 + k * 0.6, p.a + 0.5 + k * 0.6); g.stroke(); }
       else if (p.k === "beam") { const w = 12 * (1 - k * 0.6), gr = g.createLinearGradient(0, py - 110, 0, py); gr.addColorStop(0, "rgba(255,226,122,0)"); gr.addColorStop(1, "rgba(255,226,122,.85)"); g.fillStyle = gr; g.fillRect(px - w / 2, py - 110, w, 110); g.fillStyle = "rgba(255,250,200,.9)"; g.fillRect(px - w / 6, py - 110, w / 3, 110); }
       else if (p.k === "ring") { g.strokeStyle = p.c; g.lineWidth = 2 * (1 - k) + 0.5; g.beginPath(); g.arc(px, py, p.r * (0.3 + 0.7 * k), 0, 7); g.stroke(); }
-      else L.push({ t: p.text, x: px * sc, y: py * sc, c: p.c, s: p.text.length > 5 ? 16 : 14, a: 1 - k });
+      else L.push({ t: p.text, x: px * sc * Z, y: py * sc * Z, c: p.c, s: p.text.length > 5 ? 16 : 14, a: 1 - k });
       g.restore();
     }
     if (TOUCH && S && !S.you.dead) drawAim(t);
-    ArcScenery.weather(g, map.kind === "over" && y.inBase ? "base" : map.kind, cam, t, VW, VH);
+    ArcScenery.weather(g, map.kind === "over" && y.inBase ? "base" : map.kind, cam, t, WVW, WVH);
+    g.setTransform(RES, 0, 0, RES, 0, 0);                    // la viñeta va sobre la pantalla, no sobre el mundo
     const vg = g.createRadialGradient(VW / 2, VH / 2, dun ? 90 : 140, VW / 2, VH / 2, 312); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, dun ? "rgba(10,0,24,.6)" : "rgba(0,0,20,.35)"); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
     lc.clearRect(0, 0, lbl.width, lbl.height); lc.textAlign = "center"; lc.lineJoin = "round";
     for (const l of L) { lc.textAlign = l.al || "center"; lc.globalAlpha = l.a; lc.font = "bold " + l.s * txt() + "px Georgia"; lc.lineWidth = 3 * txt(); lc.strokeStyle = "rgba(0,0,0,.9)"; lc.strokeText(l.t, l.x, l.y); lc.fillStyle = l.c; lc.fillText(l.t, l.x, l.y); }
@@ -840,7 +871,7 @@
   }
   function eliteArrow(t) { if (S.you.ghost) { if (S.you.body) arrowTo(S.you.body, "#cfeaff", "✝", t); } else if (S.elite) arrowTo(S.elite, "#ffd21a", "★", t); }
   function arrowTo(m, color, mark, t) {                     // si esta fuera de la pantalla, una flecha marca para donde
-    const x = m.x - cam.x, y = m.y - cam.y - 12; if (x > 0 && x < VW && y > 0 && y < VH) return;
+    const x = (m.x - cam.x) * Z, y = (m.y - cam.y - 12) * Z; if (x > 0 && x < VW && y > 0 && y < VH) return;
     const a = Math.atan2(y - VH / 2, x - VW / 2), k = Math.min((VW / 2 - 30) / Math.abs(Math.cos(a) || 1e-6), (VH / 2 - (TOUCH ? 62 : 44)) / Math.abs(Math.sin(a) || 1e-6)), bob = Math.sin(t / 160) * 3;
     lc.save(); lc.translate((VW / 2 + Math.cos(a) * (k + bob)) * sc, (VH / 2 + Math.sin(a) * (k + bob)) * sc); lc.rotate(a);
     lc.fillStyle = color; lc.strokeStyle = "#14102a"; lc.lineWidth = 3; lc.beginPath(); lc.moveTo(18, 0); lc.lineTo(-8, -13); lc.lineTo(-2, 0); lc.lineTo(-8, 13); lc.closePath(); lc.stroke(); lc.fill();
@@ -902,6 +933,7 @@
       sb.hidden = false; const d = S.dun;
       const dn = D.DUNGEONS[d.d].n, mod = d.mod ? `<br><small style="color:#ffd45a">✦ ${D.DUN_MODS[d.mod].n}</small>` : ""; sb.innerHTML = d.done ? `<b>¡${dn} completada!</b><br><small>Abrí el cofre del jefe y volvé por el portal</small>` : `<b>${dn}</b> · Enemigos: ${d.alive}` + mod + (d.boss ? `<br><small>${d.boss.n} ${d.boss.hp}/${d.boss.max}</small><div class="bar boss"><i style="width:${100 * d.boss.hp / d.boss.max}%"></i></div>` : "");
     } else sb.hidden = true;
+    if ($("inv").hidden && !$("itip").hidden) hideItip();
     if (mode === "coop") { renderParty(); const j = JSON.stringify([y.inv, y.equip, y.gear, y.pow, y.def, y.maxhp, y.maxmp, y.bless, y.gold >= D.BLESS_PRICE, Math.floor(y.gold / 50)]); if (!$("inv").hidden && j !== invJson) { invJson = j; renderInv(); } }
     duelUi.update(S, mode); social.update(S, mode); hushTalk(); updateCursor(); if (!$("vendor").hidden) { if (!y.nearVendor || y.dead || y.duel) vendorShop(false); else renderVendor(); }
     const mc = $("mini").getContext("2d"); mc.drawImage(mini, 0, 0); fogOfWar(mc, y); mc.fillStyle = "#c0392b"; for (const m of S.mobs) mc.fillRect(m.x / TS, m.y / TS, 1, 1);
@@ -909,7 +941,7 @@
     mc.fillStyle = "#b8b4c8"; for (const q of S.graves || []) { mc.fillRect(q.x / TS - 1, q.y / TS - 2, 1, 4); mc.fillRect(q.x / TS - 2, q.y / TS - 1, 3, 1); }
     if (y.body) { mc.fillStyle = Math.floor(t / 250) % 2 ? "#ffffff" : "#7fd8ff"; mc.fillRect(y.body.x / TS - 2, y.body.y / TS - 2, 5, 5); }
     if (S.elite) { mc.fillStyle = Math.floor(t / 250) % 2 ? "#ffd21a" : "#fff6c0"; mc.fillRect(S.elite.x / TS - 2, S.elite.y / TS - 2, 5, 5); }
-    mc.fillStyle = "#fff"; mc.fillRect(y.x / TS - 1, y.y / TS - 1, 3, 3); mc.strokeStyle = "rgba(255,255,255,.5)"; mc.strokeRect(cam.x / TS, cam.y / TS, VW / TS, VH / TS);
+    mc.fillStyle = "#fff"; mc.fillRect(y.x / TS - 1, y.y / TS - 1, 3, 3); mc.strokeStyle = "rgba(255,255,255,.5)"; mc.strokeRect(cam.x / TS, cam.y / TS, WVW / TS, WVH / TS);
   }
 
   function ghostHud(y) {                                    // mientras sos espiritu: mundo gris y las dos salidas
@@ -938,7 +970,7 @@
   // ---------- panel del enemigo: nivel, vida y cuantos golpes faltan ----------
   let tgtId = null, tgtUntil = 0;
   function pickTarget(y) {
-    const wx = cam.x + mouse.x, wy = cam.y + mouse.y; let best = null, bd = 1e9;
+    const wx = cam.x + mouse.x / Z, wy = cam.y + mouse.y / Z; let best = null, bd = 1e9;
     for (const m of S.mobs) if (Math.abs(wx - m.x) < 13 && wy > m.y - 30 && wy < m.y + 5) { const d = Math.abs(wy - m.y); if (d < bd) { bd = d; best = m; } }
     if (best) return best;
     for (const m of S.mobs) { const d = Math.hypot(m.x - y.x, m.y - y.y); if (d < 70 && d < bd) { bd = d; best = m; } }
@@ -1067,10 +1099,10 @@
     const words = talk.text.split(" "), lines = []; let cur = "";
     for (const w of words) { const test = cur ? cur + " " + w : w; if (lc.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test; } lines.push(cur);
     const w = Math.max(...lines.map(l => lc.measureText(l).width)) + 18, h = lines.length * (fs + 3) + 12, a = Math.min(1, (talk.until - now()) / 400);
-    let x = (me.x - cam2.x) * sc - w / 2, yy = (me.y - cam2.y - (ArcPixel.TOP || 47) - 13) * sc - h - 9;     // justo sobre el nombre y la barra de vida
+    let x = (me.x - cam2.x) * sc * Z - w / 2, yy = (me.y - cam2.y - (ArcPixel.TOP || 47) - 13) * sc * Z - h - 9;     // justo sobre el nombre y la barra de vida
     x = clamp(x, 6, lbl.width - w - 6); yy = Math.max(6, yy);
     lc.globalAlpha = a; lc.fillStyle = "rgba(250,244,224,.96)"; lc.strokeStyle = "#3a2a5a"; lc.lineWidth = 2; lc.beginPath(); lc.roundRect(x, yy, w, h, 8); lc.fill(); lc.stroke();
-    const tx = clamp((me.x - cam2.x) * sc, x + 12, x + w - 12); lc.beginPath(); lc.moveTo(tx - 6, yy + h); lc.lineTo(tx, yy + h + 9); lc.lineTo(tx + 6, yy + h); lc.fill();
+    const tx = clamp((me.x - cam2.x) * sc * Z, x + 12, x + w - 12); lc.beginPath(); lc.moveTo(tx - 6, yy + h); lc.lineTo(tx, yy + h + 9); lc.lineTo(tx + 6, yy + h); lc.fill();
     lc.fillStyle = "#2a1a3a"; lines.forEach((l, i) => lc.fillText(l, x + 9, yy + 6 + fs + i * (fs + 3) - 2)); lc.restore();
   }
   // ---------- dialogo con tu mago: es un personaje con voz propia; vos lo guias ----------
@@ -1127,28 +1159,121 @@
       + `<h3>Magos cercanos</h3>` + (nb.length ? nb.map(m => `<div class="pm"><i style="background:${D.SCHOOLS[m.school].color}"></i><b>${esc(m.name)}</b><small>${D.SCHOOLS[m.school].name}</small>${m.party ? "<small>ya tiene grupo</small>" : lead ? `<button data-inv="${m.id}">Invitar</button>` : ""}<button data-duel="${m.id}">⚔ Duelo</button></div>`).join("") : `<div class="dim">No hay magos cerca.</div>`)
       + `<p class="dim" style="margin-top:8px">La mazmorra necesita un grupo de al menos <b>2 magos</b>. El líder entra desde el portal, desde el panel PARTY o con clic derecho sobre un mago.</p>`;
   }
+  // ---------- mochila en grilla + casilleros de equipo (arrastrar, soltar, arrojar, comparar) ----------
+  const DOLL = [["head", "Cabeza", "🎩"], ["body", "Cuerpo", "👘"], ["weapon", "Manos", "🪄"], ["ring", "Anillo", "💍"]];
+  let drag = null, invSel = null, invAsk = null;
+  const cellHtml = (it, attrs) => `<div class="cell r${it.rar}${it.plus >= 5 ? " lit" : ""}" ${attrs} style="--rc:${RAR[it.rar].c};--a:${(ArcPixel.AURA || {})[mySch()] ? ArcPixel.AURA[mySch()][0] : "#ffe27a"}"><img src="${iconUrl(it)}" alt="" draggable="false">${it.plus ? `<i class="pl">+${it.plus}</i>` : ""}</div>`;
   function renderInv() {
-    const y = S.you;
-    $("eq").innerHTML = D.SLOTS.map(sl => { const it = y.equip[sl]; return `<div class="eslot"><span>${D.SLOT_N[sl]}</span>${it ? itemHtml(it, `data-un="${sl}"`) : '<div class="empty">—</div>'}${it ? (it.plus >= D.MAX_PLUS ? '<span class="maxed">MÁX</span>' : `<button class="up" data-up="${sl}"${y.bless ? "" : " disabled"} title="Usar 1 Bless">💎 +${(it.plus | 0) + 1}</button>`) : ""}</div>`; }).join("");
+    if (drag) { invJson = ""; return; }                       // no rehacer la grilla en pleno arrastre
+    const y = S.you, N = D.MAXINV; hideItip();
+    const dslot = ([sl, lab, ic]) => { const it = y.equip[sl];
+      return `<div class="dwrap ds-${sl}">${it ? cellHtml(it, `data-src="eq" data-slot="${sl}"`) : `<div class="cell void" data-slot="${sl}"><span>${ic}</span></div>`}<small>${lab}</small>`
+        + (it ? (it.plus >= D.MAX_PLUS ? '<em class="maxed">MÁX</em>' : `<button class="up" data-up="${sl}"${y.bless ? "" : " disabled"} title="Usar 1 Bless">💎 +${(it.plus | 0) + 1}</button>`) : "") + `</div>`; };
+    $("doll").innerHTML = DOLL.map(dslot).join("") + `<canvas id="invMage" width="110" height="136"></canvas>`;
     $("shop").innerHTML = `<span>🪙 <b>${y.gold}</b> oro</span><span>💎 <b>${y.bless}</b> Bless</span><small>En el <b>mercader</b> de la base se compran Bless y se venden objetos.</small>`;
-    $("bag").innerHTML = y.inv.length ? y.inv.map(it => itemHtml(it, `data-eq="${it.id}"`).replace("</div>", `<u data-del="${it.id}" title="Tirar">×</u></div>`)).join("") : '<div class="empty">Tu mochila está vacía. Los monstruos dejan objetos.</div>';
+    let g = ""; for (let i = 0; i < N; i++) { const it = y.inv[i]; g += it ? cellHtml(it, `data-src="bag" data-id="${it.id}" data-i="${i}"${it.id === invSel ? ' data-sel="1"' : ""}`) : `<div class="cell void" data-i="${i}"></div>`; }
+    $("bag").innerHTML = g; $("bagN").textContent = y.inv.length + "/" + N; $("bagN").classList.toggle("full", y.inv.length >= N);
     const cv = $("invMage"), x = cv.getContext("2d"); x.clearRect(0, 0, cv.width, cv.height);
     ArcPixel.draw(x, y.school, y.look, y.vis, { x: cv.width / 2, y: cv.height - 12, dir: "down", t: 0, scale: 3 });
     $("stats").textContent = `Poder +${Math.round((y.pow - 1) * 100)}%  ·  Defensa ${Math.round(y.def * 100)}%  ·  Vida ${y.maxhp}  ·  Maná ${y.maxmp}`;
+    if (invSel && TOUCH) { const el = $("bag").querySelector(`[data-id="${invSel}"]`); if (el) showItip(el, true); else invSel = null; }
+    askBar();
   }
-  $("inv").addEventListener("click", e => {
-    const del = e.target.closest("[data-del]"), eq = e.target.closest("[data-eq]"), un = e.target.closest("[data-un]"), up = e.target.closest("[data-up]"); if (!net) return;
-    if (up) { net.send({ t: "bless", slot: up.dataset.up }); invJson = ""; return; }
-    if (del) net.send({ t: "discard", id: del.dataset.del }); else if (eq) net.send({ t: "equip", id: eq.dataset.eq }); else if (un) net.send({ t: "unequip", slot: un.dataset.un });
-    invJson = "";
+  const findIt = el => { if (!el || !S) return null; const y = S.you; return el.dataset.src === "eq" ? y.equip[el.dataset.slot] : el.dataset.src === "bag" ? y.inv.find(i => i.id === el.dataset.id) : null; };
+  // tarjeta: nombre, calidad y numeros; si se compara, cada numero lleva la diferencia con lo que tenes puesto
+  function card(it, vs, head) {
+    const a = D.itemStats(it), b = vs ? D.itemStats(vs) : null, keys = [...new Set([...Object.keys(a), ...(b ? Object.keys(b) : [])])];
+    const row = k => { const v = a[k] || 0, w = b ? b[k] || 0 : null, d = w === null ? 0 : v - w, u = D.STAT_U[k];
+      return `<div class="st${v ? "" : " lose"}"><span>${v ? "+" + v + u : "—"} ${D.STAT_N[k]}</span>${w !== null && d ? `<b class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲ +" : "▼ "}${d}${u}</b>` : ""}</div>`; };
+    return `<div class="tcard" style="--rc:${RAR[it.rar].c}">${head ? `<div class="th">${head}</div>` : ""}<div class="tn">${esc(D.itemName(it))}</div><div class="tq">${RAR[it.rar].n} · ${D.SLOT_N[it.slot]} · nivel ${it.lvl}</div>${keys.map(row).join("")}</div>`;
+  }
+  function showItip(el, pin) {
+    const it = findIt(el); if (!it) return hideItip(); const y = S.you, fromBag = el.dataset.src === "bag", cur = fromBag ? y.equip[it.slot] : null;
+    let h = card(it, fromBag ? cur : null, fromBag ? "En la mochila" : "Puesto");
+    if (fromBag) {
+      if (cur) { h += card(cur, null, "Lo que usás ahora"); const A = D.itemStats(it), B = D.itemStats(cur), ds = [...new Set([...Object.keys(A), ...Object.keys(B)])].map(k => (A[k] || 0) - (B[k] || 0)).filter(d => d);
+        const up = ds.every(d => d > 0), dn = ds.every(d => d < 0); h += `<div class="tv ${up ? "up" : dn ? "dn" : ""}">${!ds.length ? "Es igual a lo que tenés" : up ? "Mejor en todo" : dn ? "Peor en todo" : "Ganás en algo y perdés en otro"}</div>`; }
+      else h += `<div class="tv up">No tenés nada en ${DOLL.find(d => d[0] === it.slot)[1]}: todo suma</div>`;
+    }
+    h += pin ? `<div class="tb">${fromBag ? `<button data-act="eq">Equipar</button>` : `<button data-act="un">Guardar</button>`}<button data-act="toss" class="bad">Arrojar</button></div>`
+             : `<div class="th2">${fromBag ? "Clic o arrastrá al casillero para equipar · arrastrá afuera para arrojar" : "Clic o arrastrá a la mochila para guardar"}</div>`;
+    const t = $("itip"); t.innerHTML = h; t.hidden = false; t.classList.toggle("pin", !!pin); t.dataset.for = fromBag ? it.id : "eq:" + it.slot;
+    const r = el.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
+    let lx = r.left - tw - 10; if (lx < 6) lx = r.right + 10; if (lx + tw > innerWidth - 6) lx = Math.max(6, innerWidth - tw - 6);
+    t.style.left = lx + "px"; t.style.top = Math.max(6, Math.min(innerHeight - th - 6, r.top + r.height / 2 - th / 2)) + "px";
+  }
+  function hideItip() { const t = $("itip"); if (t) t.hidden = true; }
+  // tirar un raro, un epico o algo con bless pide confirmar (sin ventanas del navegador)
+  function toss(it, fromSlot) {
+    if (!it || !net) return;
+    if ((it.rar || it.plus) && !(invAsk && invAsk.id === it.id)) { invAsk = { id: it.id, slot: fromSlot }; askBar(); return; }
+    invAsk = null; net.send({ t: "discard", id: it.id, slot: fromSlot || undefined }); invSel = null; hideItip(); invJson = ""; askBar();
+  }
+  function askBar() {
+    const b = $("invAsk"); if (!invAsk || !S) { b.hidden = true; return; }
+    const y = S.you, it = invAsk.slot ? y.equip[invAsk.slot] : y.inv.find(i => i.id === invAsk.id); if (!it) { invAsk = null; b.hidden = true; return; }
+    b.innerHTML = `<span>¿Arrojar <b style="color:${RAR[it.rar].c}">${esc(D.itemName(it))}</b>? Queda en el suelo.</span><button data-ask="y" class="bad">Arrojar</button><button data-ask="n">No</button>`; b.hidden = false;
+  }
+  $("invAsk").addEventListener("click", e => { const a = e.target.closest("[data-ask]"); if (!a || !S) return; const q = invAsk; if (a.dataset.ask === "y" && q) toss(q.slot ? S.you.equip[q.slot] : S.you.inv.find(i => i.id === q.id), q.slot); else { invAsk = null; askBar(); } });
+  $("itip").addEventListener("click", e => {
+    const b = e.target.closest("[data-act]"); if (!b || !net || !S) return; const f = $("itip").dataset.for, y = S.you;
+    const slot = f.startsWith("eq:") ? f.slice(3) : null, it = slot ? y.equip[slot] : y.inv.find(i => i.id === f);
+    if (b.dataset.act === "eq") net.send({ t: "equip", id: f }); else if (b.dataset.act === "un") unequipTo(slot); else if (b.dataset.act === "toss") toss(it, slot);
+    invSel = null; hideItip(); invJson = "";
   });
+  function unequipTo(slot) { if (S.you.inv.length >= D.MAXINV) { say("La mochila está llena (" + D.MAXINV + "/" + D.MAXINV + ")", "#ffcc66"); return; } net.send({ t: "unequip", slot }); }
+  $("inv").addEventListener("pointerover", e => { if (drag || TOUCH || e.pointerType === "touch") return; const c = e.target.closest(".cell[data-src]"); if (c) showItip(c); });
+  $("inv").addEventListener("pointerout", e => { if (drag || TOUCH || e.pointerType === "touch") return; const c = e.target.closest(".cell[data-src]"); if (c && !c.contains(e.relatedTarget)) hideItip(); });
+  $("inv").addEventListener("click", e => {
+    const up = e.target.closest("[data-up]"); if (!net) return;
+    if (up) { net.send({ t: "bless", slot: up.dataset.up }); invJson = ""; }
+  });
+  $("inv").addEventListener("pointerdown", e => {
+    const c = e.target.closest(".cell[data-src]"); if (!c || !net || e.button > 0) return; e.preventDefault();
+    drag = { el: c, it: findIt(c), src: c.dataset.src, slot: c.dataset.slot, x0: e.clientX, y0: e.clientY, on: false, id: e.pointerId };
+  });
+  addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; drag.on = true; hideItip(); invAsk = null; askBar();
+      const g = document.createElement("img"); g.src = drag.el.querySelector("img").src; g.id = "dragGhost"; g.style.setProperty("--rc", RAR[drag.it.rar].c); document.body.appendChild(g); drag.g = g;
+      drag.el.classList.add("lift"); $("inv").classList.add("dragging");
+      const ok = drag.src === "bag" ? $("doll").querySelector(`.cell[data-slot="${drag.it.slot}"]`) : null; if (ok) ok.classList.add("ok"); }
+    drag.g.style.left = e.clientX + "px"; drag.g.style.top = e.clientY + "px";
+    const t = drop(e), ov = document.querySelector(".cell.over"); if (ov && ov !== t.el) ov.classList.remove("over"); if (t.el) t.el.classList.add("over");
+    $("inv").classList.toggle("outside", t.k === "toss");
+  });
+  // a donde cae lo que se suelta
+  function drop(e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY), inInv = el && el.closest("#inv");
+    if (!inInv || el.closest("#trash")) return { k: "toss", el: el && el.closest("#trash") };
+    const ds = el.closest("#doll .cell"); if (ds) return ds.dataset.slot === drag.it.slot && drag.src === "bag" ? { k: "equip", el: ds } : { k: "none" };
+    const bc = el.closest("#bag .cell"); if (bc) return drag.src === "eq" ? { k: "unequip", el: bc } : { k: "move", el: bc, to: +bc.dataset.i };
+    if (el.closest("#bag")) return drag.src === "eq" ? { k: "unequip" } : { k: "none" };
+    return { k: "none" };
+  }
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return; const d = drag;
+    if (!d.on) { drag = null;                                  // fue un toque, no un arrastre
+      if (TOUCH || e.pointerType === "touch") { invSel = d.it.id; showItip(d.el, true); return; }
+      if (d.src === "bag") net.send({ t: "equip", id: d.it.id }); else unequipTo(d.slot); invJson = ""; return; }
+    const t = e.type === "pointercancel" ? { k: "none" } : drop(e);
+    d.g.remove(); d.el.classList.remove("lift"); $("inv").classList.remove("dragging", "outside"); document.querySelectorAll("#inv .cell.ok, #inv .cell.over").forEach(c => c.classList.remove("ok", "over"));
+    drag = null;
+    if (t.k === "equip") net.send({ t: "equip", id: d.it.id });
+    else if (t.k === "unequip") unequipTo(d.slot);
+    else if (t.k === "move") { const n = S.you.inv.length; net.send({ t: "invMove", id: d.it.id, to: Math.min(t.to, n - 1) }); }
+    else if (t.k === "toss") toss(d.it, d.src === "eq" ? d.slot : null);
+    invJson = "";
+  }
+  addEventListener("pointerup", endDrag); addEventListener("pointercancel", endDrag);
+  document.addEventListener("pointerdown", e => { if (invSel && !e.target.closest("#itip") && !e.target.closest("#inv .cell")) { invSel = null; hideItip(); } }, true);
   $("party").addEventListener("click", e => { const iv = e.target.closest("[data-inv]"), lv = e.target.closest("[data-leave]"), du = e.target.closest("[data-duel]"); if (!net) return; if (du) { net.send({ t: "duel", id: du.dataset.duel }); $("party").hidden = true; return; } if (iv) net.send({ t: "invite", id: iv.dataset.inv }); else if (lv) net.send({ t: "leave" }); partyJson = ""; });
   // ventanas: se abre una por vez; cada una tiene su boton de cerrar (✕)
   function panel(id, force) {
     const el = $(id), on = force === undefined ? el.hidden : force;
     if (on) ArcWorldMap.close();
     if (on) { for (const o of ["inv", "party", "pow"]) if (o !== id) $(o).hidden = true; if (id !== "talkBox" && !$("talkBox").hidden) openTalk(false); }
-    el.hidden = !on; invJson = ""; partyJson = ""; if (id === "pow" && on) renderPow();
+    el.hidden = !on; invJson = ""; partyJson = ""; invSel = null; invAsk = null; hideItip(); if (id === "pow" && on) renderPow();
   }
   let vendorHtml = "", vendorTab = "buy", sellId = null;
   function sellHtml(y) {                                    // se toca un objeto para verlo y despues se confirma la venta
@@ -1217,7 +1342,7 @@
   function aimAuto() {                                              // apunta al enemigo mas cercano; si no hay, hacia donde mira el mago
     const y = S.you, best = autoTarget();
     let ax, ay; if (best) { ax = best.x; ay = best.y - 8; } else { let v = DIRV(y.dir || "down"); if (!v[0] && !v[1]) v = [0, 1]; const n = Math.hypot(v[0], v[1]); ax = y.x + v[0] / n * 100; ay = y.y + v[1] / n * 100; }
-    mouse.x = ax - cam.x; mouse.y = ay - cam.y;
+    mouse.x = (ax - cam.x) * Z; mouse.y = (ay - cam.y) * Z;
   }
   function castAuto(slot) { if (!net || !S || S.you.dead) return; aimAuto(); cast(slot); }
 
@@ -1239,7 +1364,7 @@
     const dist = sp.k === "proj" ? rg : rg * clamp(d / AIM_FULL, 0.15, 1);
     return { x: y.x + ux * dist, y: y.y - 8 + uy * dist, ux, uy, dist };
   }
-  function castAim(slot) { if (!net || !S || S.you.dead) return; const p = aimPoint(slot); mouse.x = p.x - cam.x; mouse.y = p.y - cam.y; cast(slot); }
+  function castAim(slot) { if (!net || !S || S.you.dead) return; const p = aimPoint(slot); mouse.x = (p.x - cam.x) * Z; mouse.y = (p.y - cam.y) * Z; cast(slot); }
   function drawAim(t) {
     const y = S.you, col = D.SCHOOLS[y.school].color, ox = y.x - cam.x, oy = y.y - 8 - cam.y;
     g.save(); g.lineCap = "round";
@@ -1263,6 +1388,7 @@
   }
   window.ArcTouchApi = {
     joy(mx, my) { joyV.mx = mx; joyV.my = my; sendInput(); },
+    zoomGet: () => Zt, zoomTo,
     tap(clientX, clientY) { if (!net || !S) return; const r = cvs.getBoundingClientRect(); mouse.x = (clientX - r.left) * VW / r.width; mouse.y = (clientY - r.top) * VH / r.height; if (clickThing(18)) return; const m = mageAt(8); if (m) { social.select(m.id); return; } social.clear(); cast(0); },
     use() { useKey(); },
     pause() { if (net && $("menu").hidden) togglePause(); },

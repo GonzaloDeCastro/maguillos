@@ -313,5 +313,98 @@
     g.restore();
   }
 
-  window.ArcFx = { bolt, wall, storm, phoenix, frostArmor, chest, mimic, altar, portal, graveyard, tinted, ice, chill, flames, vines, eruption, basic, impact, skullBolt };
+
+  // ---------- veneno: niebla verde a los pies, burbujas que suben y revientan, gotas que caen ----------
+  function poison(g, px, py, w, h, t, front) {
+    g.save();
+    if (!front) {
+      const gr = g.createRadialGradient(px, py, 1, px, py, w / 2 + 8); gr.addColorStop(0, "rgba(110,220,60,.45)"); gr.addColorStop(1, "rgba(60,160,30,0)");
+      g.fillStyle = gr; g.beginPath(); g.ellipse(px, py + 1, w / 2 + 8, 5, 0, 0, 7); g.fill();
+    } else {
+      for (let i = 0; i < 6; i++) {                                               // burbujas
+        const ph = (t / 1300 + hs(i, 21)) % 1, x = px + (hs(i, 22) - 0.5) * (w * 0.9) + Math.sin(t / 200 + i * 2) * 1.5, y = py - h * 0.15 - ph * h * 0.95, r = 1 + hs(i, 23) * 1.6 + ph;
+        if (ph > 0.9) { g.globalAlpha = (1 - ph) * 8; g.strokeStyle = "#c8ff9a"; g.lineWidth = 0.8; g.beginPath(); g.arc(x, y, r + 2, 0, 7); g.stroke(); continue; }
+        g.globalAlpha = 0.85; g.fillStyle = "#5fd23a"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        g.strokeStyle = "#2a6a12"; g.lineWidth = 0.6; g.stroke(); g.fillStyle = "#e8ffd0"; g.fillRect(x - r * 0.5, y - r * 0.6, 1, 1);
+      }
+      for (let i = 0; i < 2; i++) {                                               // gotas que caen
+        const ph = (t / 900 + hs(i, 24)) % 1, x = px + (i ? 1 : -1) * w * 0.22, y = py - h * 0.45 + ph * h * 0.45;
+        g.globalAlpha = 1 - ph; g.fillStyle = "#7ae84a"; g.beginPath(); g.moveTo(x, y - 2.5); g.quadraticCurveTo(x + 1.6, y, x, y + 1.2); g.quadraticCurveTo(x - 1.6, y, x, y - 2.5); g.fill();
+      }
+    }
+    g.restore();
+  }
+  // ---------- maldicion: sello violeta que gira en el piso y almas oscuras que suben en espiral ----------
+  function curse(g, px, py, w, h, t, front) {
+    g.save();
+    if (!front) {
+      const R = w / 2 + 7, a0 = t / 1400; g.globalAlpha = 0.75 + 0.2 * Math.sin(t / 260);
+      g.strokeStyle = "#b36bff"; g.lineWidth = 1; g.beginPath(); g.ellipse(px, py + 1, R, R * 0.36, 0, 0, 7); g.stroke();
+      g.strokeStyle = "#6a2aa8"; g.beginPath(); g.ellipse(px, py + 1, R * 0.7, R * 0.25, 0, 0, 7); g.stroke();
+      g.fillStyle = "#e0b8ff";
+      for (let i = 0; i < 6; i++) { const a = a0 + i * 1.047, x = px + Math.cos(a) * R * 0.85, y = py + 1 + Math.sin(a) * R * 0.3; g.fillRect(x - 1, y - 0.5, 2, 1); g.fillRect(x - 0.5, y - 1.5, 1, 3); }
+    } else {
+      for (let i = 0; i < 4; i++) {                                               // almas: cabecita y estela que se desvanece
+        const ph = (t / 1700 + i / 4) % 1, a = ph * 9 + i * 1.6, x = px + Math.cos(a) * (w * 0.45 + 2), y = py - ph * (h + 8);
+        if (Math.sin(a) < -0.2) continue;
+        for (let k = 3; k >= 0; k--) { const a2 = a - k * 0.25, x2 = px + Math.cos(a2) * (w * 0.45 + 2), y2 = y + k * 2.2; g.globalAlpha = (1 - ph) * (1 - k / 4) * 0.85; g.fillStyle = k ? "#7a3ac8" : "#e0b8ff"; g.beginPath(); g.arc(x2, y2, k ? 1.4 : 1.7, 0, 7); g.fill(); }
+        g.globalAlpha = (1 - ph); g.fillStyle = "#2a0a40"; g.fillRect(x - 1, y - 0.5, 0.8, 0.8); g.fillRect(x + 0.3, y - 0.5, 0.8, 0.8);
+      }
+    }
+    g.restore();
+  }
+  // ---------- aturdido: estrellitas dando vueltas sobre la cabeza ----------
+  function star(g, x, y, r, c) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fillStyle = c; g.fill(); g.strokeStyle = "#6a4a08"; g.lineWidth = 0.6; g.stroke(); }
+  function stun(g, px, py, w, h, t) {
+    g.save(); const cy = py - h - 2, R = Math.max(7, w * 0.38);
+    g.globalAlpha = 0.5; g.strokeStyle = "#fff3a0"; g.lineWidth = 0.7; g.beginPath(); g.ellipse(px, cy, R, R * 0.32, 0, 0, 7); g.stroke();
+    for (let i = 0; i < 3; i++) { const a = t / 260 + i * 2.094, s = Math.sin(a); g.globalAlpha = 0.6 + 0.4 * s; star(g, px + Math.cos(a) * R, cy + s * R * 0.32, 2.2 + s * 0.6, i === 1 ? "#ffffff" : "#ffe27a"); }
+    g.restore();
+  }
+  // ---------- lento: barro pesado a los pies y flechitas hacia abajo ----------
+  function slow(g, px, py, w, h, t, front) {
+    g.save();
+    if (!front) {
+      g.fillStyle = "rgba(90,110,170,.45)"; g.beginPath(); g.ellipse(px, py + 1, w / 2 + 5, 4, 0, 0, 7); g.fill();
+      g.strokeStyle = "rgba(170,190,255,.8)"; g.lineWidth = 0.9; g.beginPath(); g.ellipse(px, py + 1, (w / 2 + 5) * (0.5 + 0.5 * ((t / 900) % 1)), 4 * (0.5 + 0.5 * ((t / 900) % 1)), 0, 0, 7); g.stroke();
+    } else {
+      for (let i = 0; i < 2; i++) {
+        const ph = (t / 1100 + i * 0.5) % 1, x = px + (i ? 1 : -1) * (w / 2 + 3), y = py - h * 0.75 + ph * h * 0.6;
+        g.globalAlpha = Math.sin(ph * Math.PI) * 0.9; g.strokeStyle = "#aac0ff"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - 2, y - 2); g.lineTo(x, y); g.lineTo(x + 2, y - 2); g.moveTo(x - 2, y - 5); g.lineTo(x, y - 3); g.lineTo(x + 2, y - 5); g.stroke();
+      }
+    }
+    g.restore();
+  }
+  // ---------- iconos redondos de estado (sobre la barra de vida) ----------
+  const BADGE = {
+    burn: ["#ff7a1a", "#7a1a04", "flame"], aura: ["#ff7a1a", "#7a1a04", "flame"], phoenix: ["#ffb020", "#7a3a04", "flame"],
+    poison: ["#5fd23a", "#1a5a0a", "drop"], slow: ["#8aa0ff", "#202a6a", "glass"], chill: ["#7fd8ff", "#0a3a6a", "flake"], frozen: ["#bff0ff", "#1a5a9a", "flake"],
+    root: ["#a07a40", "#3a2408", "leaf"], vines: ["#5fd23a", "#1a4a0a", "leaf"], stun: ["#ffe27a", "#6a4a08", "star"], curse: ["#b36bff", "#2a0a4a", "skull"],
+    might: ["#ff5a5a", "#5a0a0a", "up"], haste: ["#e8f4ff", "#3a4a6a", "wind"], hot: ["#7aff8a", "#0a4a1a", "plus"], frostarmor: ["#bfe8ff", "#1a4a7a", "shield"],
+  };
+  function glyph(g, kind, s) {
+    g.fillStyle = "#fff"; g.strokeStyle = "#fff"; g.lineWidth = 1.1 * s; g.lineCap = "round"; g.beginPath();
+    if (kind === "flame") { g.moveTo(0, 3 * s); g.quadraticCurveTo(-3.2 * s, 1 * s, -0.6 * s, -3.4 * s); g.quadraticCurveTo(0, -1 * s, 1.2 * s, -1.6 * s); g.quadraticCurveTo(3.2 * s, 1 * s, 0, 3 * s); g.fill(); }
+    else if (kind === "drop") { g.moveTo(0, -3.4 * s); g.quadraticCurveTo(2.8 * s, 0.4 * s, 0, 2.9 * s); g.quadraticCurveTo(-2.8 * s, 0.4 * s, 0, -3.4 * s); g.fill(); }
+    else if (kind === "glass") { g.moveTo(-2.2 * s, -3 * s); g.lineTo(2.2 * s, -3 * s); g.lineTo(-2.2 * s, 3 * s); g.lineTo(2.2 * s, 3 * s); g.closePath(); g.stroke(); }
+    else if (kind === "flake") { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; g.moveTo(Math.cos(a) * 3.2 * s, Math.sin(a) * 3.2 * s); g.lineTo(-Math.cos(a) * 3.2 * s, -Math.sin(a) * 3.2 * s); } g.stroke(); }
+    else if (kind === "leaf") { g.moveTo(-2.6 * s, 2.6 * s); g.quadraticCurveTo(-2.6 * s, -2.6 * s, 2.8 * s, -2.8 * s); g.quadraticCurveTo(2.6 * s, 2.6 * s, -2.6 * s, 2.6 * s); g.fill(); }
+    else if (kind === "star") { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = (i % 2 ? 1.4 : 3.4) * s; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); }
+    else if (kind === "skull") { g.arc(0, -0.6 * s, 2.7 * s, 0, 7); g.fill(); g.fillRect(-1.6 * s, 1 * s, 3.2 * s, 2 * s); g.fillStyle = "#2a0a4a"; g.fillRect(-1.5 * s, -1.2 * s, 1.1 * s, 1.2 * s); g.fillRect(0.4 * s, -1.2 * s, 1.1 * s, 1.2 * s); }
+    else if (kind === "up") { g.moveTo(0, -3.2 * s); g.lineTo(3 * s, 0); g.lineTo(1.1 * s, 0); g.lineTo(1.1 * s, 3 * s); g.lineTo(-1.1 * s, 3 * s); g.lineTo(-1.1 * s, 0); g.lineTo(-3 * s, 0); g.closePath(); g.fill(); }
+    else if (kind === "wind") { g.moveTo(-3 * s, -1.5 * s); g.lineTo(2 * s, -1.5 * s); g.moveTo(-2 * s, 1.5 * s); g.lineTo(3 * s, 1.5 * s); g.stroke(); }
+    else if (kind === "plus") { g.fillRect(-0.9 * s, -3 * s, 1.8 * s, 6 * s); g.fillRect(-3 * s, -0.9 * s, 6 * s, 1.8 * s); }
+    else if (kind === "shield") { g.moveTo(-2.6 * s, -2.8 * s); g.lineTo(2.6 * s, -2.8 * s); g.lineTo(2.6 * s, 0); g.quadraticCurveTo(2 * s, 2.4 * s, 0, 3.2 * s); g.quadraticCurveTo(-2 * s, 2.4 * s, -2.6 * s, 0); g.closePath(); g.fill(); }
+  }
+  function badge(g, k, x, y, t) {
+    const b = BADGE[k]; if (!b) return; const r = 4.6;
+    g.save(); g.translate(x, y);
+    g.globalAlpha = 0.35 + 0.2 * Math.sin(t / 220); g.fillStyle = b[0]; g.beginPath(); g.arc(0, 0, r + 1.8, 0, 7); g.fill(); g.globalAlpha = 1;   // halo
+    const gr = g.createRadialGradient(-1.5, -1.8, 0.5, 0, 0, r); gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.35, b[0]); gr.addColorStop(1, b[1]);
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.strokeStyle = "#0c0614"; g.lineWidth = 1.1; g.stroke();
+    g.save(); g.shadowColor = b[1]; g.shadowBlur = 1.5; glyph(g, b[2], 0.78); g.restore();
+    g.restore();
+  }
+
+  window.ArcFx = { BADGE, badge, poison, curse, stun, slow, bolt, wall, storm, phoenix, frostArmor, chest, mimic, altar, portal, graveyard, tinted, ice, chill, flames, vines, eruption, basic, impact, skullBolt };
 })();

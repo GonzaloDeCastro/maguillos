@@ -22,15 +22,28 @@
     if (k < dead) ArcTouchApi.joy(0, 0); else ArcTouchApi.joy(Math.round(dx / R * 20) / 20, Math.round(dy / R * 20) / 20);
   }
   function joyEnd() { joyId = null; base.hidden = true; knob.style.transform = ""; ArcTouchApi.joy(0, 0); }
+  // pellizcar con dos dedos (apoyados casi juntos) = zoom; mientras dura, no hay joystick ni disparos
+  const pts = new Map(); let pinch = null;
+  const gap = () => { const [a, b] = [...pts.values()]; return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)); };
   zone.addEventListener("pointerdown", e => {
-    if (!inGame()) return; e.preventDefault(); const r = stage.getBoundingClientRect(), left = e.clientX - r.left < r.width * 0.5;
+    if (!inGame()) return; e.preventDefault();
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+    if (pts.size === 2 && ArcTouchApi.zoomTo) {
+      const [a, b] = [...pts.values()];
+      if (Math.abs(a.t - b.t) < 350 || pinch) { if (joyId !== null) joyEnd(); aimId = null; pinch = { d0: gap(), z0: ArcTouchApi.zoomGet() }; try { zone.setPointerCapture(e.pointerId); } catch (er) {} return; }
+    }
+    if (pinch) return; const r = stage.getBoundingClientRect(), left = e.clientX - r.left < r.width * 0.5;
     if (left && joyId === null) {
       joyId = e.pointerId; zone.setPointerCapture(e.pointerId); cx = e.clientX; cy = e.clientY;
       base.style.left = (cx - r.left - R) + "px"; base.style.top = (cy - r.top - R) + "px"; base.hidden = false; joyMove(cx, cy);
     } else if (!left && aimId === null) { aimId = e.pointerId; ArcTouchApi.tap(e.clientX, e.clientY); }
   });
-  zone.addEventListener("pointermove", e => { if (e.pointerId === joyId) { e.preventDefault(); joyMove(e.clientX, e.clientY); } });
-  const up = e => { if (e.pointerId === joyId) joyEnd(); if (e.pointerId === aimId) aimId = null; };
+  zone.addEventListener("pointermove", e => {
+    const q = pts.get(e.pointerId); if (q) { q.x = e.clientX; q.y = e.clientY; }
+    if (pinch && pts.size >= 2) { e.preventDefault(); ArcTouchApi.zoomTo(pinch.z0 * gap() / pinch.d0); return; }
+    if (e.pointerId === joyId) { e.preventDefault(); joyMove(e.clientX, e.clientY); }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pinch && pts.size < 2) { pinch = pts.size ? pinch : null; return; } if (e.pointerId === joyId) joyEnd(); if (e.pointerId === aimId) aimId = null; };
   zone.addEventListener("pointerup", up); zone.addEventListener("pointercancel", up);
   window.addEventListener("blur", joyEnd);
 

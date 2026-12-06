@@ -223,15 +223,32 @@
 
   // cursores con palabra: "Recoger" y "Comprar"
   const cursors = {};
-  function cursor(word) {
-    if (cursors[word]) return cursors[word];
-    const c = mk(96, 40, g => {
-      const hand = [[8, 2, 12, 16], [12, 9, 16, 20], [16, 10, 20, 20], [20, 12, 24, 22]];
-      for (const [x0, y0, x1, y1] of hand) R(g, "#2a1808", x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4); R(g, "#2a1808", 2, 14, 24, 16);
-      for (const [x0, y0, x1, y1] of hand) R(g, "#ffe0b8", x0, y0, x1 - x0, y1 - y0); R(g, "#ffe0b8", 4, 16, 20, 12); R(g, "#d8a878", 4, 25, 20, 3); R(g, "#7a46c8", 6, 30, 18, 6);
-      g.font = "bold 13px Georgia, serif"; g.lineWidth = 4; g.strokeStyle = "#1a0e04"; g.strokeText(word, 28, 30); g.fillStyle = "#ffe27a"; g.fillText(word, 28, 30);
+  // mano abierta que se cierra para agarrar (dedos curvados), con manga violeta y la palabra al lado
+  function hand(g, grab) {
+    const fingers = grab ? [[6.5, 9], [10.5, 7], [14.5, 8], [18.5, 10.5]] : [[6.5, 6], [10.5, 3.5], [14.5, 4.5], [18.5, 8]];
+    const shape = c => {
+      c.beginPath(); c.roundRect(5, 13, 18, 15, 6);
+      for (const [x, y] of fingers) c.roundRect(x - 0.5, y, 4, 19 - y, 2);
+      c.save(); c.translate(7, 22); c.rotate(grab ? -0.35 : -0.75); c.roundRect(-10, -2.3, 11, 4.6, 2.3); c.restore();
+    };
+    g.lineJoin = "round"; shape(g); g.lineWidth = 3.4; g.strokeStyle = "#2a1808"; g.stroke();
+    const gr = g.createLinearGradient(4, 4, 22, 28); gr.addColorStop(0, "#fff0d8"); gr.addColorStop(1, "#f0c090"); shape(g); g.fillStyle = gr; g.fill();
+    g.strokeStyle = "rgba(150,90,50,.75)"; g.lineWidth = 0.9; g.beginPath();
+    for (const [x, y] of fingers.slice(0, 3)) { g.moveTo(x + 3.7, y + 3); g.lineTo(x + 3.7, 17); }           // separacion entre dedos
+    for (const [x, y] of fingers) { g.moveTo(x + 0.4, y + (grab ? 3 : 4.5)); g.lineTo(x + 3, y + (grab ? 3 : 4.5)); } // nudillos
+    g.stroke(); g.fillStyle = "rgba(255,255,255,.6)"; for (const [x, y] of fingers) g.fillRect(x + 0.6, y + 1, 1, 2);
+    g.fillStyle = "#2a1808"; g.fillRect(4, 27, 20, 8); g.fillStyle = "#7a46c8"; g.fillRect(5, 28, 18, 6); g.fillStyle = "#a878f0"; g.fillRect(5, 28, 18, 1.5); g.fillStyle = "#ffe27a"; g.fillRect(5, 32.5, 18, 1);
+  }
+  function cursor(word, color) {
+    const key = word + (color || "");
+    if (cursors[key]) return cursors[key];
+    const mg = document.createElement("canvas").getContext("2d"); let fs = 13; mg.font = "bold 13px Georgia, serif";
+    while (fs > 9 && 30 + mg.measureText(word).width > 126) { fs--; mg.font = "bold " + fs + "px Georgia, serif"; }   // los cursores no pueden pasar de 128 px
+    const c = mk(Math.min(128, Math.ceil(32 + mg.measureText(word).width)), 42, g => {
+      g.translate(1, 3); hand(g, word === "Recoger" || !!color); g.setTransform(1, 0, 0, 1, 0, 0);
+      g.font = "bold " + fs + "px Georgia, serif"; g.lineWidth = 4; g.strokeStyle = "#1a0e04"; g.strokeText(word, 29, 33); g.fillStyle = color || "#ffe27a"; g.fillText(word, 29, 33);
     });
-    return (cursors[word] = "url(" + c.toDataURL() + ") 10 3, pointer");
+    return (cursors[key] = "url(" + c.toDataURL() + ") 14 8, grab");
   }
   window.ArcScenery = { tall, floorFor, obstacle, ground, baseProps, drawProp, coins, weather, light, cursor };
 })();
